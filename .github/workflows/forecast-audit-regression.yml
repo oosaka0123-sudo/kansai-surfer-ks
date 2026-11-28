@@ -1,0 +1,28 @@
+name: KS schedule and audit regression
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/forecast-audit-*.yml'
+      - '.github/workflows/forecast-audit-regression.yml'
+      - 'scripts/*audit*.cjs'
+      - 'scripts/*28day*.cjs'
+      - 'scripts/*calibration*.cjs'
+      - 'scripts/nowphas-import.cjs'
+      - 'tests/*audit*.test.cjs'
+      - 'tests/*28day*.test.cjs'
+      - 'tests/*calibration*.test.cjs'
+      - 'tests/nowphas-import.test.cjs'
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/forecast-accuracy-audit.test.cjs tests/amedas-wind-audit.test.cjs tests/wind-28day-summary.test.cjs tests/collect-wind-28day.test.cjs tests/nowphas-import.test.cjs tests/wave-28day-summary.test.cjs tests/forecast-audit-archive.test.cjs tests/wave-calibration-holdout.test.cjs tests/retrospective-wave-audit.test.cjs tests/forecast-audit-schedule.test.cjs
