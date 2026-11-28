@@ -1,0 +1,27 @@
+name: KS one-time live source smoke (not scheduled evidence)
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/audit-live-smoke-20261129.yml']
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Live KS nine-spot forecast schema and freshness (manual diagnostic)
+        run: node scripts/forecast-accuracy-audit.cjs capture "$RUNNER_TEMP/diagnostic-forecast.json"
+      - name: Live JMA 2026-11-28 four maps and nine station metadata (unpaired diagnostic)
+        if: always()
+        run: node scripts/amedas-wind-audit.cjs capture "$RUNNER_TEMP/diagnostic-wind.json" 2026-11-28
+      - name: Check expected observation count (unpaired)
+        if: always()
+        run: |
+          node -e 'const r=require(process.env.RUNNER_TEMP+"/diagnostic-wind.json"); if(r.rows.length!==36||r.rows.some(o=>o.speed_ms===null)||r.missing.length)process.exit(2); console.log("36 primary observed winds present; no forecast pairing attempted");'
