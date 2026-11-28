@@ -9,9 +9,9 @@ on:
     workflows: ['KS forecast audit capture']
     types: [completed]
     branches: [main]
+  # UTC schedule; Japan is UTC+09:00 year-round.
   schedule:
-    - cron: '47 16 * * *'
-      timezone: Asia/Tokyo
+    - cron: '47 7 * * *'
   workflow_dispatch:
     inputs:
       run_id:

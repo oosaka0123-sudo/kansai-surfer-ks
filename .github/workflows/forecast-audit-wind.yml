@@ -1,8 +1,8 @@
 name: KS morning wind audit
 on:
+  # UTC schedule; Japan is UTC+09:00 year-round.
   schedule:
-    - cron: '13 11 * * *'
-      timezone: Asia/Tokyo
+    - cron: '13 2 * * *'
   workflow_dispatch:
 permissions:
   contents: read

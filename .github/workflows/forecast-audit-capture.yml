@@ -1,12 +1,10 @@
 name: KS forecast audit capture
 on:
+  # UTC: 19:30 / 20:07 / 21:07 JST. Keep the actual JST guard.
   schedule:
-    - cron: '30 19 * * *'
-      timezone: Asia/Tokyo
-    - cron: '7 20 * * *'
-      timezone: Asia/Tokyo
-    - cron: '7 21 * * *'
-      timezone: Asia/Tokyo
+    - cron: '30 10 * * *'
+    - cron: '7 11 * * *'
+    - cron: '7 12 * * *'
   workflow_dispatch:
 permissions:
   contents: read
@@ -33,7 +31,7 @@ jobs:
           if [ "$EVENT_NAME" = schedule ]; then
             minute=$(TZ=Asia/Tokyo date +%H%M)
             if [ "$minute" -lt 1930 ] || [ "$minute" -gt 2200 ]; then
-              echo "Outside evening issue window; no forecast mislabeled."
+              echo "::error::Outside evening issue window ($minute JST); no forecast mislabeled."
               exit 1
             fi
           fi

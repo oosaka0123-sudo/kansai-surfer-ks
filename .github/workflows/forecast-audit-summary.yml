@@ -5,9 +5,9 @@ on:
       - 'scripts/*wind*28day*.cjs'
       - 'tests/*wind*28day*.cjs'
       - '.github/workflows/forecast-audit-summary.yml'
+  # UTC schedule; Japan is UTC+09:00 year-round.
   schedule:
-    - cron: '17 16 * * *'
-      timezone: Asia/Tokyo
+    - cron: '17 7 * * *'
   workflow_dispatch:
 permissions:
   contents: read
