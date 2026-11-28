@@ -8,10 +8,13 @@ on:
       - 'scripts/*28day*.cjs'
       - 'scripts/*calibration*.cjs'
       - 'scripts/nowphas-import.cjs'
+      - 'scripts/surf-size-audit.cjs'
       - 'tests/*audit*.test.cjs'
       - 'tests/*28day*.test.cjs'
       - 'tests/*calibration*.test.cjs'
       - 'tests/nowphas-import.test.cjs'
+      - 'tests/surf-size-audit.test.cjs'
+      - 'tests/forecast-audit-integration.test.cjs'
 permissions:
   contents: read
 jobs:
@@ -25,4 +28,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tests/forecast-accuracy-audit.test.cjs tests/amedas-wind-audit.test.cjs tests/wind-28day-summary.test.cjs tests/collect-wind-28day.test.cjs tests/nowphas-import.test.cjs tests/wave-28day-summary.test.cjs tests/forecast-audit-archive.test.cjs tests/wave-calibration-holdout.test.cjs tests/retrospective-wave-audit.test.cjs tests/forecast-audit-schedule.test.cjs
+      - run: node --test tests/forecast-accuracy-audit.test.cjs tests/amedas-wind-audit.test.cjs tests/wind-28day-summary.test.cjs tests/collect-wind-28day.test.cjs tests/nowphas-import.test.cjs tests/wave-28day-summary.test.cjs tests/forecast-audit-archive.test.cjs tests/wave-calibration-holdout.test.cjs tests/retrospective-wave-audit.test.cjs tests/forecast-audit-schedule.test.cjs tests/surf-size-audit.test.cjs tests/forecast-audit-integration.test.cjs
