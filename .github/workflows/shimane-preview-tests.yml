@@ -6,6 +6,7 @@ on:
       - 'shimane-*.html'
       - 'scripts/fetch-shimane-tides.cjs'
       - 'scripts/shimane-browser-smoke.cjs'
+      - 'scripts/shimane-scope-check.cjs'
       - 'tests/shimane-tides.test.cjs'
       - 'tests/shimane-preview.test.cjs'
       - '.github/workflows/shimane-preview-tests.yml'
@@ -19,9 +20,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Refuse any non-Shimane or modified existing file
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/shimane-scope-check.cjs "$BASE" "$HEAD"
       - run: |
           node --test tests/shimane-preview.test.cjs
           node --check shimane/unified.js
