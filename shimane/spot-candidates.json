@@ -1,0 +1,434 @@
+{
+  "region": "shimane",
+  "status": "preview",
+  "includeInKansaiRanking": false,
+  "showScoreOnHome": false,
+  "showRankingOnHome": false,
+  "spots": [
+    {
+      "id": "koura",
+      "name": "古浦",
+      "reading": "こうら",
+      "area": "松江市鹿島町古浦",
+      "page": "shimane-koura.html",
+      "mapName": "古浦海水浴場",
+      "beachReference": {
+        "lat": 35.52042623,
+        "lon": 132.9748609,
+        "source": "https://www.kankou-shimane.com/destination/20451",
+        "verified": false,
+        "role": "public map reference, not confirmed break or access"
+      },
+      "marineProbe": {
+        "lat": 35.52042623,
+        "lon": 132.9748609,
+        "approved": false,
+        "returnedGrid": [
+          35.708336,
+          132.95836
+        ],
+        "validHours": 225,
+        "expectedHours": 240,
+        "observedOn": "2026-11-29",
+        "alternatives": [
+          {
+            "input": [
+              35.52042623,
+              132.9748609
+            ],
+            "returnedGrid": [
+              35.708336,
+              132.95836
+            ],
+            "validHours": 225
+          },
+          {
+            "input": [
+              35.54042623,
+              132.9448609
+            ],
+            "returnedGrid": [
+              35.708336,
+              132.95836
+            ],
+            "validHours": 225
+          },
+          {
+            "input": [
+              35.56042623,
+              132.93486090000002
+            ],
+            "returnedGrid": [
+              35.708336,
+              132.95836
+            ],
+            "validHours": 225
+          },
+          {
+            "input": [
+              35.58042623,
+              132.9148609
+            ],
+            "returnedGrid": [
+              35.708336,
+              132.87502
+            ],
+            "validHours": 225
+          },
+          {
+            "input": [
+              35.60042623,
+              132.8948609
+            ],
+            "returnedGrid": [
+              35.708336,
+              132.87502
+            ],
+            "validHours": 225
+          }
+        ],
+        "note": "全候補225/240時間。海岸からの距離と遮蔽の確認前につき採用保留"
+      },
+      "weatherProbe": {
+        "lat": 35.52042623,
+        "lon": 132.9748609,
+        "approved": false,
+        "returnedGrid": [
+          35.5,
+          133
+        ],
+        "validHours": 240,
+        "observedOn": "2026-11-29"
+      },
+      "tideStationCandidate": "SK",
+      "tideStationName": "境",
+      "officialCameraPage": null,
+      "cameraPlaybackVerified": false
+    },
+    {
+      "id": "kumura",
+      "name": "久村",
+      "reading": "くむら",
+      "area": "出雲市多伎町久村",
+      "page": "shimane-kumura.html",
+      "mapName": "久村海水浴場",
+      "beachReference": {
+        "lat": 35.2965451,
+        "lon": 132.6373588,
+        "source": "https://map.yahoo.co.jp/v3/place/tJVKZ2U2wIg",
+        "verified": false,
+        "role": "public map reference, not confirmed break or access"
+      },
+      "marineProbe": {
+        "lat": 35.2965451,
+        "lon": 132.6373588,
+        "approved": false,
+        "returnedGrid": [
+          35.375,
+          132.62502
+        ],
+        "validHours": 225,
+        "expectedHours": 240,
+        "observedOn": "2026-11-29",
+        "alternatives": [
+          {
+            "input": [
+              35.2965451,
+              132.6373588
+            ],
+            "returnedGrid": [
+              35.375,
+              132.62502
+            ],
+            "validHours": 225
+          },
+          {
+            "input": [
+              35.316545100000006,
+              132.61735879999998
+            ],
+            "returnedGrid": [
+              35.375,
+              132.62502
+            ],
+            "validHours": 225
+          },
+          {
+            "input": [
+              35.3365451,
+              132.5973588
+            ],
+            "returnedGrid": [
+              35.375,
+              132.62502
+            ],
+            "validHours": 225
+          }
+        ],
+        "note": "全候補225/240時間。海岸からの距離と遮蔽の確認前につき採用保留"
+      },
+      "weatherProbe": {
+        "lat": 35.2965451,
+        "lon": 132.6373588,
+        "approved": false,
+        "returnedGrid": [
+          35.3,
+          132.625
+        ],
+        "validHours": 240,
+        "observedOn": "2026-11-29"
+      },
+      "tideStationCandidate": "HA",
+      "tideStationName": "浜田",
+      "officialCameraPage": null,
+      "cameraPlaybackVerified": false,
+      "cameraNote": "2024-06-26にサーフィンスポットカメラ提供終了を告知。海水浴スポットカメラは別系統、久村の波の視野・稼働は未確認。",
+      "cameraTerminationNotice": "https://www.kirara-cottage.jp/wordpress/new/information/2024/06/26/1541/"
+    },
+    {
+      "id": "hane",
+      "name": "波根",
+      "reading": "はね",
+      "area": "大田市波根町",
+      "page": "shimane-hane.html",
+      "mapName": "波根海岸",
+      "beachReference": {
+        "lat": 35.2406834,
+        "lon": 132.524818,
+        "source": "https://www.ginzan-wm.jp/purpose_post/%E6%B3%A2%E6%A0%B9%E6%B5%B7%E5%B2%B8/",
+        "verified": false,
+        "role": "public map reference, not confirmed break or access"
+      },
+      "marineProbe": {
+        "lat": 35.2406834,
+        "lon": 132.524818,
+        "approved": false,
+        "returnedGrid": [
+          35.375,
+          132.54167
+        ],
+        "validHours": 225,
+        "expectedHours": 240,
+        "observedOn": "2026-11-29",
+        "alternatives": [
+          {
+            "input": [
+              35.2406834,
+              132.524818
+            ],
+            "returnedGrid": [
+              35.375,
+              132.54167
+            ],
+            "validHours": 225
+          },
+          {
+            "input": [
+              35.260683400000005,
+              132.504818
+            ],
+            "returnedGrid": [
+              35.375,
+              132.54167
+            ],
+            "validHours": 225
+          },
+          {
+            "input": [
+              35.2806834,
+              132.48481800000002
+            ],
+            "returnedGrid": [
+              35.375,
+              132.45836
+            ],
+            "validHours": 225
+          }
+        ],
+        "note": "全候補225/240時間。海岸からの距離と遮蔽の確認前につき採用保留"
+      },
+      "weatherProbe": {
+        "lat": 35.2406834,
+        "lon": 132.524818,
+        "approved": false,
+        "returnedGrid": [
+          35.25,
+          132.5
+        ],
+        "validHours": 240,
+        "observedOn": "2026-11-29"
+      },
+      "tideStationCandidate": "HA",
+      "tideStationName": "浜田",
+      "officialCameraPage": null,
+      "cameraPlaybackVerified": false
+    },
+    {
+      "id": "senjo",
+      "name": "千畳",
+      "reading": "せんじょう",
+      "area": "浜田市下府町",
+      "page": "shimane-senjo.html",
+      "mapName": "国府海水浴場",
+      "beachReference": {
+        "lat": 34.9351964,
+        "lon": 132.1061741,
+        "source": "https://mapfan.com/spots/SCC3A%2CJ%2C9U",
+        "verified": false,
+        "role": "public map reference, not confirmed break or access"
+      },
+      "marineProbe": {
+        "lat": 34.9351964,
+        "lon": 132.1061741,
+        "approved": false,
+        "returnedGrid": [
+          34.958336,
+          132.04167
+        ],
+        "validHours": 225,
+        "expectedHours": 240,
+        "observedOn": "2026-11-29",
+        "alternatives": [
+          {
+            "input": [
+              34.9351964,
+              132.1061741
+            ],
+            "returnedGrid": [
+              34.958336,
+              132.04167
+            ],
+            "validHours": 225
+          },
+          {
+            "input": [
+              34.955196400000005,
+              132.0861741
+            ],
+            "returnedGrid": [
+              34.958336,
+              132.04167
+            ],
+            "validHours": 225
+          },
+          {
+            "input": [
+              34.9751964,
+              132.0661741
+            ],
+            "returnedGrid": [
+              34.958336,
+              132.04167
+            ],
+            "validHours": 225
+          }
+        ],
+        "note": "全候補225/240時間。海岸からの距離と遮蔽の確認前につき採用保留"
+      },
+      "weatherProbe": {
+        "lat": 34.9351964,
+        "lon": 132.1061741,
+        "approved": false,
+        "returnedGrid": [
+          34.95,
+          132.125
+        ],
+        "validHours": 240,
+        "observedOn": "2026-11-29"
+      },
+      "tideStationCandidate": "HA",
+      "tideStationName": "浜田",
+      "officialCameraPage": null,
+      "cameraPlaybackVerified": false
+    },
+    {
+      "id": "otsuka",
+      "name": "大塚",
+      "reading": "おおつか",
+      "area": "益田市",
+      "page": "shimane-otsuka.html",
+      "mapName": "大塚海岸",
+      "beachReference": {
+        "lat": 34.69667,
+        "lon": 131.81908,
+        "source": "https://surf-ok.jp/surf-spot-shimane-otsuka/",
+        "verified": false,
+        "role": "public map reference, not confirmed break or access"
+      },
+      "marineProbe": {
+        "lat": 34.69667,
+        "lon": 131.81908,
+        "approved": false,
+        "returnedGrid": [
+          34.791664,
+          131.70836
+        ],
+        "validHours": 225,
+        "expectedHours": 240,
+        "observedOn": "2026-11-29",
+        "alternatives": [
+          {
+            "input": [
+              34.69667,
+              131.81908
+            ],
+            "returnedGrid": [
+              34.791664,
+              131.70836
+            ],
+            "validHours": 225
+          },
+          {
+            "input": [
+              34.71667,
+              131.79908
+            ],
+            "returnedGrid": [
+              34.791664,
+              131.70836
+            ],
+            "validHours": 225
+          },
+          {
+            "input": [
+              34.73667,
+              131.77908000000002
+            ],
+            "returnedGrid": [
+              34.791664,
+              131.70836
+            ],
+            "validHours": 225
+          },
+          {
+            "input": [
+              34.75667,
+              131.75908
+            ],
+            "returnedGrid": [
+              34.791664,
+              131.70836
+            ],
+            "validHours": 225
+          }
+        ],
+        "note": "全候補225/240時間。海岸からの距離と遮蔽の確認前につき採用保留"
+      },
+      "weatherProbe": {
+        "lat": 34.69667,
+        "lon": 131.81908,
+        "approved": false,
+        "returnedGrid": [
+          34.7,
+          131.8125
+        ],
+        "validHours": 240,
+        "observedOn": "2026-11-29"
+      },
+      "tideStationCandidate": "HA",
+      "tideStationName": "浜田",
+      "officialCameraPage": null,
+      "cameraPlaybackVerified": false
+    }
+  ]
+}

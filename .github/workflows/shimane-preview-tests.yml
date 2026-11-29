@@ -1,0 +1,69 @@
+name: KS Shimane preview validation
+on:
+  pull_request:
+    paths:
+      - 'shimane/**'
+      - 'shimane-*.html'
+      - 'scripts/fetch-shimane-tides.cjs'
+      - 'scripts/shimane-browser-smoke.cjs'
+      - 'scripts/shimane-scope-check.cjs'
+      - 'scripts/shimane-deploy-plan.cjs'
+      - '.github/workflows/deploy-shimane-preview-only.yml'
+      - 'tests/shimane-tides.test.cjs'
+      - 'tests/shimane-preview.test.cjs'
+      - '.github/workflows/shimane-preview-tests.yml'
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Refuse any non-Shimane or modified existing file
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/shimane-scope-check.cjs "$BASE" "$HEAD"
+      - run: |
+          node --test tests/shimane-preview.test.cjs
+          node --check shimane/unified.js
+          node --check shimane/hourly/adapter.js
+          node --check shimane/hourly/app.js
+          node scripts/shimane-deploy-plan.cjs prepare "$RUNNER_TEMP/shimane-dry-run"
+          test "$(wc -l < "$RUNNER_TEMP/shimane-dry-run/manifest.tsv")" -eq 20
+          printf 'index.html\nisonoura.html\n' > "$RUNNER_TEMP/shimane-empty-root"
+          node scripts/shimane-deploy-plan.cjs preflight "$RUNNER_TEMP/shimane-empty-root"
+          printf 'shimane/\n' >> "$RUNNER_TEMP/shimane-empty-root"
+          if node scripts/shimane-deploy-plan.cjs preflight "$RUNNER_TEMP/shimane-empty-root"; then echo 'collision guard failed'; exit 1; fi
+      - name: Verify stored official tide packages
+        if: always()
+        run: node --test tests/shimane-tides.test.cjs
+      - name: Real Chrome layout and chart interaction (fixture forecast, actual archived tide)
+        if: always()
+        run: |
+          command -v google-chrome || command -v chromium || true
+          node --check scripts/shimane-browser-smoke.cjs
+          node scripts/shimane-browser-smoke.cjs
+  live-source-probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Candidate marine/weather grid probe (not approval)
+        run: |
+          node - <<'NODE'
+          const c=require('./shimane/spot-candidates.json'); const {execFile}=require('node:child_process'); const {promisify}=require('node:util'); const curl=promisify(execFile);
+          (async()=>{let failures=0;for(const s of c.spots){try{const p='latitude='+s.marineProbe.lat+'&longitude='+s.marineProbe.lon+'&timezone=Asia%2FTokyo&forecast_days=10';const results=await Promise.all(['https://marine-api.open-meteo.com/v1/marine?'+p+'&hourly=wave_height,wave_period,wave_direction','https://api.open-meteo.com/v1/forecast?'+p+'&wind_speed_unit=ms&hourly=wind_speed_10m,wind_direction_10m'].map(async u=>{const {stdout}=await curl('curl',['-fsSL','--retry','2','--retry-delay','2','--connect-timeout','12','--max-time','25',u],{timeout:85000,maxBuffer:4*1024*1024});return JSON.parse(stdout)}));console.log(s.id,JSON.stringify(results.map(x=>({grid:[x.latitude,x.longitude],timezone:x.timezone,valid:Object.fromEntries(Object.entries(x.hourly||{}).filter(([k])=>k!=='time').map(([k,v])=>[k,v.filter(Number.isFinite).length]))}))));if(results.some(x=>x.timezone!=='Asia/Tokyo'||!x.hourly?.time?.length))throw Error('bad schema');}catch(e){failures++;console.error(s.id+' probe failed: '+e.message)}}if(failures)process.exitCode=1;})().catch(e=>{console.error(e);process.exitCode=1});
+          NODE

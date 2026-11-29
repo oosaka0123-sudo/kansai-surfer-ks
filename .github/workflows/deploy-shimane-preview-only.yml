@@ -1,0 +1,72 @@
+name: Deploy Shimane-only noindex preview
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/deploy-shimane-preview-only.yml'
+permissions:
+  contents: read
+concurrency:
+  group: kansai-surfer-production-deploy
+  cancel-in-progress: false
+jobs:
+  deploy-new-shimane:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Require add-only Shimane changes and retest
+        env:
+          BASE: ${{ github.event.before }}
+          HEAD: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          node scripts/shimane-scope-check.cjs "$BASE" "$HEAD"
+          node --test tests/shimane-preview.test.cjs tests/shimane-tides.test.cjs
+          node scripts/shimane-browser-smoke.cjs
+          node scripts/shimane-deploy-plan.cjs prepare "$RUNNER_TEMP/shimane-only"
+      - name: Install FTPS client
+        run: sudo apt-get update -qq && sudo apt-get install -y lftp
+      - name: Verify exact destination is empty and upload only manifest files
+        env:
+          FTP_USERNAME: ${{ secrets.KS_PROD_FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.KS_PROD_FTP_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          test -n "$FTP_USERNAME" && test -n "$FTP_PASSWORD"
+          [[ "$FTP_USERNAME" =~ ^[a-zA-Z0-9._@-]+$ ]] || { echo "::error::Unexpected FTPS username format"; exit 1; }
+          export LFTP_PASSWORD="$FTP_PASSWORD"
+          stage="$RUNNER_TEMP/shimane-only"
+          opts='set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;'
+          open_cmd="open --env-password --user \"$FTP_USERNAME\" ftp://ftp.lolipop.jp"
+          printf '%s\n' "$opts" "$open_cmd" 'cls -1 /kansai' 'bye' | lftp > "$RUNNER_TEMP/shimane-root.txt"
+          node scripts/shimane-deploy-plan.cjs preflight "$RUNNER_TEMP/shimane-root.txt"
+          # A new subdirectory is created only after a successful inventory gate. No mirror, overwrite option, or delete.
+          commandfile="$RUNNER_TEMP/shimane-upload.lftp"
+          printf '%s\n' "$opts" "$open_cmd" 'mkdir /kansai/shimane' 'mkdir /kansai/shimane/hourly' 'mkdir /kansai/shimane/tide' > "$commandfile"
+          while IFS=$'\t' read -r sha file; do
+            [[ "$file" =~ ^shimane(/[a-zA-Z0-9._/-]+|-(koura|kumura|hane|senjo|otsuka)\.html)$ ]]
+            [[ "$file" != *..* && -f "$stage/$file" ]]
+            printf 'put "%s" -o "/kansai/%s"\n' "$stage/$file" "$file" >> "$commandfile"
+          done < "$stage/manifest.tsv"
+          printf 'bye\n' >> "$commandfile"
+          lftp < "$commandfile"
+      - name: Verify uploaded files byte-for-byte over HTTPS
+        run: |
+          set -euo pipefail
+          while IFS=$'\t' read -r sha file; do
+            curl --fail --silent --show-error --compressed --retry 3 --retry-delay 2 --connect-timeout 15 --max-time 30 "https://kansai.rss7.net/$file?shimane=${GITHUB_SHA}" -o "$RUNNER_TEMP/shimane-verify"
+            actual=$(sha256sum "$RUNNER_TEMP/shimane-verify" | cut -d' ' -f1)
+            [[ "$actual" == "$sha" ]] || { echo "::error::SHA mismatch $file"; exit 1; }
+            echo "VERIFIED $file"
+          done < "$RUNNER_TEMP/shimane-only/manifest.tsv"
+          echo 'SHIMANE_PREVIEW_PUBLISHED: 20 isolated files; noindex retained; existing paths untouched.'
