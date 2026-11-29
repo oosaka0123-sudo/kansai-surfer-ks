@@ -31,27 +31,5 @@ jobs:
           const c=require('./shimane/spot-candidates.json'); const {execFile}=require('node:child_process'); const {promisify}=require('node:util'); const curl=promisify(execFile);
           (async()=>{for(const s of c.spots){const p='latitude='+s.marineProbe.lat+'&longitude='+s.marineProbe.lon+'&timezone=Asia%2FTokyo&forecast_days=10';const results=await Promise.all(['https://marine-api.open-meteo.com/v1/marine?'+p+'&hourly=wave_height,wave_period,wave_direction','https://api.open-meteo.com/v1/forecast?'+p+'&wind_speed_unit=ms&hourly=wind_speed_10m,wind_direction_10m'].map(async u=>{const {stdout}=await curl('curl',['-fsSL','--retry','2','--retry-delay','2','--connect-timeout','12','--max-time','25',u],{timeout:85000,maxBuffer:4*1024*1024});return JSON.parse(stdout)}));console.log(s.id,JSON.stringify(results.map(x=>({grid:[x.latitude,x.longitude],timezone:x.timezone,valid:Object.fromEntries(Object.entries(x.hourly||{}).filter(([k])=>k!=='time').map(([k,v])=>[k,v.filter(Number.isFinite).length]))}))));if(results.some(x=>x.timezone!=='Asia/Tokyo'||!x.hourly?.time?.length))throw Error('bad schema');}})().catch(e=>{console.error(e);process.exitCode=1});
           NODE
-      - name: Verify official tide files (temporary)
-        if: always()
-        run: |
-          node scripts/fetch-shimane-tides.cjs
-          node - <<'NODE'
-          const fs=require('node:fs'),z=require('node:zlib'),crypto=require('node:crypto');
-          for(const file of fs.readdirSync('shimane/tide').sort()){
-            const data=fs.readFileSync('shimane/tide/'+file),gz=z.gzipSync(data,{level:9});
-            const b64=gz.toString('base64'),sha=crypto.createHash('sha256').update(data).digest('hex');
-            console.log('TIDE_META '+file+' '+sha+' '+b64.length);
-            for(let i=0;i<b64.length;i+=3000)console.log('TIDE_CHUNK '+file+' '+(i/3000)+' '+b64.slice(i,i+3000));
-          }
-          NODE
-      - name: Coastal grid alternatives (diagnostic only)
-        if: always()
-        run: |
-          node - <<'NODE'
-          const {execFileSync}=require('node:child_process'),c=require('./shimane/spot-candidates.json');
-          const shifts={koura:[[.02,-.03],[.04,-.04],[.06,-.06],[.08,-.08]],kumura:[[.02,-.02],[.04,-.04]],hane:[[.02,-.02],[.04,-.04]],senjo:[[.02,-.02],[.04,-.04]],otsuka:[[.02,-.02],[.04,-.04],[.06,-.06]]};
-          for(const s of c.spots)for(const [dy,dx] of [[0,0],...shifts[s.id]]){
-            const lat=s.beachReference.lat+dy,lon=s.beachReference.lon+dx,u='https://marine-api.open-meteo.com/v1/marine?latitude='+lat+'&longitude='+lon+'&timezone=Asia%2FTokyo&forecast_days=10&hourly=wave_height,wave_period,wave_direction';
-            try{const j=JSON.parse(execFileSync('curl',['-fsSL','--retry','1','--connect-timeout','10','--max-time','20',u],{encoding:'utf8',timeout:50000}));const h=j.hourly||{},days={};for(let i=0;i<(h.time||[]).length;i++){const t=h.time[i].slice(0,10);days[t]=(days[t]||0)+(Number.isFinite(h.wave_height?.[i])?1:0)};console.log('GRID '+JSON.stringify({id:s.id,input:[lat,lon],grid:[j.latitude,j.longitude],days}));}catch(e){console.log('GRID_ERROR '+s.id+' '+e.message.slice(0,120))}
-          }
-          NODE
+      - name: Verify stored official tide packages
+        run: node --test tests/shimane-tides.test.cjs
