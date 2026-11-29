@@ -18,3 +18,6 @@ PR #194 run 46237062876 は外部の風APIタイムアウトで失敗、実Chrom
 
 ## 2026-11-29 公開前検証
 全5地点390/1280px、日付・キー・時刻セル操作、障害3パターン、潮位4ファイル、実API全5地点、島根のみ差分のCI（46248047737）成功。久村の旧カメラは2024-06-26にサービス終了告知を確認したためリンクを終了告知に差し替え（https://www.kirara-cottage.jp/wordpress/new/information/2024/06/26/1541/）。海水浴カメラは別系統で視野と再生未確認。公開する場合は開発プレビュー（noindex、判定保留、座標未承認）のみ。専用FTPSワークフローで20ファイルを明示し、既存の島根ディレクトリや同名ページがあれば一切書き込まず停止。共通配信ワークフロー・トップ・既存エリア・ランキングには触れない。FTPSアップロードが途中失敗した場合は既存の島根ファイルとの衝突を検査して手動で復旧し、自動削除しない。公開後全ファイルのHTTPS SHA256一致を要求する。実際の砕波サイズ検証・外部埋め込み再生・3AIレビューは未完了。
+
+## FTPS release retry
+First release 46248477891 stopped before network connection because an overly restrictive username check rejected the configured username; no server write occurred. Percent-encode the login bytes, mask the encoded login, and use environment password. Scope gate permits additions/modifications only to Shimane-specific files, still rejects deletion/rename and all other paths. The destination preflight remains unchanged; never bypass a collision.

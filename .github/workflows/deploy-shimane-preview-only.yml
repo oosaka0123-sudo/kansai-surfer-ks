@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Require add-only Shimane changes and retest
+      - name: Require Shimane-only changes and retest
         env:
           BASE: ${{ github.event.before }}
           HEAD: ${{ github.sha }}
@@ -43,11 +43,14 @@ jobs:
           set -euo pipefail
           set +x
           test -n "$FTP_USERNAME" && test -n "$FTP_PASSWORD"
-          [[ "$FTP_USERNAME" =~ ^[a-zA-Z0-9._@-]+$ ]] || { echo "::error::Unexpected FTPS username format"; exit 1; }
           export LFTP_PASSWORD="$FTP_PASSWORD"
           stage="$RUNNER_TEMP/shimane-only"
           opts='set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;'
-          open_cmd="open --env-password --user \"$FTP_USERNAME\" ftp://ftp.lolipop.jp"
+          # Encode every byte; never log the transformed login or interpolate raw credentials.
+          encoded_user=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USERNAME,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          test -n "$encoded_user"
+          echo "::add-mask::$encoded_user"
+          open_cmd="open --env-password ftp://$encoded_user@ftp.lolipop.jp"
           printf '%s\n' "$opts" "$open_cmd" 'cls -1 /kansai' 'bye' | lftp > "$RUNNER_TEMP/shimane-root.txt"
           node scripts/shimane-deploy-plan.cjs preflight "$RUNNER_TEMP/shimane-root.txt"
           # A new subdirectory is created only after a successful inventory gate. No mirror, overwrite option, or delete.
