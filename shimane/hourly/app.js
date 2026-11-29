@@ -101,6 +101,8 @@ function connectionLabel(){
   if(source.pending_sources?.length)return"予報取得中（取得済みデータを表示）";
   if(source.status==="model_plus_verified_observation")return"モデル＋検証済み実波";
   if(source.status==="model_only")return"モデル予報";
+  if(source.status==="marine_only")return"風・気象取得不可（波・潮位は取得分を表示）";
+  if(source.status==="weather_only")return"波取得不可（風・潮位は取得分を表示）";
   if(source.status==="model_unavailable")return"波・風データ取得不可（潮位・降水量は取得分を表示）";
   return getSlots().some(s=>!s.placeholder)?"公開データ接続":"データ未接続";
 }
