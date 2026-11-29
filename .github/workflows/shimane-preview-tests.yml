@@ -34,6 +34,8 @@ jobs:
           (async()=>{for(const s of c.spots){const p='latitude='+s.marineProbe.lat+'&longitude='+s.marineProbe.lon+'&timezone=Asia%2FTokyo&forecast_days=10';const results=await Promise.all(['https://marine-api.open-meteo.com/v1/marine?'+p+'&hourly=wave_height,wave_period,wave_direction','https://api.open-meteo.com/v1/forecast?'+p+'&wind_speed_unit=ms&hourly=wind_speed_10m,wind_direction_10m'].map(async u=>{const {stdout}=await curl('curl',['-fsSL','--retry','2','--retry-delay','2','--connect-timeout','12','--max-time','25',u],{timeout:85000,maxBuffer:4*1024*1024});return JSON.parse(stdout)}));console.log(s.id,JSON.stringify(results.map(x=>({grid:[x.latitude,x.longitude],timezone:x.timezone,valid:Object.fromEntries(Object.entries(x.hourly||{}).filter(([k])=>k!=='time').map(([k,v])=>[k,v.filter(Number.isFinite).length]))}))));if(results.some(x=>x.timezone!=='Asia/Tokyo'||!x.hourly?.time?.length))throw Error('bad schema');}})().catch(e=>{console.error(e);process.exitCode=1});
           NODE
       - name: Verify stored official tide packages
+        if: always()
         run: node --test tests/shimane-tides.test.cjs
       - name: Real Chrome layout and chart interaction (fixture forecast, actual archived tide)
+        if: always()
         run: node scripts/shimane-browser-smoke.cjs
