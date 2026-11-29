@@ -5,6 +5,8 @@ on:
       - 'shimane/**'
       - 'shimane-*.html'
       - 'scripts/fetch-shimane-tides.cjs'
+      - 'scripts/shimane-browser-smoke.cjs'
+      - 'tests/shimane-tides.test.cjs'
       - 'tests/shimane-preview.test.cjs'
       - '.github/workflows/shimane-preview-tests.yml'
 permissions:
@@ -33,3 +35,5 @@ jobs:
           NODE
       - name: Verify stored official tide packages
         run: node --test tests/shimane-tides.test.cjs
+      - name: Real Chrome layout and chart interaction (fixture forecast, actual archived tide)
+        run: node scripts/shimane-browser-smoke.cjs
