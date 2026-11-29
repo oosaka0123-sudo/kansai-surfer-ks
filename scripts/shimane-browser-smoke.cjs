@@ -7,11 +7,21 @@ const inject=()=>{const orig=window.fetch;window.fetch=(input,init)=>{const u=ne
 async function main(){
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port;
  const profile=fs.mkdtempSync(path.join(os.tmpdir(),'ks-shimane-chrome-'));
- const chrome=spawn(process.env.CHROME||'google-chrome',['--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});
- let ws;
+ let chrome,ws;
  try{
-  for(let i=0;i<100&&!fs.existsSync(path.join(profile,'DevToolsActivePort'));i++)await pause(100);
-  const port=fs.readFileSync(path.join(profile,'DevToolsActivePort'),'utf8').split('\n')[0],targets=await(await fetch('http://127.0.0.1:'+port+'/json/list')).json();
+  const executable=process.env.CHROME||['/usr/bin/google-chrome','/usr/bin/google-chrome-stable','/usr/bin/chromium','/opt/google/chrome/chrome'].find(p=>fs.existsSync(p))||'google-chrome';
+  let port,diagnostics='';
+  for(let attempt=0;attempt<2&&!port;attempt++){
+   const dir=path.join(profile,'attempt-'+attempt);fs.mkdirSync(dir);
+   let err='';
+   chrome=spawn(executable,['--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--disable-background-networking','--no-first-run','--remote-debugging-address=127.0.0.1','--remote-debugging-port=0','--user-data-dir='+dir,'about:blank'],{stdio:['ignore','ignore','pipe']});
+   chrome.on('error',e=>{err+=e.message});chrome.stderr.on('data',d=>{err=(err+d).slice(-5000)});
+   const file=path.join(dir,'DevToolsActivePort');
+   for(let i=0;i<300;i++){if(fs.existsSync(file)){port=fs.readFileSync(file,'utf8').split('\n')[0];break;}if(chrome.exitCode!==null)break;await pause(100);}
+   if(!port){diagnostics+=err;chrome.kill();await pause(500);}
+  }
+  assert.ok(port,'Chrome launch failed: '+diagnostics);
+  const targets=await(await fetch('http://127.0.0.1:'+port+'/json/list',{signal:AbortSignal.timeout(10000)})).json();
   ws=new WebSocket(targets.find(x=>x.type==='page').webSocketDebuggerUrl);
   await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j});
   let id=0;const pending=new Map();ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id&&pending.has(m.id)){const [r,j]=pending.get(m.id);pending.delete(m.id);m.error?j(Error(m.error.message)):r(m.result)}};
@@ -28,8 +38,8 @@ async function main(){
     let ready=false;
     for(let i=0;i<100;i++){ready=await evalJS("(()=>{const f=document.querySelector('#shimane-hourly')?.contentDocument;return document.querySelectorAll('#ks10-body tr').length===10&&!!f?.querySelector('[data-grid] [aria-current=time]')&&!!f?.defaultView?.KANTO_FORECAST_DATA?.tide?.days?.length&&!f.defaultView.KANTO_FORECAST_DATA.pending_sources.length})()").catch(()=>false);if(ready)break;await pause(150)}
     assert.ok(ready,s.id+' graphs and real stored tide load');
-    const result=await evalJS("(()=>{const f=document.querySelector('#shimane-hourly').contentDocument;const d=f.querySelector('[data-compact-day=\"1\"]');d.click();const before=f.querySelector('[data-grid] [aria-current=time]')?.textContent;f.querySelector('[data-chart-scroll]').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));const after=f.querySelector('[data-grid] [aria-current=time]')?.textContent;return {active:d.getAttribute('aria-pressed'),before,after,rows:document.querySelectorAll('#ks10-body tr').length,tide:f.defaultView.KANTO_FORECAST_DATA.tide.days.length,outerOverflow:document.documentElement.scrollWidth>innerWidth+3,verdicts:[...document.querySelectorAll('#ks10-body tr')].every(r=>r.lastElementChild.textContent==='—')}})()");
-    assert.equal(result.active,'true',s.id);assert.notEqual(result.before,result.after,s.id+' time selection');assert.equal(result.rows,10);assert.ok(result.tide>=365);assert.equal(result.outerOverflow,false,s.id+' page overflow');assert.equal(result.verdicts,true);console.log('BROWSER_OK '+s.id+' '+width+' '+JSON.stringify(result));
+    const result=await evalJS("(()=>{const f=document.querySelector('#shimane-hourly').contentDocument;const d=f.querySelector('[data-compact-day=\"1\"]');d.click();const before=f.querySelector('[data-grid] [aria-current=time]')?.textContent;f.querySelector('[data-chart-scroll]').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));const after=f.querySelector('[data-grid] [aria-current=time]')?.textContent;f.querySelector('[data-grid] [data-compact-index=\"3\"]')?.click();const tapped=f.querySelector('[data-grid] [aria-current=time]')?.textContent;return {tapped,active:d.getAttribute('aria-pressed'),before,after,rows:document.querySelectorAll('#ks10-body tr').length,tide:f.defaultView.KANTO_FORECAST_DATA.tide.days.length,outerOverflow:document.documentElement.scrollWidth>innerWidth+3,verdicts:[...document.querySelectorAll('#ks10-body tr')].every(r=>r.lastElementChild.textContent==='—')}})()");
+    assert.equal(result.active,'true',s.id);assert.notEqual(result.before,result.after,s.id+' time selection');assert.notEqual(result.after,result.tapped,s.id+' table tap');assert.equal(result.rows,10);assert.ok(result.tide>=365);assert.equal(result.outerOverflow,false,s.id+' page overflow');assert.equal(result.verdicts,true);console.log('BROWSER_OK '+s.id+' '+width+' '+JSON.stringify(result));
    }
   }
   for(const scenario of ['wind-off','all-off','partial']){
@@ -42,6 +52,6 @@ async function main(){
    if(scenario==='partial'){assert.equal(r.status,'model_only');assert.ok(r.daily.every(x=>x==='—'),'incomplete day must not display full-day range')}
    assert.ok(r.tide>=365);console.log('OUTAGE_OK '+scenario+' '+JSON.stringify(r));
   }
- }finally{ws?.close();chrome.kill();server.close();await pause(300);fs.rmSync(profile,{recursive:true,force:true})}
+ }finally{ws?.close();chrome?.kill();server.close();await pause(300);fs.rmSync(profile,{recursive:true,force:true})}
 }
 main().catch(e=>{console.error(e);process.exitCode=1});

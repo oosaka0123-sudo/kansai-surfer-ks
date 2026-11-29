@@ -39,7 +39,10 @@ jobs:
         run: node --test tests/shimane-tides.test.cjs
       - name: Real Chrome layout and chart interaction (fixture forecast, actual archived tide)
         if: always()
-        run: node scripts/shimane-browser-smoke.cjs
+        run: |
+          command -v google-chrome || command -v chromium || true
+          node --check scripts/shimane-browser-smoke.cjs
+          node scripts/shimane-browser-smoke.cjs
   live-source-probe:
     runs-on: ubuntu-latest
     timeout-minutes: 8
