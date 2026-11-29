@@ -180,9 +180,10 @@
       },
       "tideStationCandidate": "HA",
       "tideStationName": "浜田",
-      "officialCameraPage": "https://www.kirara-cottage.jp/camera/",
+      "officialCameraPage": null,
       "cameraPlaybackVerified": false,
-      "cameraNote": "キララコテージ提供・周辺海岸の映像（再生未確認、久村のブレイクを直接確認できるとは限りません）"
+      "cameraNote": "2024-06-26にサーフィンスポットカメラ提供終了を告知。海水浴スポットカメラは別系統、久村の波の視野・稼働は未確認。",
+      "cameraTerminationNotice": "https://www.kirara-cottage.jp/wordpress/new/information/2024/06/26/1541/"
     },
     {
       "id": "hane",
