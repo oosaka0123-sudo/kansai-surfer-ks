@@ -1,0 +1,122 @@
+name: Guarded Shimane review fixes
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/deploy-shimane-review-only.yml'
+permissions:
+  contents: read
+concurrency:
+  group: kansai-surfer-production-deploy
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      BASE: 2f616026ecafa23171e77dbd370e250d129641d6
+      SITE: https://kansai.rss7.net
+      ROOT: /kansai
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact scope and run independent regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          STAGE="$RUNNER_TEMP/shimane-review"
+          echo "STAGE=$STAGE" >> "$GITHUB_ENV"
+          mkdir -p "$STAGE/before" "$STAGE/expected" "$STAGE/readback"
+          printf '%s\n' shimane/unified.css shimane/unified.js shimane/hourly/adapter.js shimane/hourly/app.js > "$STAGE/manifest"
+          for spot in koura kumura hane senjo otsuka; do
+            printf '%s\n' "shimane/hourly/$spot.html" "shimane-$spot.html" >> "$STAGE/manifest"
+          done
+          git diff --name-only "$BASE" HEAD | while read -r p; do
+            case "$p" in
+              tests/shimane-preview.test.cjs|scripts/shimane-browser-smoke.cjs|scripts/shimane-scope-check.cjs|docs/SHIMANE_CANDIDATE_AUDIT.md|.github/workflows/deploy-shimane-review-only.yml) ;;
+              *) grep -Fxq "$p" "$STAGE/manifest" || { echo "Unexpected path: $p"; exit 1; };;
+            esac
+          done
+          while read -r p; do
+            test -f "$p"
+            mkdir -p "$STAGE/before/$(dirname "$p")" "$STAGE/expected/$(dirname "$p")" "$STAGE/readback/$(dirname "$p")"
+            git show "$BASE:$p" > "$STAGE/expected/$p"
+          done < "$STAGE/manifest"
+          node --test tests/shimane-preview.test.cjs tests/shimane-tides.test.cjs
+          node scripts/shimane-browser-smoke.cjs
+      - name: Install FTPS client
+        run: sudo apt-get update -qq && sudo apt-get install -y lftp
+      - name: Back up and verify exact currently deployed version
+        id: backup
+        env:
+          FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+          FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          test -n "$FTP_USER" && test -n "$FTP_PASS"
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          echo "::add-mask::$encoded"
+          { printf '%s\n' 'set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;' "open --env-password ftp://$encoded@ftp.lolipop.jp"
+            while read -r p; do printf 'get "%s/%s" -o "%s/before/%s"\n' "$ROOT" "$p" "$STAGE" "$p"; done < "$STAGE/manifest"
+            echo bye; } | lftp
+          while read -r p; do
+            cmp "$STAGE/expected/$p" "$STAGE/before/$p"
+            curl -4 -fsSL --retry 2 --max-time 25 "$SITE/$p?preflight=$GITHUB_RUN_ID" -o "$STAGE/http-before"
+            cmp "$STAGE/before/$p" "$STAGE/http-before"
+          done < "$STAGE/manifest"
+      - name: Preserve backup
+        uses: actions/upload-artifact@v4
+        with:
+          name: shimane-review-before
+          path: ${{ runner.temp }}/shimane-review/before
+          retention-days: 14
+      - name: Upload only 14 Shimane manifest paths
+        id: upload
+        env:
+          FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+          FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          echo "::add-mask::$encoded"
+          { printf '%s\n' 'set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;' "open --env-password ftp://$encoded@ftp.lolipop.jp"
+            while read -r p; do printf 'put "%s" -o "%s/%s"\n' "$p" "$ROOT" "$p"; done < "$STAGE/manifest"
+            echo bye; } | lftp
+      - name: Verify each public file byte for byte
+        id: verify
+        shell: bash
+        run: |
+          set -euo pipefail
+          while read -r p; do
+            curl -4 -fsSL --retry 3 --max-time 25 "$SITE/$p?review=$GITHUB_SHA" -o "$STAGE/readback/$p"
+            cmp "$p" "$STAGE/readback/$p"
+            echo "VERIFIED $p"
+          done < "$STAGE/manifest"
+          for p in '' isonoura.html; do curl -4 -fsSL --max-time 25 "$SITE/$p" -o /dev/null; done
+      - name: Restore only manifest backups if release fails
+        if: failure() && steps.backup.outcome == 'success' && (steps.upload.outcome == 'failure' || steps.verify.outcome == 'failure')
+        env:
+          FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+          FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          echo "::add-mask::$encoded"
+          { printf '%s\n' 'set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;' "open --env-password ftp://$encoded@ftp.lolipop.jp"
+            while read -r p; do printf 'put "%s/before/%s" -o "%s/%s"\n' "$STAGE" "$p" "$ROOT" "$p"; done < "$STAGE/manifest"
+            echo bye; } | lftp
+          echo 'Restored prior Shimane files only'
