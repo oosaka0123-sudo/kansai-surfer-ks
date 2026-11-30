@@ -37,7 +37,7 @@ jobs:
           done
           git diff --name-only "$BASE" HEAD | while read -r p; do
             case "$p" in
-              tests/shimane-preview.test.cjs|scripts/shimane-browser-smoke.cjs|docs/SHIMANE_CANDIDATE_AUDIT.md|.github/workflows/deploy-shimane-review-only.yml) ;;
+              tests/shimane-preview.test.cjs|scripts/shimane-browser-smoke.cjs|scripts/shimane-scope-check.cjs|docs/SHIMANE_CANDIDATE_AUDIT.md|.github/workflows/deploy-shimane-review-only.yml) ;;
               *) grep -Fxq "$p" "$STAGE/manifest" || { echo "Unexpected path: $p"; exit 1; };;
             esac
           done
