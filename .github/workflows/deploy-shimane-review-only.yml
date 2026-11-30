@@ -17,7 +17,6 @@ jobs:
       BASE: 2f616026ecafa23171e77dbd370e250d129641d6
       SITE: https://kansai.rss7.net
       ROOT: /kansai
-      STAGE: ${{ runner.temp }}/shimane-review
     steps:
       - uses: actions/checkout@v4
         with:
@@ -30,6 +29,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          STAGE="$RUNNER_TEMP/shimane-review"
+          echo "STAGE=$STAGE" >> "$GITHUB_ENV"
           mkdir -p "$STAGE/before" "$STAGE/expected" "$STAGE/readback"
           printf '%s\n' shimane/unified.css shimane/unified.js shimane/hourly/adapter.js shimane/hourly/app.js > "$STAGE/manifest"
           for spot in koura kumura hane senjo otsuka; do
