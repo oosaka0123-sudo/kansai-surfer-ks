@@ -1,0 +1,174 @@
+name: Guarded Kansai homepage Shimane footer only
+
+on:
+  push:
+    branches: [fix/shimane-footer-20261130]
+    paths:
+      - '.github/workflows/deploy-shimane-footer-only.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kansai-surfer-production-deploy
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/fix/shimane-footer-20261130'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SITE: https://kansai.rss7.net
+      ROOT: /kansai
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Stage verified Shimane footer addition
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ks-shimane-footer"
+          curl -4 -fsSL --retry 3 --max-time 25 -H 'Cache-Control: no-cache' "$SITE/index.html?preflight=$GITHUB_RUN_ID" -o "$RUNNER_TEMP/ks-shimane-footer/before.html"
+          for spot in koura kumura hane senjo otsuka; do
+            curl -4 -fsSL --retry 2 --max-time 25 "$SITE/shimane-$spot.html" -o /dev/null
+          done
+          node - "$RUNNER_TEMP/ks-shimane-footer" <<'NODE'
+          const fs=require('node:fs'),assert=require('node:assert/strict');
+          const dir=process.argv[2], raw=fs.readFileSync(dir+'/before.html'), h=raw.toString('utf8');
+          assert.ok(Buffer.from(h,'utf8').equals(raw),'homepage encoding must round-trip');
+          const foot=[...h.matchAll(/<footer(?:\s[^>]*)?>[\s\S]*?<\/footer>/g)];
+          assert.equal(foot.length,1,'exactly one footer required');
+          const f=foot[0][0]; assert.ok(!f.includes('shimane-')&&!f.includes('data-ks-shimane-footer'),'existing Shimane links: refuse duplicates');
+          const anchor='  <div class="footer-links" style="margin-bottom:16px;">';
+          assert.equal(f.split(anchor).length,2,'unique GUIDE insertion anchor required');
+          assert.ok(f.includes('isonoura.html')&&f.includes('hakuto.html')&&f.includes('GUIDE'));
+          const items=[['koura','古浦'],['kumura','久村'],['hane','波根'],['senjo','千畳'],['otsuka','大塚']];
+          const links=items.map(([id,n])=>'<a href="https://kansai.rss7.net/shimane-'+id+'.html" style="font-size:inherit;color:inherit;line-height:1.5;padding:5px 4px;white-space:nowrap;">'+n+'</a>').join('');
+          const block='  <nav data-ks-shimane-footer="1" aria-label="島根エリアの波情報" style="display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px 10px;margin:4px auto 14px;padding:0 10px;font-size:0.75rem;line-height:1.5;color:var(--cream-soft);">\n    <span style="color:var(--teal-pale);font-size:0.68rem;letter-spacing:0.06em;white-space:nowrap;">島根エリア</span>'+links+'\n  </nav>\n\n';
+          const after=h.replace(f,f.replace(anchor,block+anchor));
+          assert.equal(after.replace(block,''),h,'only exact footer insertion is allowed');
+          assert.equal((after.match(/data-ks-shimane-footer="1"/g)||[]).length,1);
+          assert.equal((block.match(/<a href=/g)||[]).length,5);
+          fs.writeFileSync(dir+'/index.html',after,'utf8');
+          console.log('PASS: exact footer-only insertion, five links, responsive wrap');
+          NODE
+      - name: Install FTPS client
+        run: sudo apt-get update -qq && sudo apt-get install -y lftp
+      - name: Back up unchanged public homepage
+        id: backup
+        shell: bash
+        env:
+          FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+          FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test "$SITE" = https://kansai.rss7.net
+          test "$ROOT" = /kansai
+          test -n "$FTP_USER" && test -n "$FTP_PASS"
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded_user=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          test -n "$encoded_user"
+          echo "::add-mask::$encoded_user"
+          lftp <<FTP
+          set cmd:fail-exit true
+          set ftp:ssl-force true
+          set ftp:ssl-protect-data true
+          set ssl:verify-certificate true
+          set ftp:passive-mode true
+          set net:timeout 25
+          set net:max-retries 3
+          open --env-password ftp://$encoded_user@ftp.lolipop.jp
+          get "$ROOT/index.html" -o "$RUNNER_TEMP/ks-shimane-footer/backup.html"
+          bye
+          FTP
+          cmp "$RUNNER_TEMP/ks-shimane-footer/before.html" "$RUNNER_TEMP/ks-shimane-footer/backup.html"
+          curl -4 -fsSL --retry 3 "$SITE/?preflight=$GITHUB_RUN_ID" -o "$RUNNER_TEMP/ks-shimane-footer/home-before.html"
+          cmp "$RUNNER_TEMP/ks-shimane-footer/home-before.html" "$RUNNER_TEMP/ks-shimane-footer/backup.html"
+      - name: Preserve rollback copy
+        uses: actions/upload-artifact@v4
+        with:
+          name: ks-shimane-footer-before-${{ github.run_id }}
+          path: ${{ runner.temp }}/ks-shimane-footer/backup.html
+          retention-days: 14
+          if-no-files-found: error
+      - name: Upload only index.html
+        id: upload
+        shell: bash
+        env:
+          FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+          FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded_user=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          test -n "$encoded_user"
+          echo "::add-mask::$encoded_user"
+          lftp <<FTP
+          set cmd:fail-exit true
+          set ftp:ssl-force true
+          set ftp:ssl-protect-data true
+          set ssl:verify-certificate true
+          set ftp:passive-mode true
+          set net:timeout 25
+          set net:max-retries 3
+          open --env-password ftp://$encoded_user@ftp.lolipop.jp
+          put "$RUNNER_TEMP/ks-shimane-footer/index.html" -o "$ROOT/index.html"
+          bye
+          FTP
+      - name: Verify public index and root byte for byte
+        id: verify
+        shell: bash
+        env:
+          FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+          FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded_user=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          test -n "$encoded_user"
+          echo "::add-mask::$encoded_user"
+          lftp <<FTP
+          set cmd:fail-exit true
+          set ftp:ssl-force true
+          set ftp:ssl-protect-data true
+          set ssl:verify-certificate true
+          set ftp:passive-mode true
+          set net:timeout 25
+          set net:max-retries 3
+          open --env-password ftp://$encoded_user@ftp.lolipop.jp
+          get "$ROOT/index.html" -o "$RUNNER_TEMP/ks-shimane-footer/ftp-new.html"
+          bye
+          FTP
+          cmp "$RUNNER_TEMP/ks-shimane-footer/index.html" "$RUNNER_TEMP/ks-shimane-footer/ftp-new.html"
+          for page in 'index.html' ''; do
+            curl -4 -fsSL --retry 4 -H 'Cache-Control: no-cache' "$SITE/$page?ks_fixed=$GITHUB_RUN_ID" -o "$RUNNER_TEMP/ks-shimane-footer/live-new.html"
+            cmp "$RUNNER_TEMP/ks-shimane-footer/index.html" "$RUNNER_TEMP/ks-shimane-footer/live-new.html"
+          done
+          echo 'PASS: Shimane footer only; all existing content unchanged'
+      - name: Restore previous homepage on failed upload or verification
+        if: failure() && steps.backup.outcome == 'success' && (steps.upload.outcome == 'failure' || steps.verify.outcome == 'failure')
+        shell: bash
+        env:
+          FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+          FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded_user=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          test -n "$encoded_user"
+          echo "::add-mask::$encoded_user"
+          lftp <<FTP
+          set cmd:fail-exit true
+          set ftp:ssl-force true
+          set ftp:ssl-protect-data true
+          set ssl:verify-certificate true
+          set ftp:passive-mode true
+          set net:timeout 25
+          set net:max-retries 3
+          open --env-password ftp://$encoded_user@ftp.lolipop.jp
+          put "$RUNNER_TEMP/ks-shimane-footer/backup.html" -o "$ROOT/index.html"
+          bye
+          FTP
+          echo 'Previous homepage restored'
