@@ -86,6 +86,7 @@ function weather(slot){
   else if(/霧|fog|mist/.test(v))icon="🌫️";
   else if(/小雨|霧雨|drizzle|light rain/.test(v))icon="🌦️";
   else if(/雨|rain|shower/.test(v))icon="🌧️";
+  else if(/晴れ時々曇り|晴時々曇|partly cloudy/.test(v))icon="⛅";
   else if(/曇|くもり|cloud|overcast/.test(v))icon="☁️";
   else if(/晴|clear|sunny/.test(v))icon="☀️";
   return{icon,label};
