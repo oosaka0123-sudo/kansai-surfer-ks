@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="https://kansai.rss7.net/nami_common.css?v=1018">
 <link rel="manifest" href="https://kansai.rss7.net/manifest.json">
 <link rel="icon" type="image/png" sizes="32x32" href="https://kansai.rss7.net/img/favicon-32.png">
-<link rel="stylesheet" href="shimane/unified.css?v=20261129-2"></head><body data-shimane-id="hane">
+<link rel="stylesheet" href="shimane/unified.css?v=20261130-1"></head><body data-shimane-id="hane">
 <header class="top-bar">
   <a href="index.html" class="logo" style="text-decoration:none;">
     <img src="https://kansai.rss7.net/img/logo-ks-white.png" alt="KS" style="height:36px;width:auto;margin-right:8px;vertical-align:middle;">
@@ -27,7 +27,7 @@
     <a href="contact.html"><i class="fa-solid fa-envelope"></i>お問い合わせ</a>
     <a href="https://kansai.rss7.net/about.html"><i class="fa-solid fa-circle-info"></i>当サイトについて</a>
   </nav>
-  <button class="hamburger" id="hamburger" aria-label="メニュー">
+  <button class="hamburger" id="hamburger" aria-controls="mobileMenu" aria-label="メニュー">
     <span></span><span></span><span></span>
   </button>
   <span class="tag-live" id="clockTag"><span class="dot"></span>LIVE --:--</span>
@@ -35,20 +35,20 @@
 
 <div class="mobile-menu" id="mobileMenu">
   <div class="mm-section">メインメニュー</div>
-  <a href="index.html"><span class="mm-left"><i class="fa-solid fa-house"></i>ホーム</span></a>
+  <div class="shimane-menu-guide"><a href="index.html"><span class="mm-left"><i class="fa-solid fa-house"></i>ホーム</span></a>
   <a href="blog/index.php"><span class="mm-left"><i class="fa-solid fa-newspaper"></i>ブログ</span></a>
   <a href="https://suzuri.jp/kansaisurfer" target="_blank" rel="noopener"><span class="mm-left"><i class="fa-solid fa-shirt"></i>ショップ</span></a>
 
   <div class="mm-section">サーフポイント</div>
-  <a href="isonoura.html"><span class="mm-left"><i class="fa-solid fa-water"></i>磯ノ浦（和歌山）</span><span class="mm-guide-badge" onclick="event.preventDefault();event.stopPropagation();location.href='isonoura_guide.html';">GUIDE</span></a>
-  <a href="kounohama.html"><span class="mm-left"><i class="fa-solid fa-water"></i>伊勢・国府の浜（三重）</span><span class="mm-guide-badge" onclick="event.preventDefault();event.stopPropagation();location.href='kounohama_guide.html';">GUIDE</span></a>
-  <a href="ikumi.html"><span class="mm-left"><i class="fa-solid fa-water"></i>四国・生見（高知）</span><span class="mm-guide-badge" onclick="event.preventDefault();event.stopPropagation();location.href='ikumi_guide.html';">GUIDE</span></a>
-  <a href="komatsu.html"><span class="mm-left"><i class="fa-solid fa-water"></i>四国・小松海岸（徳島）</span><span class="mm-guide-badge" onclick="event.preventDefault();event.stopPropagation();location.href='komatsu_guide.html';">GUIDE</span></a>
-  <a href="irago.html"><span class="mm-left"><i class="fa-solid fa-water"></i>伊良湖（愛知）</span><span class="mm-guide-badge" onclick="event.preventDefault();event.stopPropagation();location.href='irago_guide.html';">GUIDE</span></a>
-  <a href="shizunami.html"><span class="mm-left"><i class="fa-solid fa-water"></i>静波（静岡）</span><span class="mm-guide-badge" onclick="event.preventDefault();event.stopPropagation();location.href='shizunami_guide.html';">GUIDE</span></a>
-  <a href="hamadutu.html"><span class="mm-left"><i class="fa-solid fa-water"></i>浜詰（京都・日本海）</span><span class="mm-guide-badge" onclick="event.preventDefault();event.stopPropagation();location.href='hamadutu_guide.html';">GUIDE</span></a>
-  <a href="takahama.html"><span class="mm-left"><i class="fa-solid fa-water"></i>高浜（福井・日本海）</span><span class="mm-guide-badge" onclick="event.preventDefault();event.stopPropagation();location.href='takahama_guide.html';">GUIDE</span></a>
-  <a href="hakuto.html"><span class="mm-left"><i class="fa-solid fa-water"></i>白兎（鳥取・日本海）</span><span class="mm-guide-badge" onclick="event.preventDefault();event.stopPropagation();location.href='hakuto_guide.html';">GUIDE</span></a>
+  <a href="isonoura.html"><span class="mm-left"><i class="fa-solid fa-water"></i>磯ノ浦（和歌山）</span></a><a class="mm-guide-badge" href="isonoura_guide.html" aria-label="isonoura GUIDE">GUIDE</a></div>
+  <div class="shimane-menu-guide"><a href="kounohama.html"><span class="mm-left"><i class="fa-solid fa-water"></i>伊勢・国府の浜（三重）</span></a><a class="mm-guide-badge" href="kounohama_guide.html" aria-label="kounohama GUIDE">GUIDE</a></div>
+  <div class="shimane-menu-guide"><a href="ikumi.html"><span class="mm-left"><i class="fa-solid fa-water"></i>四国・生見（高知）</span></a><a class="mm-guide-badge" href="ikumi_guide.html" aria-label="ikumi GUIDE">GUIDE</a></div>
+  <div class="shimane-menu-guide"><a href="komatsu.html"><span class="mm-left"><i class="fa-solid fa-water"></i>四国・小松海岸（徳島）</span></a><a class="mm-guide-badge" href="komatsu_guide.html" aria-label="komatsu GUIDE">GUIDE</a></div>
+  <div class="shimane-menu-guide"><a href="irago.html"><span class="mm-left"><i class="fa-solid fa-water"></i>伊良湖（愛知）</span></a><a class="mm-guide-badge" href="irago_guide.html" aria-label="irago GUIDE">GUIDE</a></div>
+  <div class="shimane-menu-guide"><a href="shizunami.html"><span class="mm-left"><i class="fa-solid fa-water"></i>静波（静岡）</span></a><a class="mm-guide-badge" href="shizunami_guide.html" aria-label="shizunami GUIDE">GUIDE</a></div>
+  <div class="shimane-menu-guide"><a href="hamadutu.html"><span class="mm-left"><i class="fa-solid fa-water"></i>浜詰（京都・日本海）</span></a><a class="mm-guide-badge" href="hamadutu_guide.html" aria-label="hamadutu GUIDE">GUIDE</a></div>
+  <div class="shimane-menu-guide"><a href="takahama.html"><span class="mm-left"><i class="fa-solid fa-water"></i>高浜（福井・日本海）</span></a><a class="mm-guide-badge" href="takahama_guide.html" aria-label="takahama GUIDE">GUIDE</a></div>
+  <div class="shimane-menu-guide"><a href="hakuto.html"><span class="mm-left"><i class="fa-solid fa-water"></i>白兎（鳥取・日本海）</span></a><a class="mm-guide-badge" href="hakuto_guide.html" aria-label="hakuto GUIDE">GUIDE</a></div>
 
   <div class="mm-section" style="font-size:12px">高知・四万十エリア</div>
   <a href="ukibuchi.html" style="font-size:13px;min-height:44px"><span class="mm-left"><i class="fa-solid fa-water" aria-hidden="true"></i>大方浮鞭</span></a>
@@ -88,13 +88,13 @@
   </div>
 </section>
 <section class="section cam-section"><h2 class="section-title"><span class="no">01</span><i class="fa-solid fa-video ico"></i>ライブカメラ</h2><p class="cam-intro">この地点の公式ライブカメラは確認できていません。</p></section>
-<section class="section" id="shimane-hourly-section"><h2 class="section-title"><span class="no">02</span><i class="fa-solid fa-chart-line ico"></i>波・風</h2><div class="ks-hourly4"><p class="shimane-external"><a href="shimane/hourly/hane.html?v=20261129-2" target="_blank" rel="noopener noreferrer">別画面で開く</a></p><iframe id="shimane-hourly" src="shimane/hourly/hane.html?v=20261129-2" title="波根の波・風・潮位・降水量の1時間別予報グラフ" loading="eager" scrolling="no"></iframe></div><div class="data-src">データ提供：<a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a> ／ 潮位：気象庁・浜田（推算値・未接続時は欠測）</div></section>
+<section class="section" id="shimane-hourly-section"><h2 class="section-title"><span class="no">02</span><i class="fa-solid fa-chart-line ico"></i>波・風</h2><div class="ks-hourly4"><p class="shimane-external"><a href="shimane/hourly/hane.html?v=20261130-1" target="_blank" rel="noopener noreferrer">別画面で開く</a></p><iframe id="shimane-hourly" src="shimane/hourly/hane.html?v=20261130-1" title="波根の波・風・潮位・降水量の1時間別予報グラフ" loading="eager" scrolling="no"></iframe></div><div class="data-src">データ提供：<a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a> ／ 潮位：気象庁・浜田（推算値・未接続時は欠測）</div></section>
 <section class="section ks10-section" id="ks10-forecast" aria-labelledby="ks10-title">
   <div class="ks10-heading">
     <h2 class="section-title ks10-title" id="ks10-title"><span class="no">03</span><i class="fa-solid fa-calendar-week ico" aria-hidden="true"></i>10日間の波・風予報</h2>
     <span class="ks10-subtitle">波根｜5:00〜17:00</span>
   </div>
-  <div class="ks10-table-wrap">
+  <div class="ks10-table-wrap" tabindex="0" role="region" aria-label="10日間予報（左右にスクロールできます）">
     <table class="ks10-table" aria-label="波根 10日間の波と風の予報">
       <colgroup><col style="width:15%"><col style="width:9%"><col style="width:25%"><col style="width:23%"><col style="width:12%"><col style="width:16%"></colgroup>
       <thead><tr>
@@ -109,15 +109,15 @@
     </table>
   </div>
   <div class="ks10-meta"><span id="ks10-updated">データ取得中...</span><span>提供：Open-Meteo</span></div>
-  <p class="ks10-note">日中5〜17時の参考沖合波高・平均風速。地点の検証が終わるまで判定は保留。日中5〜17時の13時刻が揃わない項目は「—」。潮位は観測所の推算値で、現地の実測ではありません。</p>
+  <p class="ks10-note">表は必要に応じて左右にスクロールできます。5〜17時の参考沖合波高・平均風速。地点の検証が終わるまで判定は保留。5〜17時の13時刻が揃わない項目は「—」。潮位は観測所の推算値で、現地の実測ではありません。</p>
   <style>
     #ks10-forecast{min-width:0}
     #ks10-forecast .ks10-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px}
     #ks10-forecast .ks10-title{margin:0;line-height:1.3;letter-spacing:-.025em;flex:1 1 auto}
     #ks10-forecast .ks10-title .ico{margin-right:7px}
     #ks10-forecast .ks10-subtitle{font-size:11px;color:#b4d5e4;white-space:nowrap;padding-left:3px}
-    #ks10-forecast .ks10-table-wrap{border:0.5px solid rgba(64,181,224,.55);border-radius:15px;overflow:hidden;background:#05263a}
-    #ks10-forecast .ks10-table{width:100%;min-width:0;border:0;border-collapse:separate;border-spacing:0;table-layout:fixed;margin:0;background:transparent;color:#f6fbff;font-variant-numeric:tabular-nums}
+     #ks10-forecast .ks10-table-wrap{border:0.5px solid rgba(64,181,224,.55);border-radius:15px;overflow-x:auto;background:#05263a}
+    #ks10-forecast .ks10-table{width:100%;min-width:420px;border:0;border-collapse:separate;border-spacing:0;table-layout:fixed;margin:0;background:transparent;color:#f6fbff;font-variant-numeric:tabular-nums}
     #ks10-forecast .ks10-table th,#ks10-forecast .ks10-table td{padding:9px 3px;border-right:0.5px solid rgba(90,170,207,.20);border-bottom:0.5px solid rgba(90,170,207,.20);text-align:center;vertical-align:middle;overflow:hidden;white-space:nowrap;box-sizing:border-box}
     #ks10-forecast .ks10-table th:last-child,#ks10-forecast .ks10-table td:last-child{border-right:0}
     #ks10-forecast .ks10-table tr:last-child td{border-bottom:0}
@@ -276,4 +276,4 @@
   </div>
   <div class="attr">© 2026 関西サーファー.ks · MADE IN OSAKA</div>
 </footer>
-<script src="shimane/unified.js?v=20261129-2" defer></script></body></html>
+<script src="shimane/unified.js?v=20261130-1" defer></script></body></html>

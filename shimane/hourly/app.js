@@ -97,7 +97,7 @@ function addCell(fragment,className,html,current=false,ariaCurrent=false){
   const div=document.createElement("div");div.className=`cell ${className}${current?" current":""}`;div.innerHTML=html;
   if(ariaCurrent)div.setAttribute("aria-current","time");fragment.appendChild(div);
 }
-function connectionLabel(){
+function modelConnectionLabel(){
   if(source.pending_sources?.length)return"予報取得中（取得済みデータを表示）";
   if(source.status==="model_plus_verified_observation")return"モデル＋検証済み実波";
   if(source.status==="model_only")return"モデル予報";
@@ -107,7 +107,9 @@ function connectionLabel(){
   return getSlots().some(s=>!s.placeholder)?"公開データ接続":"データ未接続";
 }
 
-// 鵠沼限定の時間別UI試験。元データのない時刻は生成しない。
+function connectionLabel(){const t=source.tide;return modelConnectionLabel()+(t?.status==="partial"||t?.status==="unavailable"?" ／ 推算潮位未取得（"+(t.missing_years||[]).join("・")+"年）":"");}
+
+// 島根の時間別UI。元データのない時刻は生成しない。
 function compactSlots(){
   const target=dateKey(new Date(Date.now()+compactDay*86400000));
   // A fixed 04:00–20:00 axis is needed to show today's historical tide.
