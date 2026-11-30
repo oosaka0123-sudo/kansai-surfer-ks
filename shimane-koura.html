@@ -8,7 +8,74 @@
 <link rel="stylesheet" href="https://kansai.rss7.net/nami_common.css?v=1018">
 <link rel="manifest" href="https://kansai.rss7.net/manifest.json">
 <link rel="icon" type="image/png" sizes="32x32" href="https://kansai.rss7.net/img/favicon-32.png">
-<link rel="stylesheet" href="shimane/unified.css?v=20261130-1"></head><body data-shimane-id="koura">
+<link rel="stylesheet" href="shimane/unified.css?v=20261130-1"><style id="shimane-spot-share-style">
+/* Same share control as major spot pages */
+.top-strip {
+  position: relative;
+  padding-right: 96px;
+}
+.spot-page-share-btn {
+  position: absolute;
+  top: 50%;
+  right: clamp(18px, 4.5vw, 36px);
+  transform: translateY(-50%);
+  z-index: 3;
+  width: 46px;
+  height: 46px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--cream);
+  font: inherit;
+  font-size: 1.3rem;
+  cursor: pointer;
+  transition: color .2s ease, opacity .2s ease, transform .2s ease;
+}
+.spot-page-share-btn:hover {
+  color: var(--coral);
+  transform: translateY(calc(-50% - 1px));
+}
+.spot-page-share-btn:focus-visible {
+  outline: 2px solid var(--coral);
+  outline-offset: 3px;
+}
+.spot-page-share-toast {
+  position: absolute;
+  top: 50%;
+  right: clamp(68px, calc(4.5vw + 54px), 90px);
+  transform: translateY(-50%);
+  z-index: 4;
+  max-width: min(220px, 58vw);
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  background: rgba(11, 29, 42, 0.94);
+  color: var(--cream-soft);
+  font-family: "JetBrains Mono", monospace;
+  font-size: .64rem;
+  letter-spacing: .06em;
+  line-height: 1.4;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .18s ease;
+}
+.spot-page-share-toast.show { opacity: 1; }
+@media (max-width: 600px) {
+  .top-strip { padding-right: 78px; }
+  .spot-page-share-btn {
+    right: 14px;
+    width: 44px;
+    height: 44px;
+  }
+  .spot-page-share-toast { right: 62px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spot-page-share-btn,
+  .spot-page-share-toast { transition: none; }
+}
+</style>
+</head><body data-shimane-id="koura">
 <header class="top-bar">
   <a href="index.html" class="logo" style="text-decoration:none;">
     <img src="https://kansai.rss7.net/img/logo-ks-white.png" alt="KS" style="height:36px;width:auto;margin-right:8px;vertical-align:middle;">
@@ -35,12 +102,12 @@
 
 <div class="mobile-menu" id="mobileMenu">
   <div class="mm-section">メインメニュー</div>
-  <div class="shimane-menu-guide"><a href="index.html"><span class="mm-left"><i class="fa-solid fa-house"></i>ホーム</span></a>
+  <a href="index.html"><span class="mm-left"><i class="fa-solid fa-house"></i>ホーム</span></a>
   <a href="blog/index.php"><span class="mm-left"><i class="fa-solid fa-newspaper"></i>ブログ</span></a>
   <a href="https://suzuri.jp/kansaisurfer" target="_blank" rel="noopener"><span class="mm-left"><i class="fa-solid fa-shirt"></i>ショップ</span></a>
 
   <div class="mm-section">サーフポイント</div>
-  <a href="isonoura.html"><span class="mm-left"><i class="fa-solid fa-water"></i>磯ノ浦（和歌山）</span></a><a class="mm-guide-badge" href="isonoura_guide.html" aria-label="isonoura GUIDE">GUIDE</a></div>
+  <div class="shimane-menu-guide"><a href="isonoura.html"><span class="mm-left"><i class="fa-solid fa-water"></i>磯ノ浦（和歌山）</span></a><a class="mm-guide-badge" href="isonoura_guide.html" aria-label="isonoura GUIDE">GUIDE</a></div>
   <div class="shimane-menu-guide"><a href="kounohama.html"><span class="mm-left"><i class="fa-solid fa-water"></i>伊勢・国府の浜（三重）</span></a><a class="mm-guide-badge" href="kounohama_guide.html" aria-label="kounohama GUIDE">GUIDE</a></div>
   <div class="shimane-menu-guide"><a href="ikumi.html"><span class="mm-left"><i class="fa-solid fa-water"></i>四国・生見（高知）</span></a><a class="mm-guide-badge" href="ikumi_guide.html" aria-label="ikumi GUIDE">GUIDE</a></div>
   <div class="shimane-menu-guide"><a href="komatsu.html"><span class="mm-left"><i class="fa-solid fa-water"></i>四国・小松海岸（徳島）</span></a><a class="mm-guide-badge" href="komatsu_guide.html" aria-label="komatsu GUIDE">GUIDE</a></div>
@@ -69,7 +136,10 @@
 </div>
 
 
-<div class="top-strip"><div class="crumbs"><a href="index.html">ホーム</a><span class="sep">/</span><span>島根</span><span class="sep">/</span><span class="now">古浦</span></div><div class="update-info"><span>最終更新: <span id="lastUpdate">--:--</span></span><button class="refresh-btn" id="refreshBtn" type="button">更新</button></div></div>
+<div class="top-strip"><div class="crumbs"><a href="index.html">ホーム</a><span class="sep">/</span><span>島根</span><span class="sep">/</span><span class="now">古浦</span></div><div class="update-info"><span>最終更新: <span id="lastUpdate">--:--</span></span><button class="refresh-btn" id="refreshBtn" type="button">更新</button></div><button class="spot-page-share-btn" id="spotPageShareBtn" type="button" aria-label="古浦ページを共有" title="古浦ページを共有">
+    <i class="fa-solid fa-share-nodes" aria-hidden="true"></i>
+  </button>
+  <span class="spot-page-share-toast" id="spotPageShareToast" role="status" aria-live="polite"></span></div>
 <section class="spot-hero">
   <div class="spot-hero-grid">
     <div>
@@ -247,6 +317,14 @@
     <a href="https://kansai.rss7.net/hakuto.html"><i class="fa-solid fa-water" aria-hidden="true"></i> 白兎</a>
   </div>
 
+  <nav data-ks-footer-region="shimanto" aria-label="四万十エリア" style="display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px 10px;margin:4px auto 10px;padding:0 10px;font-size:0.75rem;line-height:1.5;color:var(--cream-soft);">
+    <span style="color:var(--teal-pale);font-size:0.68rem;letter-spacing:0.06em;white-space:nowrap;">四万十エリア</span><a href="https://kansai.rss7.net/ukibuchi.html" style="font-size:inherit;color:inherit;line-height:1.5;padding:5px 4px;white-space:nowrap;">大方浮鞭</a><a href="https://kansai.rss7.net/irino.html" style="font-size:inherit;color:inherit;line-height:1.5;padding:5px 4px;white-space:nowrap;">入野</a><a href="https://kansai.rss7.net/futami.html" style="font-size:inherit;color:inherit;line-height:1.5;padding:5px 4px;white-space:nowrap;">双海</a><a href="https://kansai.rss7.net/hirano.html" style="font-size:inherit;color:inherit;line-height:1.5;padding:5px 4px;white-space:nowrap;">平野</a><a href="https://kansai.rss7.net/oki.html" style="font-size:inherit;color:inherit;line-height:1.5;padding:5px 4px;white-space:nowrap;">大岐の浜</a>
+  </nav>
+
+  <nav data-ks-footer-region="shimane" aria-label="島根エリア" style="display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px 10px;margin:4px auto 10px;padding:0 10px;font-size:0.75rem;line-height:1.5;color:var(--cream-soft);">
+    <span style="color:var(--teal-pale);font-size:0.68rem;letter-spacing:0.06em;white-space:nowrap;">島根エリア</span><a href="https://kansai.rss7.net/shimane-koura.html" style="font-size:inherit;color:inherit;line-height:1.5;padding:5px 4px;white-space:nowrap;">古浦</a><a href="https://kansai.rss7.net/shimane-kumura.html" style="font-size:inherit;color:inherit;line-height:1.5;padding:5px 4px;white-space:nowrap;">久村</a><a href="https://kansai.rss7.net/shimane-hane.html" style="font-size:inherit;color:inherit;line-height:1.5;padding:5px 4px;white-space:nowrap;">波根</a><a href="https://kansai.rss7.net/shimane-senjo.html" style="font-size:inherit;color:inherit;line-height:1.5;padding:5px 4px;white-space:nowrap;">千畳</a><a href="https://kansai.rss7.net/shimane-otsuka.html" style="font-size:inherit;color:inherit;line-height:1.5;padding:5px 4px;white-space:nowrap;">大塚</a>
+  </nav>
+
   <div class="footer-links" style="margin-bottom:16px;">
     <span style="color:var(--teal-pale);font-family:'JetBrains Mono',monospace;font-size:0.65rem;letter-spacing:0.1em;align-self:center;"><i class="fa-solid fa-book-open" aria-hidden="true"></i> GUIDE</span>
     <a href="https://kansai.rss7.net/isonoura_guide.html">磯ノ浦ガイド</a>
@@ -276,4 +354,57 @@
   </div>
   <div class="attr">© 2026 関西サーファー.ks · MADE IN OSAKA</div>
 </footer>
-<script src="shimane/unified.js?v=20261130-1" defer></script></body></html>
+<script src="shimane/unified.js?v=20261130-1" defer></script><script id="shimane-spot-share-script">
+(() => {
+  const shareBtn = document.getElementById('spotPageShareBtn');
+  const toast = document.getElementById('spotPageShareToast');
+  if (!shareBtn || !toast) return;
+
+  let toastTimer = 0;
+  const showToast = (message) => {
+    window.clearTimeout(toastTimer);
+    toast.textContent = message;
+    toast.classList.add('show');
+    toastTimer = window.setTimeout(() => toast.classList.remove('show'), 1800);
+  };
+
+  const copyUrl = async (url) => {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(url);
+      return;
+    }
+    const input = document.createElement('textarea');
+    input.value = url;
+    input.setAttribute('readonly', '');
+    input.style.position = 'fixed';
+    input.style.opacity = '0';
+    document.body.appendChild(input);
+    input.select();
+    const ok = document.execCommand('copy');
+    input.remove();
+    if (!ok) throw new Error('copy failed');
+  };
+
+  shareBtn.addEventListener('click', async () => {
+    const url = document.querySelector('link[rel=canonical]').href;
+    const data = { title: document.title, url };
+    try {
+      if (navigator.share) {
+        await navigator.share(data);
+        return;
+      }
+      await copyUrl(url);
+      showToast('URLをコピーしました');
+    } catch (error) {
+      if (error && error.name === 'AbortError') return;
+      try {
+        await copyUrl(url);
+        showToast('URLをコピーしました');
+      } catch (_) {
+        showToast('共有できませんでした');
+      }
+    }
+  });
+})();
+</script>
+</body></html>
