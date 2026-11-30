@@ -1,4 +1,4 @@
-name: Guarded Shimane review fixes
+name: Guarded Shimane footer and share fixes
 on:
   push:
     branches: [main]
@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      BASE: 2f616026ecafa23171e77dbd370e250d129641d6
+      BASE: 38b0a99efe5b29a21033fce2be6942e074bfc971
       SITE: https://kansai.rss7.net
       ROOT: /kansai
     steps:
@@ -32,13 +32,13 @@ jobs:
           STAGE="$RUNNER_TEMP/shimane-review"
           echo "STAGE=$STAGE" >> "$GITHUB_ENV"
           mkdir -p "$STAGE/before" "$STAGE/expected" "$STAGE/readback"
-          printf '%s\n' shimane/unified.css shimane/unified.js shimane/hourly/adapter.js shimane/hourly/app.js > "$STAGE/manifest"
+          : > "$STAGE/manifest"
           for spot in koura kumura hane senjo otsuka; do
-            printf '%s\n' "shimane/hourly/$spot.html" "shimane-$spot.html" >> "$STAGE/manifest"
+            printf '%s\n' "shimane-$spot.html" >> "$STAGE/manifest"
           done
           git diff --name-only "$BASE" HEAD | while read -r p; do
             case "$p" in
-              tests/shimane-preview.test.cjs|scripts/shimane-browser-smoke.cjs|scripts/shimane-scope-check.cjs|docs/SHIMANE_CANDIDATE_AUDIT.md|.github/workflows/deploy-shimane-review-only.yml) ;;
+              tests/shimane-preview.test.cjs|.github/workflows/deploy-shimane-review-only.yml) ;;
               *) grep -Fxq "$p" "$STAGE/manifest" || { echo "Unexpected path: $p"; exit 1; };;
             esac
           done
@@ -78,7 +78,7 @@ jobs:
           name: shimane-review-before
           path: ${{ runner.temp }}/shimane-review/before
           retention-days: 14
-      - name: Upload only 14 Shimane manifest paths
+      - name: Upload only five Shimane HTML pages
         id: upload
         env:
           FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
