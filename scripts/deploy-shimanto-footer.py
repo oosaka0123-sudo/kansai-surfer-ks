@@ -12,7 +12,7 @@ ROOT = "/kansai"
 SITE = "https://kansai.rss7.net/"
 LEGACY = "isonoura kounohama ikumi komatsu irago shizunami hamadutu takahama hakuto".split()
 SPOTS = [("ukibuchi", "大方浮鞭"), ("irino", "入野"), ("futami", "双海"), ("hirano", "平野"), ("oki", "大岐の浜")]
-PAGES = ["index.html"] + [x+".html" for x in LEGACY] + [x+".html" for x,_ in SPOTS] + [x+"_guide.html" for x in LEGACY] + ["about.html", "contact.html", "privacy.html", "line/index.html", "gear/index.html", "blog/index.php"]
+PAGES = ["index.html"] + [x+".html" for x in LEGACY] + [x+".html" for x,_ in SPOTS] + [x+"_guide.html" for x in LEGACY] + ["about.html", "contact.html", "privacy.html", "line/index.html", "gear/index.html"]
 FOOT = re.compile(rb"<footer\b[^>]*>.*?</footer>", re.I | re.S)
 MARK = b'data-ks-shimanto-footer="1"'
 ANCHOR = re.compile(rb'(<a href="https://kansai\.rss7\.net/hakuto\.html"[^>]*>.*?</a>[ \t]*\r?\n[ \t]*</div>)(?=[ \t]*\r?\n)', re.S)
