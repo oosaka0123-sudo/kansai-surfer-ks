@@ -1,9 +1,6 @@
-name: Guarded Shimane footer and share fixes
+name: Guarded Shimane final review fixes
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/deploy-shimane-review-only.yml'
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
@@ -11,10 +8,11 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      BASE: 38b0a99efe5b29a21033fce2be6942e074bfc971
+      BASE: bceeb0bab903141865474689ed57961df5390619
       SITE: https://kansai.rss7.net
       ROOT: /kansai
     steps:
@@ -33,12 +31,16 @@ jobs:
           echo "STAGE=$STAGE" >> "$GITHUB_ENV"
           mkdir -p "$STAGE/before" "$STAGE/expected" "$STAGE/readback"
           : > "$STAGE/manifest"
+          printf '%s\n' shimane/hourly/app.js shimane/hourly/adapter.js shimane/unified.js >> "$STAGE/manifest"
+          for spot in koura kumura hane senjo otsuka; do
+            printf '%s\n' "shimane/hourly/$spot.html" >> "$STAGE/manifest"
+          done
           for spot in koura kumura hane senjo otsuka; do
             printf '%s\n' "shimane-$spot.html" >> "$STAGE/manifest"
           done
           git diff --name-only "$BASE" HEAD | while read -r p; do
             case "$p" in
-              tests/shimane-preview.test.cjs|.github/workflows/deploy-shimane-review-only.yml) ;;
+              tests/shimane-preview.test.cjs|scripts/shimane-browser-smoke.cjs|docs/SHIMANE_CANDIDATE_AUDIT.md|.github/workflows/deploy-shimane-review-only.yml) ;;
               *) grep -Fxq "$p" "$STAGE/manifest" || { echo "Unexpected path: $p"; exit 1; };;
             esac
           done
@@ -78,7 +80,7 @@ jobs:
           name: shimane-review-before
           path: ${{ runner.temp }}/shimane-review/before
           retention-days: 14
-      - name: Upload only five Shimane HTML pages
+      - name: Upload only thirteen manifest files
         id: upload
         env:
           FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
