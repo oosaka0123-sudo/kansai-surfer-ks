@@ -25,15 +25,27 @@ jobs:
       - name: Validate audit tool
         run: node --test tests/forecast-accuracy-audit.test.cjs
       - name: Guard scheduled JST issuance window
+        id: issuance_window
         env:
           EVENT_NAME: ${{ github.event_name }}
+          EVENT_CRON: ${{ github.event.schedule }}
         run: |
+          mkdir -p audit-window
+          observed=$(date +%s)
+          minute=$(TZ=Asia/Tokyo date -d "@$observed" +%H%M)
+          export OBSERVED_UTC=$(date -u -d "@$observed" +%Y-%m-%dT%H:%M:%SZ)
+          export OBSERVED_JST=$(TZ=Asia/Tokyo date -d "@$observed" +%Y-%m-%dT%H:%M:%S%z)
+          export WINDOW_STATUS=manual_not_scheduled
           if [ "$EVENT_NAME" = schedule ]; then
-            minute=$(TZ=Asia/Tokyo date +%H%M)
+            export WINDOW_STATUS=within_evening_window
             if [ "$minute" -lt 1930 ] || [ "$minute" -gt 2200 ]; then
-              echo "::error::Outside evening issue window ($minute JST); no forecast mislabeled."
-              exit 1
+              export WINDOW_STATUS=outside_evening_window
             fi
+          fi
+          node -e 'const e=process.env; const report={schema:1,event:e.EVENT_NAME,cron:e.EVENT_CRON||null,run_id:e.GITHUB_RUN_ID,run_attempt:e.GITHUB_RUN_ATTEMPT,observed_utc:e.OBSERVED_UTC,observed_jst:e.OBSERVED_JST,status:e.WINDOW_STATUS}; require("node:fs").writeFileSync("audit-window/report.json",JSON.stringify(report,null,2)+"\n",{flag:"wx"}); console.log(JSON.stringify(report));'
+          if [ "$WINDOW_STATUS" = outside_evening_window ]; then
+            echo "::error::Outside evening issue window ($minute JST); no forecast mislabeled."
+            exit 1
           fi
       - name: Freeze publicly served KS forecast
         id: freeze
@@ -46,5 +58,13 @@ jobs:
         with:
           name: ks-forecast-${{ github.event_name }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: audit-output/snapshot.json
+          if-no-files-found: error
+          retention-days: 90
+      - name: Retain issuance window evidence (not a forecast snapshot)
+        if: always() && (steps.issuance_window.outcome == 'success' || steps.issuance_window.outcome == 'failure')
+        uses: actions/upload-artifact@v4
+        with:
+          name: ks-issuance-window-${{ github.run_id }}-${{ github.run_attempt }}
+          path: audit-window/report.json
           if-no-files-found: error
           retention-days: 90
