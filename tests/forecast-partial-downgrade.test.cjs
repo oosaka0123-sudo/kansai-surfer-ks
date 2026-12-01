@@ -19,3 +19,15 @@ for(const spot of spots)test(spot+' retains longer site forecast during short su
   if(['short','hole','outage'].includes(scenario)){assert.match(updated.textContent,/14:05 JST/);assert.doesNotMatch(updated.textContent,/14:50 JST/);}
  }
 });
+
+for(const spot of spots)test(spot+' retains dated full forecast across refresh, expires it and labels partial days',async()=>{
+ const h=fs.readFileSync(spot+'.html','utf8').replace(/\r\n/g,'\n'),start=h.indexOf('    var running=false'),end=h.indexOf('\n    render(null,null);',start),code=h.slice(start,end);
+ let now=NOW,direct=pair(10),saved=pair(7),rendered,updated={};
+ const full=direct,short=pair(4);
+ const ctx={latitude:1,longitude:1,getSpotConfig:()=>({LAT:1,LNG:1}),getJSON:async u=>u.startsWith('data/')?{...saved,spot,updated_at:'2026-12-01 14:05:00'}:u.includes('marine-api')?direct.marine:direct.weather,render:(m,w)=>rendered=[m,w],updated,Date:class extends Date{constructor(...args){super(...(args.length?args:[now]))}static now(){return now}},setTimeout:f=>f(),console:{warn(){}}};
+ vm.createContext(ctx);vm.runInContext(code,ctx);
+ await vm.runInContext('load()',ctx);assert.equal(rendered[0],full.marine);
+ direct=short;now+=600000;await vm.runInContext('load()',ctx);assert.equal(rendered[0],full.marine);assert.match(updated.textContent,/14:50 JST/);
+ now+=7200000;await vm.runInContext('load()',ctx);assert.equal(rendered[0],saved.marine);assert.match(updated.textContent,/14:05 JST/);
+ direct=pair(10);direct.marine.hourly.wave_height[239]=null;direct.marine.hourly.wave_height[233]=null;await vm.runInContext('load()',ctx);assert.equal(rendered[0],direct.marine);assert.match(updated.textContent,/^\u4e00\u90e8/);
+});

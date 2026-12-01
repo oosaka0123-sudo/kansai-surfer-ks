@@ -544,6 +544,7 @@
     }
     async function getJSON(url,ms){var ctrl=new AbortController(),id=setTimeout(function(){ctrl.abort();},ms||15000);try{var res=await fetch(url,{cache:'no-store',signal:ctrl.signal});if(!res.ok)throw new Error('HTTP '+res.status);return await res.json();}finally{clearTimeout(id);}}
     var running=false,configWaits=0;
+    var previousPair=null,previousAt=0;
     function usableForecast(data,fields){
       var h=data?.hourly;
       if(!Array.isArray(h?.time)||!fields.every(function(f){return Array.isArray(h[f]);}))return false;
@@ -554,9 +555,18 @@
     function waveUsable(m){return usableForecast(m,['wave_height']);}
     function windUsable(w){return usableForecast(w,['wind_speed_10m','wind_direction_10m']);}
     function completeForecast(m,w){
-      var md=new Set(m.hourly.time.filter(function(t,i){return typeof t==='string'&&Number.isFinite(m.hourly.wave_height[i])&&m.hourly.wave_height[i]>=0;}).map(function(t){return t.slice(0,10);}));
-      var wd=new Set(w.hourly.time.filter(function(t,i){return typeof t==='string'&&Number.isFinite(w.hourly.wind_speed_10m[i])&&Number.isFinite(w.hourly.wind_direction_10m[i]);}).map(function(t){return t.slice(0,10);}));
-      return Array.from({length:10},function(_,i){return new Date(Date.now()+9*3600000+i*86400000).toISOString().slice(0,10);}).every(function(d){return md.has(d)&&wd.has(d);});
+      var mh=m&&m.hourly,wh=w&&w.hourly;
+      if(!mh||!wh||!Array.isArray(mh.time)||!Array.isArray(wh.time))return false;
+      var mi=new Map(mh.time.map(function(t,i){return [t,i];})),wi=new Map(wh.time.map(function(t,i){return [t,i];}));
+      for(var d=0;d<10;d++){
+        var date=new Date(Date.now()+9*3600000+d*86400000).toISOString().slice(0,10);
+        for(var hour=5;hour<=17;hour++){
+          var t=date+'T'+String(hour).padStart(2,'0')+':00',a=mi.get(t),b=wi.get(t);
+          if(a===undefined||b===undefined||!['wave_height','wave_period','wave_direction'].every(function(f){return mh[f]&&Number.isFinite(mh[f][a])&&mh[f][a]>=0;})||
+             !['weather_code','wind_speed_10m','wind_direction_10m'].every(function(f){return wh[f]&&Number.isFinite(wh[f][b])&&wh[f][b]>=0;}))return false;
+        }
+      }
+      return true;
     }
 
     // Reject a response that loses any valid forecast cell already available.
@@ -623,15 +633,21 @@
         var m=results[0].status==='fulfilled'&&waveUsable(results[0].value)?results[0].value:null;
         var w=results[1].status==='fulfilled'&&windUsable(results[1].value)?results[1].value:null;
         var stamp=new Date().toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
-        if(m&&w&&coversSavedPair(m,w,savedCache)){
+        var retainPrevious=previousPair&&Date.now()-previousAt<7200000&&Date.now()>=previousAt&&
+          (!savedCache||previousAt>=savedAt)&&coversSavedPair(previousPair.marine,previousPair.weather,savedCache);
+        if(m&&w&&coversSavedPair(m,w,savedCache)&&(!retainPrevious||coversSavedPair(m,w,previousPair))){
+          previousPair={marine:m,weather:w};previousAt=Date.now();
           render(m,w);
-          updated.textContent=(completeForecast(m,w)?'10日分取得：':'一部の予報のみ取得：')+stamp+' JST';
+          updated.textContent=(completeForecast(m,w)?'10\u65e5\u5206\u53d6\u5f97\uff1a':'\u4e00\u90e8\u306e\u4e88\u5831\u306e\u307f\u53d6\u5f97\uff1a')+stamp+' JST';
+        }else if(retainPrevious){
+          render(previousPair.marine,previousPair.weather);
+          updated.textContent='\u9577\u671f\u4e88\u5831\u306e\u4e0d\u8db3\u30fb\u53d6\u5f97\u4e0d\u53ef\uff1a\u524d\u56de\u53d6\u5f97\u5206\uff08'+new Date(previousAt).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'})+' JST\uff09\u3092\u8868\u793a';
         }else if(savedCache){
           render(savedCache.marine,savedCache.weather);
           updated.textContent='\u9577\u671f\u4e88\u5831\u306e\u4e0d\u8db3\u30fb\u53d6\u5f97\u4e0d\u53ef\uff1a\u30b5\u30a4\u30c8\u4fdd\u5b58\u4e88\u5831\uff08'+cacheStamp+' JST\uff0c\u6700\u59277\u65e5\u5206\uff09\u3092\u8868\u793a';
         }else{
           render(m,w);
-          updated.textContent='一部データ取得不可：'+stamp+' JST';
+          updated.textContent='\u4e00\u90e8\u306e\u4e88\u5831\u306e\u307f\u53d6\u5f97\uff1a'+stamp+' JST';
         }
       }catch(e){render(null,null);updated.textContent='データ取得不可';console.warn('Irago 10day forecast',e);}
       finally{running=false;}
