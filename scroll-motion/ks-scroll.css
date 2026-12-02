@@ -2,7 +2,7 @@
 #ks-scroll-progress {
   position: fixed;
   inset: 0 0 auto;
-  height: 4px;
+  height: 3px;
   z-index: 2147483000;
   background: var(--coral, #e55234);
   transform: scaleX(0);

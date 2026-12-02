@@ -1,4 +1,4 @@
-name: Guarded nine spot scroll motion release
+name: Guarded home and nine spot scroll motion release
 on:
   workflow_dispatch:
 permissions:
@@ -35,7 +35,7 @@ jobs:
           echo "W=$W" >> "$GITHUB_ENV"
           opts='set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;'
           ftp() { { printf '%s\n' "$opts" "open --env-password ftp://$encoded@ftp.lolipop.jp"; cat; echo bye; } | lftp; }
-          printf '%s\n' isonoura.html kounohama.html ikumi.html komatsu.html irago.html shizunami.html hamadutu.html takahama.html hakuto.html > "$W/manifest"
+          printf '%s\n' index.html isonoura.html kounohama.html ikumi.html komatsu.html irago.html shizunami.html hamadutu.html takahama.html hakuto.html > "$W/manifest"
           while read -r p; do printf 'get "/kansai/%s" -o "%s/before/%s"\n' "$p" "$W" "$p"; done < "$W/manifest" | ftp
           while read -r p; do
             curl -4 -fsSL --retry 2 --max-time 25 "$SITE/$p?scroll-preflight=$GITHUB_RUN_ID" -o "$W/http"
@@ -50,21 +50,32 @@ jobs:
           tag=b'<!-- ks-scroll-motion-v1 -->\n<style id="ks-scroll-motion-css">\n'+css+b'\n</style>\n<script id="ks-scroll-motion-js">\n'+js+b'\n</script>\n'
           for p in (w/'manifest').read_text().splitlines():
               before=(w/'before'/p).read_bytes()
-              assert b'ks-scroll-motion-v1' not in before,p
-              hits=list(re.finditer(br'</body\s*>',before,re.I))
-              assert len(hits)==1,p
-              i=hits[0].start()
-              after=before[:i]+tag+before[i:]
-              assert after.replace(tag,b'',1)==before
+              marker=b'<!-- ks-scroll-motion-v1 -->'
+              oldtag=tag.replace(b'height: 3px;',b'height: 4px;',1)
+              assert oldtag!=tag
+              if marker in before:
+                  assert before.count(marker)==1,p
+                  if tag in before:
+                      after=before
+                  else:
+                      assert before.count(oldtag)==1,p
+                      after=before.replace(oldtag,tag,1)
+                      assert after.replace(tag,oldtag,1)==before,p
+              else:
+                  hits=list(re.finditer(br'</body\s*>',before,re.I))
+                  assert len(hits)==1,p
+                  i=hits[0].start()
+                  after=before[:i]+tag+before[i:]
+                  assert after.replace(tag,b'',1)==before,p
               (w/'after'/p).write_bytes(after)
               print('PATCH',p)
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: nine-spot-scroll-before
+          name: home-and-nine-scroll-before
           path: ${{ runner.temp }}/ks-scroll-nine/before
           retention-days: 14
-      - name: Publish and verify nine pages
+      - name: Publish and verify ten pages
         shell: bash
         run: |
           set -euo pipefail
