@@ -1,0 +1,44 @@
+name: Inspect public blog scroll integration points
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+      FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y lftp
+      - name: Read-only inventory
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$FTP_USER" && test -n "$FTP_PASS"
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          echo "::add-mask::$encoded"
+          W="$RUNNER_TEMP/blog-inspect"; mkdir -p "$W"
+          opts='set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;'
+          ftp() { { printf '%s\n' "$opts" "open --env-password ftp://$encoded@ftp.lolipop.jp"; cat; echo bye; } | lftp; }
+          printf '%s\n' 'cls -1 /kansai/blog' 'get /kansai/blog/index.php -o '"$W/index.php" | ftp > "$W/list"
+          printf '%s\n' 'cls -1 /kansai/blog/posts' | ftp > "$W/posts"
+          python - "$W" <<'PY'
+          import pathlib,sys,re
+          w=pathlib.Path(sys.argv[1])
+          names=(w/'list').read_text().splitlines()
+          print('PUBLIC BLOG ROOT CANDIDATES', [x for x in names if re.fullmatch(r'[a-zA-Z0-9_-]+\.(?:php|css|html|js)',x)])
+          posts=[x for x in (w/'posts').read_text().splitlines() if x.endswith('.php')]
+          print('POST COUNT',len(posts))
+          print('POST SAMPLE',posts[:2],posts[-2:])
+          s=(w/'index.php').read_text(errors='replace')
+          print('INDEX bytes',len(s),'head-close',len(re.findall(r'</head\s*>',s,re.I)),'body-close',len(re.findall(r'</body\s*>',s,re.I)))
+          for k in ('head','body'):
+              for m in re.finditer(r'</'+k+r'\s*>',s,re.I):
+                  # Only structural token context: quotes and PHP tags, not arbitrary source contents.
+                  print('INDEX close',k,'line',s.count('\n',0,m.start())+1,'following punctuation',repr(re.sub(r'[^\s\x22\x27;<>?/\\]','.',s[m.end():m.end()+36])))
+          print('INDEX include targets',sorted(set(re.findall(r'(?:include|require)(?:_once)?\s*\(?\s*[\x27\x22]([a-zA-Z0-9_./-]+\.php)',s))))
+          PY
