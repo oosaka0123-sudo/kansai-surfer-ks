@@ -1,0 +1,77 @@
+name: Guarded public scroll motion release
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: kansai-surfer-production-deploy
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SITE: https://kansai.rss7.net
+      FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+      FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check scripts and install FTPS
+        run: |
+          node --check scroll-motion/ks-scroll.js
+          python -m py_compile scripts/patch-scroll-motion.py
+          sudo apt-get update -qq && sudo apt-get install -y lftp
+      - name: Backup, patch, lint, publish and verify
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          test -n "$FTP_USER" && test -n "$FTP_PASS"
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          echo "::add-mask::$encoded"
+          W="$RUNNER_TEMP/ks-scroll"; mkdir -p "$W"/{before,after,verify}
+          opts='set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;'
+          ftp() { { printf '%s\n' "$opts" "open --env-password ftp://$encoded@ftp.lolipop.jp"; cat; echo bye; } | lftp; }
+          printf '%s\n' index.html about.html contact.html privacy.html gear/index.html line/index.html blog/index.php > "$W/manifest"
+          for p in isonoura kounohama ikumi komatsu irago shizunami hamadutu takahama hakuto; do printf '%s\n' "$p.html" "${p}_guide.html"; done >> "$W/manifest"
+          for p in ukibuchi irino futami hirano oki shimane-koura shimane-kumura shimane-hane shimane-senjo shimane-otsuka; do printf '%s\n' "$p.html"; done >> "$W/manifest"
+          while read -r p; do mkdir -p "$W/before/$(dirname "$p")" "$W/verify/$(dirname "$p")"; done < "$W/manifest"
+          while read -r p; do printf 'get "/kansai/%s" -o "%s/before/%s"\n' "$p" "$W" "$p"; done < "$W/manifest" | ftp
+          while read -r p; do
+            if [[ "$p" == *.html ]]; then
+              curl -fsSL --retry 2 --max-time 25 "$SITE/$p?scroll-preflight=$GITHUB_RUN_ID" -o "$W/http"
+              cmp "$W/before/$p" "$W/http"
+            fi
+          done < "$W/manifest"
+          python scripts/patch-scroll-motion.py "$W"
+          php -l "$W/after/blog/index.php"
+          echo 'cls -1 /kansai' | ftp > "$W/root"
+          if grep -qx 'scroll-motion' "$W/root"; then
+            echo 'get /kansai/scroll-motion/ks-scroll.js -o /tmp/ks-scroll-existing.js' | ftp
+            cmp scroll-motion/ks-scroll.js /tmp/ks-scroll-existing.js
+            echo 'get /kansai/scroll-motion/ks-scroll.css -o /tmp/ks-scroll-existing.css' | ftp
+            cmp scroll-motion/ks-scroll.css /tmp/ks-scroll-existing.css
+          else
+            printf '%s\n' 'mkdir /kansai/scroll-motion' "put \"$PWD/scroll-motion/ks-scroll.js\" -o /kansai/scroll-motion/ks-scroll.js" "put \"$PWD/scroll-motion/ks-scroll.css\" -o /kansai/scroll-motion/ks-scroll.css" | ftp
+          fi
+          for a in ks-scroll.js ks-scroll.css; do curl -fsSL --retry 2 "$SITE/scroll-motion/$a?v=$GITHUB_RUN_ID" -o "$W/asset"; cmp "scroll-motion/$a" "$W/asset"; done
+          while read -r p; do printf 'get "/kansai/%s" -o "%s/verify/%s"\n' "$p" "$W" "$p"; done < "$W/manifest" | ftp
+          while read -r p; do cmp "$W/before/$p" "$W/verify/$p"; done < "$W/manifest"
+          rollback() {
+            echo "::warning::Rolling back page files"
+            while read -r p; do printf 'put "%s/before/%s" -o "/kansai/%s"\n' "$W" "$p" "$p"; done < "$W/manifest" | ftp
+          }
+          trap rollback ERR
+          while read -r p; do printf 'put "%s/after/%s" -o "/kansai/%s"\n' "$W" "$p" "$p"; done < "$W/manifest" | ftp
+          while read -r p; do
+            curl -fsSL --retry 2 --max-time 25 "$SITE/$p?scroll-verify=$GITHUB_RUN_ID" -o "$W/http"
+            grep -Fq 'ks-scroll-motion-v1' "$W/http"
+            if [[ "$p" == *.html ]]; then cmp "$W/after/$p" "$W/http"; fi
+            echo "VERIFIED $p"
+          done < "$W/manifest"
+          trap - ERR
+          echo "Published $(wc -l < "$W/manifest") public entry pages."
