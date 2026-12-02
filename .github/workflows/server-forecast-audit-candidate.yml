@@ -1,0 +1,22 @@
+name: Server forecast audit candidate tests
+on:
+  pull_request:
+    paths:
+      - 'scripts/server-forecast-audit-candidate.php'
+      - 'tests/server-forecast-audit-candidate.test.php'
+      - '.github/workflows/server-forecast-audit-candidate.yml'
+permissions:
+  contents: read
+jobs:
+  fixture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: PHP fixture and syntax
+        run: |
+          php --version
+          php -l scripts/server-forecast-audit-candidate.php
+          php tests/server-forecast-audit-candidate.test.php
