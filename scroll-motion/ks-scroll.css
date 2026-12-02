@@ -1,0 +1,15 @@
+/* Kansai Surfer KS scroll motion: independent of layout and existing animations. */
+#ks-scroll-progress {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 4px;
+  z-index: 2147483000;
+  background: var(--coral, #e55234);
+  transform: scaleX(0);
+  transform-origin: left center;
+  pointer-events: none;
+  transition: transform 90ms linear;
+}
+@media (prefers-reduced-motion: reduce) {
+  #ks-scroll-progress { transition: none; }
+}
