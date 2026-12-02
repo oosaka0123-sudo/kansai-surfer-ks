@@ -1,0 +1,105 @@
+name: Guarded remaining static pages scroll motion release
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: kansai-surfer-production-deploy
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SITE: https://kansai.rss7.net
+      FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+      FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Validate scripts and install FTPS
+        run: |
+          node --check scroll-motion/ks-scroll.js
+          sudo apt-get update -qq && sudo apt-get install -y lftp
+      - name: Prepare and verify baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$FTP_USER" && test -n "$FTP_PASS"
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          echo "::add-mask::$encoded"
+          W="$RUNNER_TEMP/ks-scroll-remaining"; mkdir -p "$W"/{before,after,verify}
+          echo "W=$W" >> "$GITHUB_ENV"
+          opts='set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;'
+          ftp() { { printf '%s\n' "$opts" "open --env-password ftp://$encoded@ftp.lolipop.jp"; cat; echo bye; } | lftp; }
+          printf '%s\n' about.html contact.html privacy.html gear/index.html line/index.html isonoura_guide.html kounohama_guide.html ikumi_guide.html komatsu_guide.html irago_guide.html shizunami_guide.html hamadutu_guide.html takahama_guide.html hakuto_guide.html ukibuchi.html irino.html futami.html hirano.html oki.html shimane-koura.html shimane-kumura.html shimane-hane.html shimane-senjo.html shimane-otsuka.html > "$W/manifest"
+          while read -r p; do mkdir -p "$W/before/$(dirname "$p")" "$W/after/$(dirname "$p")" "$W/verify/$(dirname "$p")"; done < "$W/manifest"
+          while read -r p; do printf 'get "/kansai/%s" -o "%s/before/%s"\n' "$p" "$W" "$p"; done < "$W/manifest" | ftp
+          while read -r p; do
+            curl -4 -fsSL --retry 2 --max-time 25 "$SITE/$p?scroll-preflight=$GITHUB_RUN_ID" -o "$W/http"
+            cmp "$W/before/$p" "$W/http"
+          done < "$W/manifest"
+          python - <<'PY'
+          import os,pathlib,re,subprocess
+          w=pathlib.Path(os.environ['RUNNER_TEMP'])/'ks-scroll-remaining'
+          css=pathlib.Path('scroll-motion/ks-scroll.css').read_bytes()
+          js=pathlib.Path('scroll-motion/ks-scroll.js').read_bytes()
+          assert b'</script' not in js.lower() and b'</style' not in css.lower()
+          tag=b'<!-- ks-scroll-motion-v1 -->\n<style id="ks-scroll-motion-css">\n'+css+b'\n</style>\n<script id="ks-scroll-motion-js">\n'+js+b'\n</script>\n'
+          oldjs=subprocess.check_output(['git','show','201b389a28b51f6935ae58daacf5abe167f2448f:scroll-motion/ks-scroll.js'])
+          oldtag=tag.replace(js,oldjs,1)
+          assert oldtag!=tag
+          for p in (w/'manifest').read_text().splitlines():
+              before=(w/'before'/p).read_bytes()
+              marker=b'<!-- ks-scroll-motion-v1 -->'
+              if marker in before:
+                  assert before.count(marker)==1,p
+                  if tag in before:
+                      after=before
+                  else:
+                      assert before.count(oldtag)==1,p
+                      after=before.replace(oldtag,tag,1)
+                      assert after.replace(tag,oldtag,1)==before,p
+              else:
+                  hits=list(re.finditer(br'</body\s*>',before,re.I))
+                  assert len(hits)==1,p
+                  i=hits[0].start()
+                  after=before[:i]+tag+before[i:]
+                  assert after.replace(tag,b'',1)==before,p
+              (w/'after'/p).write_bytes(after)
+              print('PATCH',p)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: remaining-scroll-before
+          path: ${{ runner.temp }}/ks-scroll-remaining/before
+          retention-days: 14
+      - name: Publish and verify remaining static pages
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          echo "::add-mask::$encoded"
+          opts='set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;'
+          ftp() { { printf '%s\n' "$opts" "open --env-password ftp://$encoded@ftp.lolipop.jp"; cat; echo bye; } | lftp; }
+          while read -r p; do printf 'get "/kansai/%s" -o "%s/verify/%s"\n' "$p" "$W" "$p"; done < "$W/manifest" | ftp
+          while read -r p; do cmp "$W/before/$p" "$W/verify/$p"; done < "$W/manifest"
+          rollback() {
+            trap - ERR
+            echo "::warning::Restoring prior pages"
+            while read -r p; do printf 'put "%s/before/%s" -o "/kansai/%s"\n' "$W" "$p" "$p"; done < "$W/manifest" | ftp
+            while read -r p; do curl -4 -fsSL --retry 2 "$SITE/$p?rollback=$GITHUB_RUN_ID" -o "$W/http"; cmp "$W/before/$p" "$W/http"; done < "$W/manifest"
+          }
+          trap rollback ERR
+          while read -r p; do printf 'put "%s/after/%s" -o "/kansai/%s"\n' "$W" "$p" "$p"; done < "$W/manifest" | ftp
+          while read -r p; do
+            curl -4 -fsSL --retry 3 --max-time 25 "$SITE/$p?scroll-verify=$GITHUB_RUN_ID" -o "$W/http"
+            cmp "$W/after/$p" "$W/http"
+            echo "VERIFIED $p"
+          done < "$W/manifest"
+          trap - ERR
