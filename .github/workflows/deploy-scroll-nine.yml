@@ -19,6 +19,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Validate scripts and install FTPS
         run: |
           node --check scroll-motion/ks-scroll.js
@@ -42,17 +43,18 @@ jobs:
             cmp "$W/before/$p" "$W/http"
           done < "$W/manifest"
           python - <<'PY'
-          import os,pathlib,re
+          import os,pathlib,re,subprocess
           w=pathlib.Path(os.environ['RUNNER_TEMP'])/'ks-scroll-nine'
           css=pathlib.Path('scroll-motion/ks-scroll.css').read_bytes()
           js=pathlib.Path('scroll-motion/ks-scroll.js').read_bytes()
           assert b'</script' not in js.lower() and b'</style' not in css.lower()
           tag=b'<!-- ks-scroll-motion-v1 -->\n<style id="ks-scroll-motion-css">\n'+css+b'\n</style>\n<script id="ks-scroll-motion-js">\n'+js+b'\n</script>\n'
+          oldjs=subprocess.check_output(['git','show','201b389a28b51f6935ae58daacf5abe167f2448f:scroll-motion/ks-scroll.js'])
+          oldtag=tag.replace(js,oldjs,1)
+          assert oldtag!=tag
           for p in (w/'manifest').read_text().splitlines():
               before=(w/'before'/p).read_bytes()
               marker=b'<!-- ks-scroll-motion-v1 -->'
-              oldtag=tag.replace(b'height: 3px;',b'height: 4px;',1)
-              assert oldtag!=tag
               if marker in before:
                   assert before.count(marker)==1,p
                   if tag in before:
