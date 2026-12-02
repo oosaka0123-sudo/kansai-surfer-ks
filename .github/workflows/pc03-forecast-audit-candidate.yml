@@ -1,0 +1,22 @@
+name: PC03 forecast candidate tests
+on:
+  pull_request:
+    paths:
+      - 'scripts/pc03-forecast-audit-candidate.cjs'
+      - 'scripts/forecast-accuracy-audit.cjs'
+      - 'tests/pc03-forecast-audit-candidate.test.cjs'
+      - '.github/workflows/pc03-forecast-audit-candidate.yml'
+permissions:
+  contents: read
+jobs:
+  fixtures:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/pc03-forecast-audit-candidate.test.cjs
