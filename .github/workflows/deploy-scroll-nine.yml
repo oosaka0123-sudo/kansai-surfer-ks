@@ -1,0 +1,91 @@
+name: Guarded nine spot scroll motion release
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: kansai-surfer-production-deploy
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SITE: https://kansai.rss7.net
+      FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+      FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate scripts and install FTPS
+        run: |
+          node --check scroll-motion/ks-scroll.js
+          sudo apt-get update -qq && sudo apt-get install -y lftp
+      - name: Prepare and verify baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$FTP_USER" && test -n "$FTP_PASS"
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          echo "::add-mask::$encoded"
+          W="$RUNNER_TEMP/ks-scroll-nine"; mkdir -p "$W"/{before,after,verify}
+          echo "W=$W" >> "$GITHUB_ENV"
+          opts='set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;'
+          ftp() { { printf '%s\n' "$opts" "open --env-password ftp://$encoded@ftp.lolipop.jp"; cat; echo bye; } | lftp; }
+          printf '%s\n' isonoura.html kounohama.html ikumi.html komatsu.html irago.html shizunami.html hamadutu.html takahama.html hakuto.html > "$W/manifest"
+          while read -r p; do printf 'get "/kansai/%s" -o "%s/before/%s"\n' "$p" "$W" "$p"; done < "$W/manifest" | ftp
+          while read -r p; do
+            curl -4 -fsSL --retry 2 --max-time 25 "$SITE/$p?scroll-preflight=$GITHUB_RUN_ID" -o "$W/http"
+            cmp "$W/before/$p" "$W/http"
+          done < "$W/manifest"
+          python - <<'PY'
+          import os,pathlib,re
+          w=pathlib.Path(os.environ['RUNNER_TEMP'])/'ks-scroll-nine'
+          css=pathlib.Path('scroll-motion/ks-scroll.css').read_bytes()
+          js=pathlib.Path('scroll-motion/ks-scroll.js').read_bytes()
+          assert b'</script' not in js.lower() and b'</style' not in css.lower()
+          tag=b'<!-- ks-scroll-motion-v1 -->\n<style id="ks-scroll-motion-css">\n'+css+b'\n</style>\n<script id="ks-scroll-motion-js">\n'+js+b'\n</script>\n'
+          for p in (w/'manifest').read_text().splitlines():
+              before=(w/'before'/p).read_bytes()
+              assert b'ks-scroll-motion-v1' not in before,p
+              hits=list(re.finditer(br'</body\s*>',before,re.I))
+              assert len(hits)==1,p
+              i=hits[0].start()
+              after=before[:i]+tag+before[i:]
+              assert after.replace(tag,b'',1)==before
+              (w/'after'/p).write_bytes(after)
+              print('PATCH',p)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nine-spot-scroll-before
+          path: ${{ runner.temp }}/ks-scroll-nine/before
+          retention-days: 14
+      - name: Publish and verify nine pages
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          echo "::add-mask::$encoded"
+          opts='set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;'
+          ftp() { { printf '%s\n' "$opts" "open --env-password ftp://$encoded@ftp.lolipop.jp"; cat; echo bye; } | lftp; }
+          while read -r p; do printf 'get "/kansai/%s" -o "%s/verify/%s"\n' "$p" "$W" "$p"; done < "$W/manifest" | ftp
+          while read -r p; do cmp "$W/before/$p" "$W/verify/$p"; done < "$W/manifest"
+          rollback() {
+            trap - ERR
+            echo "::warning::Restoring prior pages"
+            while read -r p; do printf 'put "%s/before/%s" -o "/kansai/%s"\n' "$W" "$p" "$p"; done < "$W/manifest" | ftp
+            while read -r p; do curl -4 -fsSL --retry 2 "$SITE/$p?rollback=$GITHUB_RUN_ID" -o "$W/http"; cmp "$W/before/$p" "$W/http"; done < "$W/manifest"
+          }
+          trap rollback ERR
+          while read -r p; do printf 'put "%s/after/%s" -o "/kansai/%s"\n' "$W" "$p" "$p"; done < "$W/manifest" | ftp
+          while read -r p; do
+            curl -4 -fsSL --retry 3 --max-time 25 "$SITE/$p?scroll-verify=$GITHUB_RUN_ID" -o "$W/http"
+            cmp "$W/after/$p" "$W/http"
+            echo "VERIFIED $p"
+          done < "$W/manifest"
+          trap - ERR
