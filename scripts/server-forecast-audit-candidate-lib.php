@@ -136,4 +136,3 @@ function ksMain(array $args): int {
         return 0;
     } catch (Throwable $e) { fwrite(STDERR,"candidate rejected: ".$e->getMessage()."\n"); return 1; }
 }
-
