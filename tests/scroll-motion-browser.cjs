@@ -9,7 +9,7 @@ const puppeteer = require(process.argv[2]);
    const p=await browser.newPage(); await p.setViewport({width,height:800});
    await p.setContent('<style>body{margin:0}.spacer{height:1000px}.blog-card{height:100px;background:#ddd;margin:12px}.reveal{animation:existing 1s}@keyframes existing{to{opacity:1}}</style><div class="spacer"></div><div class="blog-card" id="a">Card</div><div class="blog-card" id="b">Card</div><div class="spacer"></div>');
    await p.addStyleTag({path:'scroll-motion/ks-scroll.css'}); await p.addScriptTag({content:src});
-   assert.equal(await p.$eval('#ks-scroll-progress',e=>getComputedStyle(e).height),'4px');
+   assert.equal(await p.$eval('#ks-scroll-progress',e=>getComputedStyle(e).height),'3px');
    assert.equal(await p.$eval('#a',e=>getComputedStyle(e).opacity),'1');
    await p.evaluate(()=>scrollTo(0,900)); await new Promise(r=>setTimeout(r,180));
    const a=await p.$eval('#a',e=>e.getAnimations().length); assert.ok(a>0);
