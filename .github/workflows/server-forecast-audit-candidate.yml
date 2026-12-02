@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'scripts/server-forecast-audit-candidate.php'
+      - 'scripts/server-forecast-audit-candidate-lib.php'
       - 'tests/server-forecast-audit-candidate.test.php'
       - '.github/workflows/server-forecast-audit-candidate.yml'
 permissions:
@@ -19,4 +20,5 @@ jobs:
         run: |
           php --version
           php -l scripts/server-forecast-audit-candidate.php
+          php -l scripts/server-forecast-audit-candidate-lib.php
           php tests/server-forecast-audit-candidate.test.php
