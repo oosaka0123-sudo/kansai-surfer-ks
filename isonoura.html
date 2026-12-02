@@ -141,6 +141,24 @@ a.ks-guide-glow:focus-visible { outline: 2px solid #b6eaff; outline-offset: 3px;
   a.ks-guide-glow { animation: none; }
 }
 </style>
+<style id="ks10-square-motion-style">
+/* From Uiverse.io by Nawsome - https://uiverse.io/Nawsome/slimy-tiger-93
+MIT License, Copyright (c) Nawsome */
+#ks10-title .ks10-square-motion{--ks10-square:6px;--ks10-offset:7px;position:relative;display:inline-block;width:27px;height:20px;flex:0 0 27px;align-self:center;line-height:1;pointer-events:none}
+#ks10-title .ks10-square-motion>span{position:absolute;display:block;width:var(--ks10-square);height:var(--ks10-square);background:currentColor;border-radius:1px;padding:0;margin:0}
+#ks10-title .ks10-square-motion>span:nth-child(1){left:calc(0 * var(--ks10-offset));top:calc(0 * var(--ks10-offset));animation:ks10-square-1 2.4s .2s ease-in-out infinite,ks10-square-fade .4s 0.1s ease-out both}
+@keyframes ks10-square-1{0%{left:calc(0 * var(--ks10-offset));top:calc(0 * var(--ks10-offset))}8.333%{left:calc(0 * var(--ks10-offset));top:calc(1 * var(--ks10-offset))}100%{left:calc(0 * var(--ks10-offset));top:calc(1 * var(--ks10-offset))}}
+#ks10-title .ks10-square-motion>span:nth-child(2){left:calc(0 * var(--ks10-offset));top:calc(1 * var(--ks10-offset));animation:ks10-square-2 2.4s .2s ease-in-out infinite,ks10-square-fade .4s 0.1s ease-out both}
+@keyframes ks10-square-2{0%{left:calc(0 * var(--ks10-offset));top:calc(1 * var(--ks10-offset))}8.333%{left:calc(0 * var(--ks10-offset));top:calc(2 * var(--ks10-offset))}16.67%{left:calc(1 * var(--ks10-offset));top:calc(2 * var(--ks10-offset))}25%{left:calc(1 * var(--ks10-offset));top:calc(1 * var(--ks10-offset))}83.33%{left:calc(1 * var(--ks10-offset));top:calc(1 * var(--ks10-offset))}91.67%{left:calc(1 * var(--ks10-offset));top:calc(0 * var(--ks10-offset))}100%{left:calc(0 * var(--ks10-offset));top:calc(0 * var(--ks10-offset))}}
+#ks10-title .ks10-square-motion>span:nth-child(3){left:calc(1 * var(--ks10-offset));top:calc(1 * var(--ks10-offset));animation:ks10-square-3 2.4s .2s ease-in-out infinite,ks10-square-fade .4s 0.2s ease-out both}
+@keyframes ks10-square-3{0%{left:calc(1 * var(--ks10-offset));top:calc(1 * var(--ks10-offset))}16.67%{left:calc(1 * var(--ks10-offset));top:calc(1 * var(--ks10-offset))}25%{left:calc(1 * var(--ks10-offset));top:calc(0 * var(--ks10-offset))}33.33%{left:calc(2 * var(--ks10-offset));top:calc(0 * var(--ks10-offset))}41.67%{left:calc(2 * var(--ks10-offset));top:calc(1 * var(--ks10-offset))}66.67%{left:calc(2 * var(--ks10-offset));top:calc(1 * var(--ks10-offset))}75%{left:calc(2 * var(--ks10-offset));top:calc(2 * var(--ks10-offset))}83.33%{left:calc(1 * var(--ks10-offset));top:calc(2 * var(--ks10-offset))}91.67%{left:calc(1 * var(--ks10-offset));top:calc(1 * var(--ks10-offset))}100%{left:calc(1 * var(--ks10-offset));top:calc(1 * var(--ks10-offset))}}
+#ks10-title .ks10-square-motion>span:nth-child(4){left:calc(2 * var(--ks10-offset));top:calc(1 * var(--ks10-offset));animation:ks10-square-4 2.4s .2s ease-in-out infinite,ks10-square-fade .4s 0.3s ease-out both}
+@keyframes ks10-square-4{0%{left:calc(2 * var(--ks10-offset));top:calc(1 * var(--ks10-offset))}33.33%{left:calc(2 * var(--ks10-offset));top:calc(1 * var(--ks10-offset))}41.67%{left:calc(2 * var(--ks10-offset));top:calc(2 * var(--ks10-offset))}50%{left:calc(3 * var(--ks10-offset));top:calc(2 * var(--ks10-offset))}58.33%{left:calc(3 * var(--ks10-offset));top:calc(1 * var(--ks10-offset))}100%{left:calc(3 * var(--ks10-offset));top:calc(1 * var(--ks10-offset))}}
+#ks10-title .ks10-square-motion>span:nth-child(5){left:calc(3 * var(--ks10-offset));top:calc(1 * var(--ks10-offset));animation:ks10-square-5 2.4s .2s ease-in-out infinite,ks10-square-fade .4s 0.4s ease-out both}
+@keyframes ks10-square-5{0%{left:calc(3 * var(--ks10-offset));top:calc(1 * var(--ks10-offset))}50%{left:calc(3 * var(--ks10-offset));top:calc(1 * var(--ks10-offset))}58.33%{left:calc(3 * var(--ks10-offset));top:calc(0 * var(--ks10-offset))}66.67%{left:calc(2 * var(--ks10-offset));top:calc(0 * var(--ks10-offset))}75%{left:calc(2 * var(--ks10-offset));top:calc(1 * var(--ks10-offset))}100%{left:calc(2 * var(--ks10-offset));top:calc(1 * var(--ks10-offset))}}
+@keyframes ks10-square-fade{0%{transform:scale(.75);opacity:0}100%{transform:scale(1);opacity:1}}
+@media(prefers-reduced-motion:reduce){#ks10-title .ks10-square-motion>span{animation:none!important}}
+</style>
 </head>
 <body>
 
@@ -427,7 +445,7 @@ a.ks-guide-glow:focus-visible { outline: 2px solid #b6eaff; outline-offset: 3px;
 
 <section class="section ks10-section" id="ks10-forecast" aria-labelledby="ks10-title">
   <div class="ks10-heading">
-    <h2 class="section-title ks10-title" id="ks10-title"><span class="no">05</span><i class="fa-solid fa-calendar-week ico" aria-hidden="true"></i>10日間の波・風予報</h2>
+    <h2 class="section-title ks10-title" id="ks10-title"><span class="no">05</span><span class="ico ks10-square-motion" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></span>10日間の波・風予報</h2>
     <span class="ks10-subtitle">磯ノ浦｜5:00〜17:00</span>
   </div>
   <div class="ks10-table-wrap">
