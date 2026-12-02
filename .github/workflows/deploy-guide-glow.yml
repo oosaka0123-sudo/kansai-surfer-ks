@@ -1,0 +1,133 @@
+name: Guarded nine-spot guide glow release
+on:
+  pull_request:
+    paths:
+      - 'tests/test-guide-glow.py'
+      - 'scripts/patch-guide-glow.py'
+      - '.github/workflows/deploy-guide-glow.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: kansai-surfer-production-deploy
+  cancel-in-progress: false
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test all nine guide card patches
+        run: |
+          python tests/test-guide-glow.py
+          python -m py_compile scripts/patch-guide-glow.py
+  publish:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      SITE: https://kansai.rss7.net
+      ROOT: /kansai
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install FTPS and prepare fixed manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y lftp
+          STAGE="$RUNNER_TEMP/guide-glow"
+          echo "STAGE=$STAGE" >> "$GITHUB_ENV"
+          mkdir -p "$STAGE/before" "$STAGE/expected" "$STAGE/readback"
+          printf '%s\n' isonoura.html kounohama.html ikumi.html komatsu.html irago.html shizunami.html hamadutu.html takahama.html hakuto.html > "$STAGE/manifest"
+      - name: Read public production baseline and generate exact scoped patch
+        id: backup
+        env:
+          FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+          FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          test -n "$FTP_USER" && test -n "$FTP_PASS"
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          echo "::add-mask::$encoded"
+          { printf '%s\n' 'set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;' "open --env-password ftp://$encoded@ftp.lolipop.jp"
+            while read -r p; do printf 'get "%s/%s" -o "%s/before/%s"\n' "$ROOT" "$p" "$STAGE" "$p"; done < "$STAGE/manifest"
+            echo bye; } | lftp
+          while read -r p; do
+            curl -4 -fsSL --retry 2 --max-time 25 "$SITE/$p?preflight=$GITHUB_RUN_ID" -o "$STAGE/http-before"
+            cmp "$STAGE/before/$p" "$STAGE/http-before"
+          done < "$STAGE/manifest"
+          python scripts/patch-guide-glow.py release "$STAGE"
+      - name: Preserve original public pages
+        uses: actions/upload-artifact@v4
+        with:
+          name: guide-glow-before
+          path: ${{ runner.temp }}/guide-glow/before
+          retention-days: 14
+      - name: Upload only patched nine public HTML files
+        id: upload
+        env:
+          FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+          FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          echo "::add-mask::$encoded"
+          # Recheck the baseline immediately before writing.
+          { printf '%s\n' 'set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;' "open --env-password ftp://$encoded@ftp.lolipop.jp"
+            while read -r p; do printf 'get "%s/%s" -o "%s/readback/%s"\n' "$ROOT" "$p" "$STAGE" "$p"; done < "$STAGE/manifest"
+            echo bye; } | lftp
+          while read -r p; do cmp "$STAGE/before/$p" "$STAGE/readback/$p"; done < "$STAGE/manifest"
+          touch "$STAGE/write-started"
+          { printf '%s\n' 'set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;' "open --env-password ftp://$encoded@ftp.lolipop.jp"
+            while read -r p; do printf 'put "%s/expected/%s" -o "%s/%s"\n' "$STAGE" "$p" "$ROOT" "$p"; done < "$STAGE/manifest"
+            echo bye; } | lftp
+      - name: Verify every published page
+        id: verify
+        shell: bash
+        run: |
+          set -euo pipefail
+          while read -r p; do
+            curl -4 -fsSL --retry 3 --max-time 25 "$SITE/$p?coverage=$GITHUB_RUN_ID" -o "$STAGE/readback/$p"
+            cmp "$STAGE/expected/$p" "$STAGE/readback/$p"
+            echo "VERIFIED $p"
+          done < "$STAGE/manifest"
+      - name: Restore prior public pages only if upload began and failed
+        if: failure() && steps.backup.outcome == 'success' && (steps.upload.outcome == 'failure' || steps.verify.outcome == 'failure')
+        env:
+          FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+          FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          if [ ! -f "$STAGE/write-started" ]; then echo 'No writes began; no rollback required'; exit 0; fi
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          echo "::add-mask::$encoded"
+          { printf '%s\n' 'set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;' "open --env-password ftp://$encoded@ftp.lolipop.jp"
+            while read -r p; do printf 'put "%s/before/%s" -o "%s/%s"\n' "$STAGE" "$p" "$ROOT" "$p"; done < "$STAGE/manifest"
+            echo bye; } | lftp
+          while read -r p; do
+            curl -4 -fsSL --retry 2 --max-time 25 "$SITE/$p?rollback=$GITHUB_RUN_ID" -o "$STAGE/readback/$p"
+            cmp "$STAGE/before/$p" "$STAGE/readback/$p"
+          done < "$STAGE/manifest"
+          echo 'Verified restored prior nine pages'

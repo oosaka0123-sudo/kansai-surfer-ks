@@ -120,6 +120,33 @@
   .spot-page-share-toast { transition: none; }
 }
 </style>
+<style id="ks-guide-glow-style">
+/* From Uiverse.io by bhaveshxrawat - https://uiverse.io/bhaveshxrawat/dangerous-quail-58
+MIT License, Copyright (c) bhaveshxrawat (Bhavesh Rawat) */
+@property --ks-guide-glow-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes ks-guide-glow-spin {
+  from { --ks-guide-glow-angle: 0deg; }
+  to { --ks-guide-glow-angle: 360deg; }
+}
+@supports (background: conic-gradient(from 0deg, #00b7ff, #ff30ff)) {
+  a.ks-guide-glow {
+    --ks-guide-glow-angle: 0deg;
+    background: linear-gradient(120deg,#24242c,#102532) padding-box,
+      conic-gradient(from var(--ks-guide-glow-angle),#00b7ff,transparent 20%,#ff30ff 50%,transparent 70%,#00b7ff) border-box !important;
+    border-color: transparent !important;
+    border-radius: 3px;
+    animation: ks-guide-glow-spin 3s linear infinite;
+  }
+}
+a.ks-guide-glow:focus-visible { outline: 2px solid #b6eaff; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  a.ks-guide-glow { animation: none; }
+}
+</style>
 </head>
 <body>
 
@@ -909,7 +936,7 @@
 
 <!-- 国府の浜完全ガイドへのリンク -->
 <section style="padding:40px 24px;border-bottom:1px solid var(--line);">
-  <a href="kounohama_guide.html" style="display:flex;align-items:center;justify-content:space-between;gap:20px;padding:24px 28px;background:linear-gradient(135deg,rgba(229,82,52,0.12),rgba(45,100,112,0.1));border:2px solid var(--coral);text-decoration:none;color:var(--cream);transition:all 0.3s;" onmouseover="this.style.transform='translateY(-3px)'" onmouseout="this.style.transform='translateY(0)'">
+  <a class="ks-guide-glow" href="kounohama_guide.html" style="display:flex;align-items:center;justify-content:space-between;gap:20px;padding:24px 28px;background:linear-gradient(135deg,rgba(229,82,52,0.12),rgba(45,100,112,0.1));border:2px solid var(--coral);text-decoration:none;color:var(--cream);transition:all 0.3s;" onmouseover="this.style.transform='translateY(-3px)'" onmouseout="this.style.transform='translateY(0)'">
     <div>
       <div style="font-family:JetBrains Mono,monospace;font-size:0.68rem;color:var(--coral);letter-spacing:0.15em;margin-bottom:8px;">SURF GUIDE · 国府の浜完全ガイド</div>
       <div style="font-family:Shippori Mincho B1,serif;font-weight:800;font-size:1.4rem;margin-bottom:6px;">国府の浜 完全ガイド</div>

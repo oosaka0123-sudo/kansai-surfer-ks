@@ -111,6 +111,33 @@
   .spot-page-share-toast { transition: none; }
 }
 </style>
+<style id="ks-guide-glow-style">
+/* From Uiverse.io by bhaveshxrawat - https://uiverse.io/bhaveshxrawat/dangerous-quail-58
+MIT License, Copyright (c) bhaveshxrawat (Bhavesh Rawat) */
+@property --ks-guide-glow-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes ks-guide-glow-spin {
+  from { --ks-guide-glow-angle: 0deg; }
+  to { --ks-guide-glow-angle: 360deg; }
+}
+@supports (background: conic-gradient(from 0deg, #00b7ff, #ff30ff)) {
+  a.ks-guide-glow {
+    --ks-guide-glow-angle: 0deg;
+    background: linear-gradient(120deg,#24242c,#102532) padding-box,
+      conic-gradient(from var(--ks-guide-glow-angle),#00b7ff,transparent 20%,#ff30ff 50%,transparent 70%,#00b7ff) border-box !important;
+    border-color: transparent !important;
+    border-radius: 3px;
+    animation: ks-guide-glow-spin 3s linear infinite;
+  }
+}
+a.ks-guide-glow:focus-visible { outline: 2px solid #b6eaff; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  a.ks-guide-glow { animation: none; }
+}
+</style>
 </head>
 <body>
 
@@ -836,7 +863,7 @@
     <i class="fa-solid fa-book-open ico"></i>
     SURF GUIDE · 高浜完全ガイド
   </h2>
-  <a href="takahama_guide.html" class="tide-link-card" style="max-width:720px;display:flex;align-items:center;gap:16px;padding:22px 24px;background:rgba(11,29,42,0.6);border:1px solid var(--coral);text-decoration:none;color:var(--cream);transition:all 0.25s;position:relative;overflow:hidden;">
+  <a href="takahama_guide.html" class="ks-guide-glow tide-link-card" style="max-width:720px;display:flex;align-items:center;gap:16px;padding:22px 24px;background:rgba(11,29,42,0.6);border:1px solid var(--coral);text-decoration:none;color:var(--cream);transition:all 0.25s;position:relative;overflow:hidden;">
     <div class="tide-ico">🏄</div>
     <div class="tide-info">
       <div class="tide-title">高浜 完全ガイド</div>
