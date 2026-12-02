@@ -26,10 +26,11 @@ jobs:
           ftp() { { printf '%s\n' "$opts" "open --env-password ftp://$encoded@ftp.lolipop.jp"; cat; echo bye; } | lftp; }
           printf '%s\n' 'cls -1 /kansai/blog' 'get /kansai/blog/index.php -o '"$W/index.php" | ftp > "$W/list"
           printf '%s\n' 'cls -1 /kansai/blog/posts' | ftp > "$W/posts"
+          printf '%s\n' 'get /kansai/blog/posts/2026-05-17-143843-tweet.php -o '"$W/old.php" 'get /kansai/blog/posts/2026-11-28-wave-today-20261128.php -o '"$W/new.php" | ftp
           python - "$W" <<'PY'
           import pathlib,sys,re
           w=pathlib.Path(sys.argv[1])
-          names=(w/'list').read_text().splitlines()
+          names=[pathlib.PurePosixPath(x).name for x in (w/'list').read_text().splitlines()]
           print('PUBLIC BLOG ROOT CANDIDATES', [x for x in names if re.fullmatch(r'[a-zA-Z0-9_-]+\.(?:php|css|html|js)',x)])
           posts=[x for x in (w/'posts').read_text().splitlines() if x.endswith('.php')]
           print('POST COUNT',len(posts))
@@ -41,4 +42,8 @@ jobs:
                   # Only structural token context: quotes and PHP tags, not arbitrary source contents.
                   print('INDEX close',k,'line',s.count('\n',0,m.start())+1,'following punctuation',repr(re.sub(r'[^\s\x22\x27;<>?/\\]','.',s[m.end():m.end()+36])))
           print('INDEX include targets',sorted(set(re.findall(r'(?:include|require)(?:_once)?\s*\(?\s*[\x27\x22]([a-zA-Z0-9_./-]+\.php)',s))))
+          for f in ('index.php','old.php','new.php'):
+              raw=(w/f).read_text(errors='replace')
+              print('STRUCTURE',f,'bytes',len(raw),'PHP tags',raw.count('<?'),'body-close',len(re.findall(r'</body\s*>',raw,re.I)),'functions',sorted(set(re.findall(r'\b(?:ob_start|ob_get_clean|str_replace|preg_replace|readfile|file_get_contents|include(?:_once)?|require(?:_once)?|echo|header)\b',raw))))
+              print('PUBLIC PHP references',f,sorted(set(re.findall(r'[\x27\x22]([a-zA-Z0-9_./-]+\.php)[\x27\x22]',raw)))[:35])
           PY
