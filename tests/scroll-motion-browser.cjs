@@ -25,7 +25,7 @@ const puppeteer = require(process.argv[2]);
   await d.evaluate(()=>{document.querySelector('#allSpotsGrid').innerHTML='<a class="spot-mini" style="display:block;height:100px" href="#a">Wave A</a><a class="spot-mini" style="display:block;height:100px" href="#b">Wave B</a>'});
   await new Promise(r=>setTimeout(r,120)); await d.evaluate(()=>scrollTo(0,950)); await new Promise(r=>setTimeout(r,160));
   const actual=await d.$$eval('.spot-mini',es=>es.map(e=>e.getAnimations().map(a=>({duration:a.effect.getTiming().duration,frames:a.effect.getKeyframes()}))));
-  assert.ok(actual.every(a=>a.length===1 && a[0].duration===600 && a[0].frames[0].translate==='0 24px'));
+  assert.ok(actual.every(a=>a.length===1 && a[0].duration===600 && a[0].frames[0].translate==='0px 24px'));
   await new Promise(r=>setTimeout(r,900)); await d.evaluate(()=>scrollTo(0,0)); await new Promise(r=>setTimeout(r,120)); await d.evaluate(()=>scrollTo(0,950)); await new Promise(r=>setTimeout(r,160));
   assert.ok(await d.$$eval('.spot-mini',es=>es.every(e=>e.getAnimations().length===0))); await d.close(); console.log('PASS dynamically added wave cards and once-only animation');
   const p=await browser.newPage(); await p.emulateMediaFeatures([{name:'prefers-reduced-motion',value:'reduce'}]);
