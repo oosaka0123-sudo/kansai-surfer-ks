@@ -111,6 +111,33 @@
   .spot-page-share-toast { transition: none; }
 }
 </style>
+<style id="ks-guide-glow-style">
+/* From Uiverse.io by bhaveshxrawat - https://uiverse.io/bhaveshxrawat/dangerous-quail-58
+MIT License, Copyright (c) bhaveshxrawat (Bhavesh Rawat) */
+@property --ks-guide-glow-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes ks-guide-glow-spin {
+  from { --ks-guide-glow-angle: 0deg; }
+  to { --ks-guide-glow-angle: 360deg; }
+}
+@supports (background: conic-gradient(from 0deg, #00b7ff, #ff30ff)) {
+  a.ks-guide-glow {
+    --ks-guide-glow-angle: 0deg;
+    background: linear-gradient(120deg,#24242c,#102532) padding-box,
+      conic-gradient(from var(--ks-guide-glow-angle),#00b7ff,transparent 20%,#ff30ff 50%,transparent 70%,#00b7ff) border-box !important;
+    border-color: transparent !important;
+    border-radius: 3px;
+    animation: ks-guide-glow-spin 3s linear infinite;
+  }
+}
+a.ks-guide-glow:focus-visible { outline: 2px solid #b6eaff; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  a.ks-guide-glow { animation: none; }
+}
+</style>
 </head>
 <body>
 
@@ -859,7 +886,7 @@
 
 <!-- 静波 完全ガイド カード -->
 <section style="padding:36px 24px;border-top:1px solid rgba(242,234,217,0.13);background:#061220;">
-  <a href="shizunami_guide.html" style="display:block;padding:28px 24px;background:linear-gradient(135deg,rgba(229,82,52,0.15),rgba(45,100,112,0.08));border:2px solid #e55234;text-decoration:none;color:#f2ead9;position:relative;overflow:hidden;transition:all 0.25s;">
+  <a class="ks-guide-glow" href="shizunami_guide.html" style="display:block;padding:28px 24px;background:linear-gradient(135deg,rgba(229,82,52,0.15),rgba(45,100,112,0.08));border:2px solid #e55234;text-decoration:none;color:#f2ead9;position:relative;overflow:hidden;transition:all 0.25s;">
     <div style="font-family:JetBrains Mono,monospace;font-size:0.65rem;letter-spacing:0.15em;color:#e55234;margin-bottom:8px;">SURF GUIDE · 静波完全ガイド</div>
     <div style="display:flex;align-items:center;justify-content:space-between;">
       <div>
