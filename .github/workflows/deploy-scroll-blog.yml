@@ -1,0 +1,104 @@
+name: Guarded public blog scroll release
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Blog scope to publish
+        type: choice
+        options:
+          - index
+          - posts
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: kansai-surfer-production-deploy
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+      FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+      TARGET: ${{ inputs.target }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate and install FTPS
+        run: |
+          node --check scroll-motion/ks-scroll.js
+          python -m py_compile scroll-motion/patch-public-blog.py
+          php -v | head -1
+          sudo apt-get update -qq && sudo apt-get install -y lftp
+      - name: Prepare only the selected public blog scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$FTP_USER" && test -n "$FTP_PASS"
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          echo "::add-mask::$encoded"
+          W="$RUNNER_TEMP/ks-scroll-blog"; mkdir -p "$W"/{before,after,verify}/posts
+          echo "W=$W" >> "$GITHUB_ENV"
+          opts='set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;'
+          ftp() { { printf '%s\n' "$opts" "open --env-password ftp://$encoded@ftp.lolipop.jp"; cat; echo bye; } | lftp; }
+          if [[ "$TARGET" == index ]]; then
+            printf 'get /kansai/blog/index.php -o "%s/before/index.php"\n' "$W" | ftp
+            python scroll-motion/patch-public-blog.py prepare-index "$W" "$GITHUB_RUN_ID"
+          elif [[ "$TARGET" == posts ]]; then
+            printf '%s\n' 'cls -1 /kansai/blog/posts' | ftp > "$W/listing"
+            printf 'mget -P 3 -O "%s/before/posts" /kansai/blog/posts/*.php\n' "$W" | ftp
+            python scroll-motion/patch-public-blog.py prepare-posts "$W" "$GITHUB_RUN_ID"
+          else
+            exit 1
+          fi
+      - name: Save verified public HTML originals and manifest
+        if: inputs.target == 'posts'
+        uses: actions/upload-artifact@v4
+        with:
+          name: public-blog-before
+          path: |
+            ${{ runner.temp }}/ks-scroll-blog/public-backup
+            ${{ runner.temp }}/ks-scroll-blog/report.json
+            ${{ runner.temp }}/ks-scroll-blog/posts-manifest.json
+          retention-days: 14
+      - name: Publish with concurrent-edit protection and rollback
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          echo "::add-mask::$encoded"
+          opts='set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;'
+          ftp() { { printf '%s\n' "$opts" "open --env-password ftp://$encoded@ftp.lolipop.jp"; cat; echo bye; } | lftp; }
+          rollback() {
+            trap - ERR
+            echo "::warning::Restoring original public blog files"
+            if [[ "$TARGET" == index ]]; then
+              printf 'put "%s/before/index.php" -o /kansai/blog/index.php\n' "$W" | ftp
+              printf 'get /kansai/blog/index.php -o "%s/verify/index.php"\n' "$W" | ftp
+              cmp "$W/before/index.php" "$W/verify/index.php"
+            else
+              printf 'mirror -R --parallel=3 --no-recursion --transfer-all --no-perms "%s/public-backup" /kansai/blog/posts\n' "$W" | ftp
+            fi
+          }
+          if [[ "$TARGET" == index ]]; then
+            printf 'get /kansai/blog/index.php -o "%s/verify/index.php"\n' "$W" | ftp
+            cmp "$W/before/index.php" "$W/verify/index.php"
+            trap rollback ERR
+            printf 'put "%s/after/index.php" -o /kansai/blog/index.php\n' "$W" | ftp
+            python scroll-motion/patch-public-blog.py verify-index "$W" "$GITHUB_RUN_ID"
+          else
+            if [[ $(python -c 'import json,sys; print(len(json.load(open(sys.argv[1]))))' "$W/posts-manifest.json") == 0 ]]; then
+              echo 'All eligible archive pages already updated'; exit 0
+            fi
+            printf 'mget -P 3 -O "%s/verify/posts" /kansai/blog/posts/*.php\n' "$W" | ftp
+            python scroll-motion/patch-public-blog.py compare-posts "$W" "$GITHUB_RUN_ID"
+            trap rollback ERR
+            printf 'mirror -R --parallel=3 --no-recursion --transfer-all --no-perms "%s/after/posts" /kansai/blog/posts\n' "$W" | ftp
+            python scroll-motion/patch-public-blog.py verify-posts "$W" "$GITHUB_RUN_ID"
+          fi
+          trap - ERR
