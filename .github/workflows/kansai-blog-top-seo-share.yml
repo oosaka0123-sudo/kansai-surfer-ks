@@ -1,0 +1,71 @@
+name: Kansai blog top guarded release
+run-name: Kansai blog top ${{ inputs.mode || 'validate' }}
+on:
+  pull_request:
+    branches: [main]
+    paths: ['blog-seo-share/**', '.github/workflows/kansai-blog-top-seo-share.yml']
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [preflight, publish]
+        default: preflight
+        required: true
+      approved_sha:
+        description: Exact approved main commit
+        type: string
+        required: true
+      source_sha:
+        description: Original FTP blog index SHA from preflight, required for publish
+        type: string
+        required: false
+      preflight_id:
+        description: Successful preflight run ID for this commit, required for publish
+        type: string
+        required: false
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('kansai-blog-validation-{0}', github.event.pull_request.number) || 'kansai-surfer-production-deploy' }}
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate only the blog index and share controls
+        run: python3 -E blog-seo-share/release.py test
+      - name: Confirm checked-out main and the approved commit
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          APPROVED_SHA: ${{ inputs.approved_sha }}
+        run: |
+          test "$GITHUB_REF" = refs/heads/main
+          test "$GITHUB_SHA" = "$APPROVED_SHA"
+          test "$(git rev-parse HEAD)" = "$APPROVED_SHA"
+      - name: Verify successful read-only preflight at the same commit
+        if: github.event_name == 'workflow_dispatch' && inputs.mode == 'publish'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREFLIGHT_ID: ${{ inputs.preflight_id }}
+          APPROVED_SOURCE_SHA: ${{ inputs.source_sha }}
+        run: |
+          [[ "$PREFLIGHT_ID" =~ ^[1-9][0-9]+$ ]]
+          [[ "$APPROVED_SOURCE_SHA" =~ ^[a-f0-9]{64}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PREFLIGHT_ID" |
+            jq -e --arg sha "$GITHUB_SHA" '.display_title == "Kansai blog top preflight" and (.path | split("@")[0]) == ".github/workflows/kansai-blog-top-seo-share.yml" and .head_branch == "main" and .head_sha == $sha and .conclusion == "success" and .event == "workflow_dispatch"'
+      - name: Run guarded Kansai blog top operation
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          KS_BLOG_DOMAIN: kansai.rss7.net
+          MODE: ${{ inputs.mode }}
+          APPROVED_SOURCE_SHA: ${{ inputs.source_sha }}
+          FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+          FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        run: |
+          case "$MODE" in preflight|publish) ;; *) exit 1 ;; esac
+          python3 -E blog-seo-share/release.py "$MODE"
