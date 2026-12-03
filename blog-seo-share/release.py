@@ -70,7 +70,7 @@ def listing(ftp):
     return dict(ftp.mlsd())
 
 def raw_read(ftp,name):
-    check(name in NAMES or re.fullmatch(r"\.ks-blog-share-[a-f0-9]{32}\.stage",name), "Unexpected FTPS name")
+    check(name in NAMES or re.fullmatch(r"\.ks-blog-share-[a-f0-9]{32}\.stage(?:\.php)?",name), "Unexpected FTPS name")
     check(ftp.pwd().rstrip("/")=="/kansai/blog","Unexpected FTPS path")
     buf=io.BytesIO()
     ftp.retrbinary("RETR "+name,buf.write)
@@ -88,7 +88,7 @@ def find(ftp,name):
 
 def write(ftp,name,before,after):
     check(name in NAMES and find(ftp,name)==before,"Concurrent FTPS change: "+name)
-    stage=".ks-blog-share-"+uuid.uuid4().hex+".stage"
+    stage=".ks-blog-share-"+uuid.uuid4().hex+".stage"+(".php" if name==INDEX else "")
     check(stage not in listing(ftp),"Staging conflict")
     try:
         ftp.storbinary("STOR "+stage,io.BytesIO(after))
