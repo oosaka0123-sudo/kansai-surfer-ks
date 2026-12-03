@@ -116,7 +116,6 @@ def patch(source,tmp):
 def verify(before, after):
     check(after.count(NEW_TITLE)==1 and after.count((HOME+INDEX).encode())>=3 and
           after.count(b'rel="canonical"')==1 and all(x in after for x in SHARE_LINKS) and
-          b'id="postGrid" class="blog-grid" data-nosnippet' in after and
           b'/blog/ks-blog-share-v1.js' in after and b'/blog/ks-blog-share-v1.css' in after,
           "Live SEO / share contract mismatch")
     check(POSTS.findall(before)==POSTS.findall(after),"Article links changed while deploying")

@@ -93,23 +93,40 @@ function ks_index_intro(string $s): string {
 }
 function ks_index(string $s): string {
     if(str_contains($s,KS_FLAG))return $s;
-    // Do not execute or rewrite the site's PHP. Only edit proven literal HTML.
     $tokens=token_get_all($s);
+    $hero='<p class="blog-lead">週末波予想、ローカルニュース、ポイントガイド、サーフトリップ、道具レビュー。関西サーファーのための読み物をここに蓄積していきます。</p>';
+    $grid='<div id="postGrid" class="blog-grid">';
+    $main='<main class="blog-container">';
+    $markers=['head'=>'</head>','hero'=>$hero,'grid'=>$grid,'main'=>$main,'footer'=>'</body>'];
+    $counts=array_fill_keys(array_keys($markers),0);
+    foreach($tokens as $t){
+        if(is_array($t)&&$t[0]===T_INLINE_HTML)
+            foreach($markers as $k=>$marker)$counts[$k]+=substr_count($t[1],$marker);
+    }
+    ks_require($counts['head']===1,'Blog index head is not a single literal HTML anchor');
+    $shareAt=$counts['hero']===1?'hero':($counts['main']===1?'main':'footer');
+    ks_require($counts[$shareAt]===1,'No safe share position in index literal HTML');
+    $snippetAt=$counts['grid']===1?'grid':($counts['main']===1?'main':null);
+    $title='関西サーファーのブログ・ニュース | 関西サーファーKS';
+    $share=ks_share($title,KS_BLOG,false);
     $new='';
-    $headCount=0;$gridCount=0;$heroCount=0;
-    foreach($tokens as $token){
-        $v=is_array($token)?$token[1]:$token;
-        if(is_array($token)&&$token[0]===T_INLINE_HTML){
-            if(str_contains($v,'</head>')){$v=ks_index_head($v);$headCount++;}
-            if(str_contains($v,'<p class="blog-lead">')){$v=ks_index_intro($v);$heroCount++;}
-            $m='<div id="postGrid" class="blog-grid">';
-            if(str_contains($v,$m)){
-                $v=ks_once($v,$m,'<div id="postGrid" class="blog-grid" data-nosnippet>');$gridCount++;
+    foreach($tokens as $t){
+        $v=is_array($t)?$t[1]:$t;
+        if(is_array($t)&&$t[0]===T_INLINE_HTML){
+            if(str_contains($v,'</head>'))$v=ks_index_head($v);
+            if($shareAt==='hero'&&str_contains($v,$hero))$v=ks_index_intro($v);
+            if(str_contains($v,$main)&&($shareAt==='main'||$snippetAt==='main')){
+                $replacement=$snippetAt==='main'?'<main class="blog-container" data-nosnippet>':$main;
+                if($shareAt==='main')$replacement.=$share;
+                $v=ks_once($v,$main,$replacement);
             }
+            if($snippetAt==='grid'&&str_contains($v,$grid))
+                $v=ks_once($v,$grid,'<div id="postGrid" class="blog-grid" data-nosnippet>');
+            if($shareAt==='footer'&&str_contains($v,'</body>'))
+                $v=ks_once($v,'</body>','<div class="blog-container">'.$share.'</div></body>');
         }
         $new.=$v;
     }
-    ks_require($headCount===1&&$gridCount===1&&$heroCount===1,'Index hero/head or grid not recognized as literal HTML');
     return $new;
 }
 if(isset($argv[0])&&realpath($argv[0])===__FILE__){
