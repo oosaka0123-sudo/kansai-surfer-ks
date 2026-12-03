@@ -18,7 +18,10 @@ POST = re.compile(r'^\d{4}-\d{2}-\d{2}-[^"\x00-\x1f\x7f/\\]+\.php$')
 CSS = pathlib.Path('scroll-motion/ks-scroll.css').read_bytes()
 JS = pathlib.Path('scroll-motion/ks-scroll.js').read_bytes()
 assert b'</script' not in JS.lower() and b'</style' not in CSS.lower()
+LEGACY_JS = subprocess.check_output(['git', 'show', '1fa6583b1f93dac8af96a0c8e42295d2eeabd4cc:scroll-motion/ks-scroll.js'])
 TAG = MARK + b'\n<style id="ks-scroll-motion-css">\n' + CSS + b'\n</style>\n<script id="ks-scroll-motion-js">\n' + JS + b'\n</script>\n'
+
+OLD_TAG = TAG.replace(JS, LEGACY_JS, 1)
 
 def fetch(rel, version):
     url = SITE + urllib.parse.quote(rel, safe='/') + '?ks-scroll=' + urllib.parse.quote(version)
@@ -35,8 +38,13 @@ def fetch(rel, version):
 
 def inject(raw):
     if MARK in raw:
-        assert raw.count(TAG) == 1 and raw.count(MARK) == 1, 'Unexpected existing scroll block'
-        return raw
+        assert raw.count(MARK) == 1, 'Multiple existing scroll blocks'
+        if raw.count(TAG) == 1:
+            return raw
+        assert raw.count(OLD_TAG) == 1, 'Unexpected existing scroll block'
+        after = raw.replace(OLD_TAG, TAG, 1)
+        assert after.replace(TAG, OLD_TAG, 1) == raw
+        return after
     hits = list(re.finditer(br'</body\s*>', raw, re.I))
     assert len(hits) == 1, 'Not exactly one body closing tag'
     i = hits[0].start()

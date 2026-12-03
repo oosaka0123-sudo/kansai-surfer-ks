@@ -50,8 +50,8 @@ jobs:
           assert b'</script' not in js.lower() and b'</style' not in css.lower()
           tag=b'<!-- ks-scroll-motion-v1 -->\n<style id="ks-scroll-motion-css">\n'+css+b'\n</style>\n<script id="ks-scroll-motion-js">\n'+js+b'\n</script>\n'
           oldjs=subprocess.check_output(['git','show','201b389a28b51f6935ae58daacf5abe167f2448f:scroll-motion/ks-scroll.js'])
-          oldtag=tag.replace(js,oldjs,1)
-          assert oldtag!=tag
+          current_legacy_js=subprocess.check_output(['git','show','1fa6583b1f93dac8af96a0c8e42295d2eeabd4cc:scroll-motion/ks-scroll.js'])
+          oldtags={tag.replace(js,source,1) for source in (oldjs,current_legacy_js)}-{tag}
           for p in (w/'manifest').read_text().splitlines():
               before=(w/'before'/p).read_bytes()
               marker=b'<!-- ks-scroll-motion-v1 -->'
@@ -60,7 +60,9 @@ jobs:
                   if tag in before:
                       after=before
                   else:
-                      assert before.count(oldtag)==1,p
+                      matches=[oldtag for oldtag in oldtags if before.count(oldtag)==1]
+                      assert len(matches)==1,p
+                      oldtag=matches[0]
                       after=before.replace(oldtag,tag,1)
                       assert after.replace(tag,oldtag,1)==before,p
               else:
