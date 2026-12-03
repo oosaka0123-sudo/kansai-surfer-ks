@@ -43,12 +43,12 @@
       if (!isIntersecting) continue;
       io.unobserve(el);
       if (motion.matches || !eligible(el) || el.matches(':focus-within')) continue;
-      const supportsTranslate = CSS.supports('translate', '0 24px');
+      const supportsTranslate = CSS.supports('translate', '0 15px');
       const keyframes = supportsTranslate
-        ? [{opacity: 0.2, translate: '0 24px'}, {opacity: 1, translate: '0 0'}]
-        : [{opacity: 0.2, transform: 'translateY(24px)'}, {opacity: 1, transform: 'translateY(0)'}];
+        ? [{opacity: 0.2, translate: '0 15px'}, {opacity: 1, translate: '0 0'}]
+        : [{opacity: 0.2, transform: 'translateY(15px)'}, {opacity: 1, transform: 'translateY(0)'}];
       const animation = el.animate(keyframes,
-        {duration: 600, delay: Math.min(stagger++, 4) * 85, easing: 'cubic-bezier(.22,.61,.36,1)', fill: 'backwards'});
+        {duration: 500, delay: Math.min(stagger++, 4) * 85, easing: 'cubic-bezier(.22,.61,.36,1)', fill: 'backwards'});
       running.add(animation);
       animation.onfinish = animation.oncancel = () => running.delete(animation);
     }
