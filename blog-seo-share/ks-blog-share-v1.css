@@ -1,0 +1,8 @@
+.ks-blog-share{display:flex;flex-wrap:wrap;align-items:center;gap:.55rem;margin:1rem 0 0}
+.blog-hero .ks-blog-share{margin-top:1.25rem}
+.ks-blog-share button{min-height:44px;display:inline-flex;align-items:center;gap:.45rem;padding:.45rem .85rem;color:#f3ecdd;background:transparent;border:1px solid #718492;border-radius:5px;font:inherit;cursor:pointer}
+.ks-blog-share button[data-ks-share]{border-color:var(--coral,#ef674e)}
+.ks-blog-share button:hover,.ks-blog-share button:focus-visible{background:#193142;outline-offset:3px}
+.ks-share-status:not(:empty),.ks-share-manual:not([hidden]){flex-basis:100%;font:inherit}
+.ks-share-manual{width:100%;max-width:36rem;color:#f3ecdd;background:#132637;border:1px solid #718492;padding:.6rem}
+.ks-share-manual[hidden]{display:none}
