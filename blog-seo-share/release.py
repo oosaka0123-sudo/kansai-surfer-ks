@@ -103,12 +103,19 @@ def write(ftp,name,before,after):
 def token_check(old, new):
     subprocess.run(["php","-l",str(new)],check=True)
     subprocess.run(["php","-r",PHP_COMPARE,str(old),str(new)],check=True)
-def patch(source,tmp):
+def patch(source,tmp,mode="html"):
     orig=tmp/"original.php"
     dst=tmp/"candidate.php"
     orig.write_bytes(source)
-    subprocess.run(["php",str(HERE/"patch.php"),str(orig),str(dst)],check=True)
-    token_check(orig,dst)
+    subprocess.run(["php",str(HERE/"patch.php"),str(orig),str(dst),mode],check=True)
+    if mode=="source":
+        recovered=tmp/"recovered.php"
+        subprocess.run(["php",str(HERE/"patch.php"),str(dst),str(recovered),"undo"],check=True)
+        check(recovered.read_bytes()==orig.read_bytes(),"Original index changed outside the isolated startup handler")
+        token_check(orig,recovered)
+        subprocess.run(["php","-l",str(dst)],check=True)
+    else:
+        token_check(orig,dst)
     updated=dst.read_bytes()
     check(updated!=source and updated.count(b"ks-blog-seo-share-v1")==1,"Unexpected candidate")
     return updated
@@ -135,6 +142,12 @@ def run(mode):
         with tempfile.TemporaryDirectory() as d:
             candidate=patch(sample,Path(d))
             verify(sample,candidate)
+            tmp=Path(d)
+            rendered=sample.replace(b'<?php $keep = "x"; ?>',b"")
+            wrapped=b'<?php if(false) require_once __DIR__ . "/common.php"; echo base64_decode("' + __import__("base64").b64encode(rendered) + b'");'
+            patch(wrapped,tmp,"source")
+            emitted=subprocess.check_output(["php",str(tmp/"candidate.php")])
+            verify(rendered,emitted)
         print("PASS: blog index only, exact original PHP tokens, share JS, existing post links preserved.",flush=True)
         return
     check(mode in {"preflight","publish"},"Unknown mode")
@@ -144,7 +157,7 @@ def run(mode):
         sha=digest(original)
         page=public(INDEX)
         check(OLD_TITLE in page and b'ks-blog-seo-share-v1' not in page and len(POSTS.findall(page))>0,"Blog listing changed")
-        candidate=patch(original,Path(d))
+        candidate=patch(original,Path(d),"source")
         # Cross-check real public HTML with the same transformer; no server PHP is executed here.
         rendered=Path(d)/"rendered"; rendered.mkdir()
         verify(page,patch(page,rendered))

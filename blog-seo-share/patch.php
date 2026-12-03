@@ -129,11 +129,59 @@ function ks_index(string $s): string {
     }
     return $new;
 }
+
+function ks_buffer_block(): string {
+    $previous='<title>関西サーファー ブログ | 波報 NAMI REPORT</title>';
+    $preview=ks_index_head('<head>'.$previous.'</head>');
+    $newTitle='<title>関西サーファーのブログ・ニュース | 関西サーファーKS</title>';
+    $addition=substr($preview,strlen('<head>'.$newTitle),-strlen('</head>'));
+    $lead='<p class="blog-lead">週末波予想、ローカルニュース、ポイントガイド、サーフトリップ、道具レビュー。関西サーファーのための読み物をここに蓄積していきます。</p>';
+    $grid='<div id="postGrid" class="blog-grid">';
+    $pairs=[
+      $previous=>$newTitle,
+      '</head>'=>$addition.'</head>',
+      $lead=>ks_index_intro($lead),
+      $grid=>'<div id="postGrid" class="blog-grid" data-nosnippet>'
+    ];
+    return "\n/* KS_BLOG_TOP_RENDER_V1_START */\n"
+      .'ob_start(static function (string $buffer): string {'
+      ."\n    try {\n        \$pairs = ".var_export($pairs,true).";\n"
+      .<<<'FILTER'
+        foreach ($pairs as $before => $after) {
+            if (substr_count($buffer, $before) !== 1) return $buffer;
+        }
+        return strtr($buffer, $pairs);
+    } catch (\Throwable $error) {
+        return $buffer;
+    }
+});
+FILTER
+      ."\n/* KS_BLOG_TOP_RENDER_V1_END */\n";
+}
+function ks_source(string $raw): string {
+    $code=token_get_all($raw);
+    $start=$code[0]??null;
+    ks_require(is_array($start)&&$start[0]===T_OPEN_TAG&&str_starts_with($raw,$start[1]),'Expected PHP entry at byte zero');
+    ks_require(!str_contains($raw,'KS_BLOG_TOP_RENDER_V1'),'Already patched source');
+    foreach($code as $t){
+        if(!is_array($t))continue;
+        ks_require(!in_array($t[0],[T_DECLARE,T_NAMESPACE,T_HALT_COMPILER],true),'Unexpected PHP source prologue');
+        if($t[0]===T_STRING)ks_require(preg_match('/^ob_/i',$t[1])!==1,'Existing buffer logic in the index');
+    }
+    ks_require(stripos($raw,'content-length')===false,'Index explicitly handles Content-Length');
+    ks_require(preg_match('~require_once\s*(?:\(\s*)?__DIR__\s*\.\s*([\'"])/common\.php\1~i',$raw)===1
+        || preg_match('~require_once[^;]{0,100}common\.php~i',$raw)===1,
+        'Expected existing common.php reference');
+    return substr_replace($raw,ks_buffer_block(),strlen($start[1]),0);
+}
+function ks_source_undo(string $raw): string {
+    return ks_once($raw,ks_buffer_block(),'');
+}
 if(isset($argv[0])&&realpath($argv[0])===__FILE__){
-    ks_require(count($argv)===3,'Usage: php blog-seo-share/patch.php INPUT OUTPUT');
+    ks_require(in_array(count($argv),[3,4],true),'Usage: php blog-seo-share/patch.php INPUT OUTPUT [source|undo]');
     [$unused,$input,$output]=$argv;
     $data=file_get_contents($input);
     ks_require(is_string($data)&&strlen($data)<4_000_000,'Input missing or oversized');
-    $out=ks_index($data);
+    $out=match($argv[3]??'html'){'html'=>ks_index($data),'source'=>ks_source($data),'undo'=>ks_source_undo($data),default=>throw new RuntimeException('Unexpected patch mode')};
     ks_require(file_put_contents($output,$out)===strlen($out),'Write failed');
 }
