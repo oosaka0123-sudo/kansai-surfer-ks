@@ -5,10 +5,10 @@ SITE='https://kansai.rss7.net'
 SHIMANTO=tuple(x+'.html' for x in ('ukibuchi','irino','futami','hirano','oki'))
 SHIMANE=tuple('shimane-'+x+'.html' for x in ('koura','kumura','hane','senjo','otsuka'))
 ORDER=SHIMANTO+SHIMANE
-SHARED_GRID={'futami.html','hirano.html','irino.html'}
+SHARED_GRID={'futami.html','hirano.html'}
 NOTE=b'<p class="ks10-note">'
 DIR='風向は現在・日別は8方位、時刻別は16方位で表示します。'.encode()
-GRID='沖合波浪モデルでは、入野・双海・平野が同じ格子を参照する場合があります。波高・周期・波向は各浜の実測ではありません。'.encode()
+GRID='沖合波浪モデルでは、双海・平野が同じ格子を参照する場合があります。波高・周期・波向は各浜の実測ではありません。'.encode()
 SCRIPT='''<script id="ks-regional-weather-svg">
 (function(){
   const root=document.getElementById('ks10-body');
