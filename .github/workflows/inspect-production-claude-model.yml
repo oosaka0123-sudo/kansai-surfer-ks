@@ -33,7 +33,7 @@ jobs:
           instructions="関西サーファーKSのブログに差し込む編集欄の試作。日本語の本文のみ。事実を増やさない。波予報・安全性は書かない。確認できない会場や開催可否は断定しない。"
           facts="大阪市平野区で小中学生の英語スピーチコンテストが開かれた（大阪市公式RSSに12月5日掲載。開催日・人数は不明）。日本サーフィン連盟の公表では、12月12日・13日に京都・大阪支部合同のサーフィン検定を京丹後市で予定。会場は複数候補、最新案内を確認。"
           cases=[
-              ("osaka_marathon","大阪の50代サーファーが読む個人ブログのニュース欄。日本語の本文のみ、普通のブログ口調で80〜125字、2〜3文。事実：大阪市は12月4日に大阪マラソン2027の交通規制を発表。大会は2027年2月28日（日）。大阪市内で当日7時15分ごろから16時35分ごろまで交通規制。歩行者と自転車もコースの横断に制限。読者に街の移動のひとことを添えてもよい。未来の日程と分かること。明日の規制とは言わない。情報を見つけた経路、RSS、リンク、冒頭挨拶、ニュースの見出し、文字数注記、サーフィンへのこじつけは書かない。公表済み以上に断定しない。")
+              ("osaka_weather","関西サーファーKSのブログで最初に読む大阪の天気欄。日付を『12月6日（日）』と明記し、自然な日本語2文、80〜125字程度。気象庁・大阪管区気象台の12月5日17時発表：大阪府の12/6は雨時々くもり。所により明け方から雷を伴う予報。大阪（市）の最低16℃、最高19℃。別地域・別日・今日明日という相対表現や未確認の風・服装・波サイズ・降水確率を追加しない。雷は警報と呼ばない。海の状況や安全性と混同しない。ニュースは追加せず、RSSやリンクや字数を本文に出さない。")
           ]
           any_error=False
           for name,prompt in cases:
@@ -58,7 +58,7 @@ jobs:
               search=(u.get("server_tool_use") or {}).get("web_search_requests",0)
               t="\n".join(b.get("text","") for b in blocks if b.get("type")=="text").strip()
               valid=d.get("model")==model and search==0 and not any("tool" in b.get("type","") for b in blocks) and d.get("stop_reason")=="end_turn" and len(t)>20
-              valid=valid and "大阪マラソン" in t and "2月28日" in t and "交通規制" in t and not re.search(r"RSS|小学生|小中学生|平野区|https?://|文字数",t)
+              valid=valid and all(x in t for x in ("12月6日","雨","雷","16℃","19℃")) and not re.search(r"RSS|警報|大阪マラソン|https?://|文字数",t)
               any_error=any_error or not valid
               assert "sk-ant-" not in t
               print("SAMPLE_JSON="+json.dumps({"name":name,"valid":valid,"model":d.get("model"),"text":t,"stop":d.get("stop_reason"),"input":u["input_tokens"],"output":u["output_tokens"],"cache_read":u.get("cache_read_input_tokens",0),"cache_write":u.get("cache_creation_input_tokens",0),"search":search},ensure_ascii=False))
