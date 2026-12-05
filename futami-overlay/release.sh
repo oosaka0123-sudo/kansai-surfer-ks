@@ -29,11 +29,13 @@ list_names() {
 }
 list_names /kansai "$W/root-names"
 grep -Fxq futami.html "$W/root-names"
+asset_dir_exists=false
 : > "$W/asset-names"
 if grep -Fxq assets "$W/root-names"; then
   list_names /kansai/assets "$W/assets-names"
   if grep -Fxq futami-overlay "$W/assets-names"; then
     list_names /kansai/assets/futami-overlay "$W/asset-names"
+    asset_dir_exists=true
   fi
 fi
 # Never overwrite an existing different asset; HTTP verification remains mandatory after upload.
@@ -43,7 +45,9 @@ for f in 24061.mp4 24055.mp4 24061.jpg 24055.jpg overlay.css overlay.js; do
     cmp "$A/$f" "$W/asset-before-$f"
   fi
 done
-printf 'mkdir -p "/kansai/assets/futami-overlay"\n' | ftp
+if [[ "$asset_dir_exists" == false ]]; then
+  printf 'mkdir -p "/kansai/assets/futami-overlay"\n' | ftp
+fi
 for f in 24061.mp4 24055.mp4 24061.jpg 24055.jpg overlay.css overlay.js; do
   if ! grep -Fxq "$f" "$W/asset-names"; then
     printf 'put "%s/%s" -o "/kansai/assets/futami-overlay/%s"\n' "$A" "$f" "$f" | ftp
