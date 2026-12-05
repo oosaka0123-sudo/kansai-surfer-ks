@@ -1,0 +1,104 @@
+name: Guarded Shimane forecast resilience only
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: kansai-surfer-production-deploy
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SITE: https://kansai.rss7.net
+      ROOT: /kansai
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test and prepare exact thirteen-file patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test tests/shimane-preview.test.cjs tests/shimane-tides.test.cjs
+          W="$RUNNER_TEMP/shimane-resilience"; echo "W=$W" >> "$GITHUB_ENV"
+          mkdir -p "$W"/{before,expected,after,verify}
+          python3 - "$W" <<'PY'
+          import pathlib, sys, subprocess
+          w=pathlib.Path(sys.argv[1])
+          spots=['koura','kumura','hane','senjo','otsuka']
+          files=['shimane/unified.js','shimane/hourly/adapter.js','shimane/hourly/app.js']+['shimane/hourly/'+s+'.html' for s in spots]+['shimane-'+s+'.html' for s in spots]
+          assert len(files)==13 and len(set(files))==13
+          for p in files:
+              old=subprocess.check_output(['git','show','30842a097dba63bd1b94231020adeec18b10ea1a:'+p])
+              new=subprocess.check_output(['git','show','38a82aa7ac77671ca76c0b426430417a0c45cd28:'+p])
+              assert new==pathlib.Path(p).read_bytes() and old!=new,p
+              for folder in ('before','expected','after','verify'):
+                  (w/folder/p).parent.mkdir(parents=True,exist_ok=True)
+              (w/'expected'/p).write_bytes(old)
+              (w/'after'/p).write_bytes(new)
+          (w/'manifest').write_text(''.join(p+'\n' for p in files))
+          PY
+          sudo apt-get update -qq && sudo apt-get install -y lftp
+      - name: Download and validate production baseline
+        env:
+          FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+          FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          test -n "$FTP_USER" || exit 1
+          test -n "$FTP_PASS" || exit 1
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          echo "::add-mask::$encoded"
+          ftp() { { printf '%s\n' 'set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;' "open --env-password ftp://$encoded@ftp.lolipop.jp"; cat; echo bye; } | lftp; }
+          while read -r p; do printf 'get "%s/%s" -o "%s/before/%s"\n' "$ROOT" "$p" "$W" "$p"; done < "$W/manifest" | ftp
+          while read -r p; do
+            cmp "$W/expected/$p" "$W/before/$p"
+            curl -4 -fsSL --retry 2 --max-time 25 "$SITE/$p?resilience-preflight=$GITHUB_RUN_ID" -o "$W/http"
+            cmp "$W/before/$p" "$W/http"
+          done < "$W/manifest"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shimane-resilience-prewrite-backup
+          path: ${{ env.W }}/before
+          if-no-files-found: error
+          retention-days: 30
+      - name: Recheck, publish thirteen files, verify
+        env:
+          FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+          FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          test -n "$FTP_USER" || exit 1
+          test -n "$FTP_PASS" || exit 1
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          echo "::add-mask::$encoded"
+          ftp() { { printf '%s\n' 'set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;' "open --env-password ftp://$encoded@ftp.lolipop.jp"; cat; echo bye; } | lftp; }
+          while read -r p; do printf 'get "%s/%s" -o "%s/verify/%s"\n' "$ROOT" "$p" "$W" "$p"; done < "$W/manifest" | ftp
+          while read -r p; do cmp "$W/before/$p" "$W/verify/$p"; done < "$W/manifest"
+          rollback() {
+            echo '::warning::Restoring thirteen preflight files'
+            while read -r p; do printf 'put "%s/before/%s" -o "%s/%s"\n' "$W" "$p" "$ROOT" "$p"; done < "$W/manifest" | ftp
+            while read -r p; do curl -4 -fsSL --retry 2 --max-time 25 "$SITE/$p?resilience-rollback=$GITHUB_RUN_ID" -o "$W/http"; cmp "$W/before/$p" "$W/http"; done < "$W/manifest"
+          }
+          trap 'rollback' ERR
+          trap 'trap - ERR INT TERM; rollback; exit 130' INT TERM
+          while read -r p; do printf 'put "%s/after/%s" -o "%s/%s"\n' "$W" "$p" "$ROOT" "$p"; done < "$W/manifest" | ftp
+          while read -r p; do
+            curl -4 -fsSL --retry 2 --max-time 25 "$SITE/$p?resilience-verify=$GITHUB_RUN_ID" -o "$W/http"
+            cmp "$W/after/$p" "$W/http"
+            echo "VERIFIED $p"
+          done < "$W/manifest"
+          trap - ERR INT TERM
