@@ -1,56 +1,96 @@
-name: Inspect production Claude model safely
-
+name: Guard December 6 legacy KS morning blog execution
 on:
   workflow_dispatch:
-
+    inputs:
+      apply:
+        type: boolean
+        default: false
 permissions:
   contents: read
-
+concurrency:
+  group: ks-dec06-morning-hold
+  cancel-in-progress: false
 jobs:
-  inspect:
+  guard:
+    if: github.ref == 'refs/heads/dot/ks-blog-dec06-legacy-hold'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
+    env:
+      FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+      FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+      APPLY: ${{ inputs.apply }}
     steps:
-      - name: Install lftp
-        run: sudo apt-get update -qq && sudo apt-get install -y lftp
-
-      - name: Inspect likely production AI scripts
+      - name: Install protocol clients
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp php-cli
+      - name: Verify and gate the exact legacy morning file
         shell: bash
-        env:
-          FTP_USERNAME: ${{ secrets.KS_NAMI_FTP_USER }}
-          FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
         run: |
           set -euo pipefail
           set +x
-          test -n "$FTP_USERNAME"
-          test -n "$FTP_PASSWORD"
-          TMP="$RUNNER_TEMP/ks-claude-inspect"
-          mkdir -p "$TMP"
-
-          lftp <<LFTP_EOF
+          test -n "$FTP_USER"
+          test -n "$FTP_PASS"
+          cd "$(mktemp -d)"
+          remote=/kansai/admin/auto_wave_today.php
+          temp=/kansai/admin/.ks-dec06-hold-$GITHUB_RUN_ID.php
+          ftp() {
+            lftp 1>/dev/null <<EOF
           set cmd:fail-exit true
+          set net:max-retries 1
+          set net:timeout 12
           set ftp:ssl-force true
           set ftp:ssl-protect-data true
-          set ftp:passive-mode true
-          open -u "$FTP_USERNAME","$FTP_PASSWORD" ftp.lolipop.jp
-          get /kansai/admin/ai_draft.php -o "$TMP/ai_draft.php"
-          get /kansai/admin/auto_wave_post.php -o "$TMP/auto_wave_post.php"
-          get /kansai/admin/auto_wave_today.php -o "$TMP/auto_wave_today.php"
+          set ssl:verify-certificate true
+          open -u "$FTP_USER","$FTP_PASS" ftp.lolipop.jp
+          $1
           bye
-          LFTP_EOF
-
-          PROD_ROOT="$TMP" python - <<'PY'
-          import os, re, pathlib
-          root = pathlib.Path(os.environ['PROD_ROOT'])
-          model_re = re.compile(r'claude-[a-z0-9][a-z0-9._-]*', re.I)
-          print('CLAUDE_RUNTIME_MATCHES')
-          for p in sorted(root.glob('*.php')):
-              text = p.read_text(encoding='utf-8', errors='ignore')
-              models = sorted(set(model_re.findall(text)))
-              anthropic = 'api.anthropic.com' in text.lower() or 'anthropic' in text.lower()
-              params = [k for k in ['temperature','top_p','top_k','max_tokens','effort'] if re.search(r'''[\"']''' + re.escape(k) + r'''[\"']\s*=>''', text)]
-              print(f'FILE={p.name}')
-              print('MODELS=' + (','.join(models) if models else '(none detected)'))
-              print('ANTHROPIC_REF=' + ('yes' if anthropic else 'no'))
-              print('PARAM_KEYS=' + (','.join(params) if params else '(none)'))
+          EOF
+          }
+          ftp "get $remote -o original.php"
+          chmod 600 original.php
+          python3 - <<'PY'
+          import hashlib, re, sys
+          from pathlib import Path
+          p=Path("original.php").read_bytes()
+          assert hashlib.sha256(p).hexdigest()=="e2224884f6fded3655e4bfee83e3355c02da1f4ed9f08ae4d6b6861782203795","legacy file changed; no upload"
+          m=re.match(rb"(?:\xef\xbb\xbf)?<\?php(?=\s)",p)
+          assert m and b"KS_DEC06_LEGACY_HOLD" not in p,"unexpected structure"
+          i=m.end()
+          d=re.match(rb"\s*declare\s*\(\s*strict_types\s*=\s*1\s*\)\s*;",p[i:])
+          if d: i+=d.end()
+          assert not re.match(rb"\s*namespace\b",p[i:]),"unexpected namespace"
+          gate=b"""
+          /* KS_DEC06_LEGACY_HOLD: single JST day, legacy morning scripted generation only. */
+          if ((new \\DateTimeImmutable('now', new \\DateTimeZone('Asia/Tokyo')))->format('Y-m-d') === '2026-12-06') {
+              if (PHP_SAPI !== 'cli') { http_response_code(503); }
+              echo "KS legacy morning blog paused for 2026-12-06 JST.\\n";
+              exit(0);
+          }
+          """
+          q=p[:i]+gate+p[i:]
+          assert q.replace(gate,b"",1)==p
+          Path("guarded.php").write_bytes(q)
+          # Simulate both days with only the new gate, never run or make API requests from the original.
+          for day,out in (("2026-12-06","skip"),("2026-12-07","pass")):
+              g=gate.replace(b"'now'",("'"+day+" 07:01:00'").encode(),1)
+              Path(out+".php").write_bytes(b"<?php"+g+b'\necho "reached original";')
           PY
+          php -l guarded.php >/dev/null
+          test "$(php skip.php)" = 'KS legacy morning blog paused for 2026-12-06 JST.'
+          test "$(php pass.php)" = 'reached original'
+          echo 'PREFLIGHT_OK_DATE_GUARD_AND_EXACT_SOURCE'
+          if test "$APPLY" != true; then exit 0; fi
+          # Stage a PHP file, compare remote bytes, then rename atomically over the original.
+          trap 'ftp "rm $temp" >/dev/null 2>&1 || true' EXIT
+          ftp "put guarded.php -o $temp"
+          ftp "get $temp -o staged.php"
+          cmp -s guarded.php staged.php
+          ftp "get $remote -o check.php"
+          cmp -s original.php check.php
+          ftp "mv $temp $remote"
+          ftp "get $remote -o verified.php"
+          cmp -s guarded.php verified.php
+          php -l verified.php >/dev/null
+          trap - EXIT
+          curl -fsS --retry 1 --max-time 20 https://kansai.rss7.net/blog/articles.json -o catalogue.json
+          python3 -c 'import json; from pathlib import Path; assert len(json.loads(Path("catalogue.json").read_text(encoding="utf-8-sig")))>0'
+          echo 'VERIFIED_LEGACY_MORNING_ONLY_DEC06_JST_NO_API_CALLS_BLOG_CATALOGUE_OK'
