@@ -60,3 +60,69 @@ jobs:
           assert a and a[1].count('class="blog-card"')==4
           print("LIVE_READ_ONLY_OK")
           PY
+
+      - name: Open the public article on phone-sized and desktop Chromium
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ks-blog-browser"
+          cd "$RUNNER_TEMP/ks-blog-browser"
+          npm install --no-audit --no-fund --no-save playwright@1.55.0 >/dev/null
+          npx playwright install --with-deps chromium >/dev/null
+          cat > read-only.cjs <<'JS'
+          const { chromium } = require('playwright');
+          const assert = require('node:assert/strict');
+          const url = 'https://kansai.rss7.net/blog/posts/2026-12-05-wave-forecast-20261206.php';
+          (async () => {
+            const b = await chromium.launch({headless:true});
+            try {
+              for (const width of [390,1440]) {
+                const ctx = await b.newContext({viewport:{width,height:900},isMobile:width<500,hasTouch:width<500,reducedMotion:'reduce'});
+                const p = await ctx.newPage();
+                const res = await p.goto(url+'?verified='+Date.now(),{waitUntil:'domcontentloaded',timeout:25000});
+                assert.equal(res.status(),200);
+                const cards=p.locator('#ks-related-posts .blog-card');
+                await cards.last().scrollIntoViewIfNeeded();
+                const d=await p.evaluate(() => {
+                  const area=document.querySelector('#ks-related-posts');
+                  return {document:document.documentElement.scrollWidth,viewport:window.innerWidth,
+                    cards:area.querySelectorAll('.blog-card').length, columns:getComputedStyle(area.querySelector('.blog-grid')).gridTemplateColumns.trim().split(/\s+/).length,
+                    headings:[...document.querySelectorAll('main h2')].map(x=>x.textContent.trim()),
+                    header:!!document.querySelector('nav.nav-pc'),footer:!!document.querySelector('footer'),
+                    links:[...area.querySelectorAll('.blog-card')].map(a=>({href:a.href,image:a.querySelector('img').src,date:a.querySelectorAll('.blog-badge')[1].textContent}))};
+                });
+                assert.equal(d.cards,4);
+                assert.equal(d.columns,width===390?1:2);
+                assert.ok(d.document<=d.viewport+1,'horizontal overflow');
+                assert.ok(d.header&&d.footer&&d.headings.every(x=>x!=='出典'));
+                assert.equal(new Set(d.links.map(x=>x.href)).size,4);
+                assert.ok(d.links.every(x=>x.href!==url&&/^2026\./.test(x.date)));
+                if(width===390){
+                  const toggle=p.locator('#hamburger'), menu=p.locator('#mobileMenu');
+                  await toggle.scrollIntoViewIfNeeded();
+                  assert.ok(await toggle.isVisible());
+                  const before=await menu.getAttribute('class');
+                  await toggle.click();
+                  await p.waitForFunction(v=>document.querySelector('#mobileMenu').className!==v,before);
+                  assert.ok(await menu.locator('a').count()>1);
+                  await toggle.click();
+                  await p.waitForFunction(v=>document.querySelector('#mobileMenu').className===v,before);
+                } else {
+                  assert.ok(await p.locator('nav.nav-pc').isVisible());
+                }
+                if(width===390){
+                  for (const item of d.links) {
+                    const r=await ctx.request.head(item.href,{timeout:10000}); assert.equal(r.status(),200);
+                    const img=await ctx.request.head(item.image,{timeout:10000}); assert.equal(img.status(),200);
+                  }
+                }
+                const to=d.links[0].href;
+                await cards.first().click();
+                assert.equal(p.url(),to);
+                assert.ok(await p.locator('main h1').isVisible() || await p.locator('h1').first().isVisible());
+                console.log(JSON.stringify({width,result:'PASS',cards:d.cards,columns:d.columns,overflow:false,menu:width===390?'open-and-close':'visible',clicked:to}));
+                await ctx.close();
+              }
+            } finally {await b.close();}
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+          node read-only.cjs
