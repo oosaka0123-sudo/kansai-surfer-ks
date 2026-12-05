@@ -284,7 +284,7 @@
 </section>
 <section class="section"><h2 class="section-title"><span class="no">05</span><i class="fa-solid fa-circle-info ico"></i>スポット情報</h2><p>島根県 浜田市下府町｜千畳</p><p><a href="https://www.google.com/maps?q=34.9351964,132.1061741" target="_blank" rel="noopener noreferrer">周辺地図（参考位置）</a></p></section>
 <section class="section"><h2 class="section-title"><span class="no">06</span>島根エリア</h2><div class="cam-link-grid"><a class="cam-link" href="shimane-koura.html">古浦</a><a class="cam-link" href="shimane-kumura.html">久村</a><a class="cam-link" href="shimane-hane.html">波根</a><a class="cam-link" href="shimane-senjo.html">千畳</a><a class="cam-link" href="shimane-otsuka.html">大塚</a></div></section>
-<section class="section" id="shimane-location-map" aria-labelledby="shimane-location-title" style="background:var(--ink-deep);padding-top:28px;padding-bottom:32px"><h2 class="section-title" id="shimane-location-title"><span class="no">07</span><i class="fa-solid fa-map-location-dot ico" aria-hidden="true"></i>千畳 アクセスマップ</h2><div style="overflow:hidden;border-radius:14px;border:1px solid var(--line);background:#0b2839"><iframe title="千畳のGoogleマップ" src="https://maps.google.com/maps?q=34.9351964%2C132.1061741&amp;z=18&amp;t=k&amp;output=embed" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen style="display:block;width:100%;height:clamp(280px,65vw,420px);border:0"></iframe></div><p style="margin:10px 0 0;font-size:0.85rem"><a href="https://www.google.com/maps/search/?api=1&amp;query=34.9351964%2C132.1061741" target="_blank" rel="noopener noreferrer" style="color:var(--coral-soft);text-decoration:underline">千畳へ行く（参考位置）</a>　<span style="color:var(--cream-soft);font-size:.75rem">公開地図の参考位置・入水経路ではありません</span></p></section>
+<section class="section" id="shimane-location-map" aria-labelledby="shimane-location-title" style="background:var(--ink-deep);padding-top:28px;padding-bottom:32px"><h2 class="section-title" id="shimane-location-title"><span class="no">07</span><i class="fa-solid fa-map-location-dot ico" aria-hidden="true"></i>千畳 アクセスマップ</h2><div style="overflow:hidden;border-radius:14px;border:1px solid var(--line);background:#0b2839"><iframe title="千畳のGoogleマップ" src="https://maps.google.com/maps?q=34.9351964%2C132.1061741&amp;z=18&amp;t=k&amp;output=embed" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen style="display:block;width:100%;height:clamp(280px,65vw,420px);border:0"></iframe></div><p style="margin:10px 0 0;font-size:0.85rem"><a href="https://www.google.com/maps/search/?api=1&amp;query=34.9351964%2C132.1061741" target="_blank" rel="noopener noreferrer" style="color:var(--coral-soft);text-decoration:underline">千畳へ行く（参考位置）</a>　<span style="color:var(--cream-soft);font-size:.75rem">公開地図の参考位置・入水経路ではありません</span></p><p data-ks-shimane-access-source style="margin:10px 0 0;font-size:.85rem;line-height:1.6"><a href="https://kankou-hamada.or.jp/guidepost/6200" target="_blank" rel="noopener noreferrer" style="color:var(--coral-soft);text-decoration:underline">浜田市観光協会：国府海水浴場</a><br><span style="color:var(--cream-soft);font-size:.75rem">千畳ビーチ周辺の案内です。季節による駐車場の利用条件にご注意ください。 地図が表示されない場合は上の地図リンクを開いてください。</span></p></section>
 <footer>
   <a href="https://kansai.rss7.net/index.html" class="logo" style="text-decoration:none;justify-content:center;">
     <img src="https://kansai.rss7.net/img/logo-ks-white.png" alt="KS" style="height:24px;width:auto;margin-right:6px;vertical-align:middle;">
@@ -406,5 +406,105 @@
     }
   });
 })();
+</script>
+<!-- ks-scroll-motion-v1 -->
+<style id="ks-scroll-motion-css">
+/* Kansai Surfer KS scroll motion: independent of layout and existing animations. */
+#ks-scroll-progress {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 3px;
+  z-index: 2147483000;
+  background: var(--coral, #e55234);
+  transform: scaleX(0);
+  transform-origin: left center;
+  pointer-events: none;
+  transition: transform 90ms linear;
+}
+@media (prefers-reduced-motion: reduce) {
+  #ks-scroll-progress { transition: none; }
+}
+
+</style>
+<script id="ks-scroll-motion-js">
+(() => {
+  'use strict';
+  if (window.top !== window.self || document.getElementById('ks-scroll-progress')) return;
+  const bar = document.createElement('div');
+  bar.id = 'ks-scroll-progress';
+  bar.setAttribute('aria-hidden', 'true');
+  document.body.append(bar);
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  let frame = 0;
+  const update = () => {
+    frame = 0;
+    const root = document.scrollingElement || document.documentElement;
+    const max = root.scrollHeight - root.clientHeight;
+    bar.style.transform = 'scaleX(' + (max > 0 ? Math.max(0, Math.min(1, root.scrollTop / max)) : 0) + ')';
+  };
+  const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
+  addEventListener('scroll', schedule, { passive: true });
+  addEventListener('resize', schedule, { passive: true });
+  addEventListener('pageshow', schedule);
+  if ('ResizeObserver' in window) new ResizeObserver(schedule).observe(document.body);
+  update();
+  if (!('IntersectionObserver' in window) || !Element.prototype.animate) return;
+  const cards = '.forecast-card-wrap,.best-spot-card,.spot-mini,.stats-card,.umitenki-card,.local-tips,.profile-grid > *,.spot-card,.blog-eyecatch-card,.blog-card,.wave-report-card,.cam-link,.card-link,.p-card,.fac-card,.course-card,.route-card,.gear-item,.ln-card,.ln-big,.policy-box,.value-card,.about-card';
+  const sections = '.section,.sec,.about-section,.main-forecast-section,.all-spots-section,.wave-report-section,.article-content,.form-intro,.contact-cta,.seo-intro';
+  const selector = cards + ',' + sections;
+  const excluded = 'header,nav,footer,.mobile-menu,.floating-line,.reveal,.aos-init,[data-aos],.hero,.top-hero,.hero-ks,[role="dialog"],[hidden]';
+  const observed = new WeakSet();
+  const running = new Set();
+  function eligible(el) {
+    if (el.closest(excluded) || el.parentElement?.closest(cards)) return false;
+    if (!el.matches(cards) && el.querySelector(cards)) return false;
+    if (el.querySelector('iframe,canvas,form,[role="dialog"]')) return false;
+    if (el.querySelector('video') && !el.matches('.wave-report-card')) return false;
+    if (el.closest('.spot-hero') && !el.matches('.stats-card')) return false;
+    const s = getComputedStyle(el);
+    return s.display !== 'none' && s.visibility !== 'hidden' && s.opacity === '1' &&
+      s.position !== 'fixed' && s.position !== 'sticky' && s.animationName === 'none' &&
+      s.transform === 'none' && (!s.translate || s.translate === 'none');
+  }
+  const io = new IntersectionObserver(entries => {
+    let stagger = 0;
+    for (const {target: el, isIntersecting} of entries) {
+      if (!isIntersecting) continue;
+      io.unobserve(el);
+      if (motion.matches || !eligible(el) || el.matches(':focus-within')) continue;
+      const supportsTranslate = CSS.supports('translate', '0 15px');
+      const keyframes = supportsTranslate
+        ? [{opacity: 0.2, translate: '0 15px'}, {opacity: 1, translate: '0 0'}]
+        : [{opacity: 0.2, transform: 'translateY(15px)'}, {opacity: 1, transform: 'translateY(0)'}];
+      const animation = el.animate(keyframes,
+        {duration: 500, delay: Math.min(stagger++, 4) * 85, easing: 'cubic-bezier(.22,.61,.36,1)', fill: 'backwards'});
+      running.add(animation);
+      animation.onfinish = animation.oncancel = () => running.delete(animation);
+    }
+  }, {threshold: 0, rootMargin: '0px 0px -12px 0px'});
+  function scan(root) {
+    const list = root.matches?.(selector) ? [root, ...root.querySelectorAll(selector)] : root.querySelectorAll(selector);
+    for (const el of list) {
+      if (observed.has(el) || motion.matches || !eligible(el)) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.height < 1 || rect.bottom <= 0) continue;
+      observed.add(el);
+      if (rect.top < innerHeight * 0.8) continue;
+      io.observe(el);
+    }
+  }
+  scan(document);
+  new MutationObserver(records => {
+    for (const record of records) {
+      for (const node of record.addedNodes) if (node.nodeType === 1) scan(node);
+      const parent = record.target.closest?.(selector);
+      if (parent) scan(parent);
+    }
+    schedule();
+  }).observe(document.body, {childList: true, subtree: true});
+  motion.addEventListener?.('change', () => { if (motion.matches) { io.disconnect(); for (const a of running) a.cancel(); } });
+  document.addEventListener('focusin', e => { for (const a of running) if (a.effect.target.contains(e.target)) a.cancel(); });
+})();
+
 </script>
 </body></html>
