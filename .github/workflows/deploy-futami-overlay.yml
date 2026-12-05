@@ -1,0 +1,48 @@
+name: Guarded Futami full overlay release
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish Futami only after validation'
+        type: boolean
+        required: true
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: kansai-surfer-production-deploy
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SITE: https://kansai.rss7.net
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install test dependencies
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y lftp
+          npm install --prefix "$RUNNER_TEMP/futami-test" puppeteer-core
+          echo "NODE_PATH=$RUNNER_TEMP/futami-test/node_modules" >> "$GITHUB_ENV"
+      - name: Verify package and build from current production
+        env:
+          FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+          FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        run: bash futami-overlay/release.sh prepare
+      - uses: actions/upload-artifact@v4
+        with:
+          name: futami-public-before
+          path: ${{ runner.temp }}/futami-release/before.html
+          retention-days: 14
+      - name: Preview browser validation
+        run: node futami-overlay/browser-test.cjs preview "$RUNNER_TEMP/futami-release/after.html"
+      - name: Publish Futami only and verify
+        if: inputs.publish
+        env:
+          FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+          FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        run: bash futami-overlay/release.sh publish
