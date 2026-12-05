@@ -39,19 +39,21 @@ fi
 # Never overwrite an existing different asset; HTTP verification remains mandatory after upload.
 for f in 24061.mp4 24055.mp4 24061.jpg 24055.jpg overlay.css overlay.js; do
   if grep -Fxq "$f" "$W/asset-names"; then
-    printf 'get "/kansai/assets/futami-overlay/%s" -o "%s/asset-before"\n' "$f" "$W" | ftp
-    cmp "$A/$f" "$W/asset-before"
+    printf 'get "/kansai/assets/futami-overlay/%s" -o "%s/asset-before-%s"\n' "$f" "$W" "$f" | ftp
+    cmp "$A/$f" "$W/asset-before-$f"
   fi
 done
 printf 'mkdir -p "/kansai/assets/futami-overlay"\n' | ftp
 for f in 24061.mp4 24055.mp4 24061.jpg 24055.jpg overlay.css overlay.js; do
-  printf 'put "%s/%s" -o "/kansai/assets/futami-overlay/%s"\n' "$A" "$f" "$f" | ftp
+  if ! grep -Fxq "$f" "$W/asset-names"; then
+    printf 'put "%s/%s" -o "/kansai/assets/futami-overlay/%s"\n' "$A" "$f" "$f" | ftp
+  fi
   http "assets/futami-overlay/$f" "$W/asset"
   cmp "$A/$f" "$W/asset"
   echo "VERIFIED asset $f"
 done
-printf 'get "/kansai/futami.html" -o "%s/current.html"\n' "$W" | ftp
-cmp "$W/before.html" "$W/current.html"
+printf 'get "/kansai/futami.html" -o "%s/current-final.html"\n' "$W" | ftp
+cmp "$W/before.html" "$W/current-final.html"
 rollback() {
   trap - ERR
   echo "::warning::Restoring Futami HTML; new assets remain unreferenced"
