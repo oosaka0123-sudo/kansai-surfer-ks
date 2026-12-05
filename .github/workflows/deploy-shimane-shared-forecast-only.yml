@@ -1,0 +1,118 @@
+name: Guarded Shimane shared forecast only
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: kansai-surfer-production-deploy
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SITE: https://kansai.rss7.net
+      ROOT: /kansai
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test and prepare exact twelve-file patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test tests/shimane-preview.test.cjs tests/shimane-tides.test.cjs
+          W="$RUNNER_TEMP/shimane-shared"; echo "W=$W" >> "$GITHUB_ENV"
+          mkdir -p "$W"/{before,expected,after,verify}
+          cat > "$W/hashes" <<'HASHES'
+          shimane/unified.js 7395fc1cd1453f28f912ba6fea448e7850cd899935a29d26cf9f71f493df1fb4 438d7f6e2936309b3902eae084e5d9565ebf9a93720d4a64551c1b083bee4a4d
+          shimane/hourly/adapter.js 307584ca9da23fe37a71da44a207a63990c19aa09af2f74f1f6e0358e932bb3d c7f1b660634660cbbf2ce576750964df11769dc80823373cafdb18fdec249131
+          shimane/hourly/koura.html 2f661f1b1487bae31a7d4beec5d14cc2113e50440c7cd22a0930914585e4e51a 1e2ec0f4129b39a935b6891cb8a2e234dad415f83f46aebd92bae7383709a5f3
+          shimane/hourly/kumura.html d65e4493043dd5da549640f7d8c91efa37398aceb4e57ef4b9799272dd5698df 205214c058ef6c099f37d8eb2d2b3b3cc184e2fab1380f1d337f57a8766ee327
+          shimane/hourly/hane.html f1085bbb9ceaff43dfb280e3fe24db862c6ebfe78ffae3c73b3b6cc945127cc6 8e7f87c1e24f57392cd1f1cdf500f7b9296abdb23a125bf8b26716487502ea8c
+          shimane/hourly/senjo.html e6f0e12d449e1dfb19f53ea523b15ba87a80f4ef0c2ce09e9838a1edad980390 4a2b80994e899e9b41c6aadf8c1ecd11caa70e35bb905379e188f3dd1b7ca11e
+          shimane/hourly/otsuka.html 8f1db2f25394832a964c6c378dbfb8d771338d9c71e2edd7c43411fe84764425 85c87f77334f892086eac8ae7cf81d9c6e123b616a14a8c7e6d5a05ac5ac938a
+          shimane-koura.html 0d801b33c639cc2ee7b4fa443f855cdcba511ec2bc349510025c5d32939d0dba 48a928a05bf60e1464e7d6fe8876d93f1005a890ca8f345e023744e9be731cf5
+          shimane-kumura.html abf147970e22681cdb41aef76397b3c3c864c86e3b21766f770ae6390559740a 4e29e879472ab85186990841f104a0fa82543258cb685f34cd39a63d0398e242
+          shimane-hane.html de800690d0e0a6f871ea240c9cf26933d28164e101261895074cda402996b20e b21202c8e6fc6063dbeaac0d64476a50acb02392cf04d4d5cbd26cc9ded54abb
+          shimane-senjo.html 450caa3368c2086092c0daf1fdfbcf3ac53b895f024042e6e842b00a78f5a1e2 47e4df85e0b0f9a83d8a3da9879f5512f9c74f8b717c3c3efc14883a6317209b
+          shimane-otsuka.html 4bde057f1d713cdc023dd01eeb1023c089559e02fb15fd5a027d9c39a970607d 7c6be4d624f8361bb89c0c3193373a142aaa7eae65849d88db08e81f94ee562a
+          HASHES
+          python3 - "$W" <<'PY'
+          import pathlib, sys, hashlib, subprocess
+          w=pathlib.Path(sys.argv[1])
+          entries=[line.split() for line in (w/'hashes').read_text().splitlines()]
+          assert len(entries)==12 and len({x[0] for x in entries})==12
+          for p,oldhash,newhash in entries:
+              old=subprocess.check_output(['git','show','e79117f570b7ee3609e6e2f38c4bd0452fa7ef25:'+p])
+              new=pathlib.Path(p).read_bytes()
+              assert hashlib.sha256(old).hexdigest()==oldhash,p
+              assert hashlib.sha256(new).hexdigest()==newhash,p
+              for folder in ('before','expected','after','verify'):
+                  (w/folder/p).parent.mkdir(parents=True,exist_ok=True)
+              (w/'expected'/p).write_bytes(old)
+              (w/'after'/p).write_bytes(new)
+          (w/'manifest').write_text(''.join(x[0]+'\n' for x in entries))
+          PY
+          sudo apt-get update -qq && sudo apt-get install -y lftp
+      - name: Download and validate production baseline
+        env:
+          FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+          FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          test -n "$FTP_USER" || exit 1
+          test -n "$FTP_PASS" || exit 1
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          echo "::add-mask::$encoded"
+          ftp() { { printf '%s\n' 'set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;' "open --env-password ftp://$encoded@ftp.lolipop.jp"; cat; echo bye; } | lftp; }
+          while read -r p; do printf 'get "%s/%s" -o "%s/before/%s"\n' "$ROOT" "$p" "$W" "$p"; done < "$W/manifest" | ftp
+          while read -r p; do
+            cmp "$W/expected/$p" "$W/before/$p"
+            curl -4 -fsSL --retry 2 --max-time 25 "$SITE/$p?shared-preflight=$GITHUB_RUN_ID" -o "$W/http"
+            cmp "$W/before/$p" "$W/http"
+          done < "$W/manifest"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shimane-access-prewrite-backup
+          path: ${{ env.W }}/before
+          if-no-files-found: error
+          retention-days: 30
+      - name: Recheck, publish twelve files, verify
+        env:
+          FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+          FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          test -n "$FTP_USER" || exit 1
+          test -n "$FTP_PASS" || exit 1
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          echo "::add-mask::$encoded"
+          ftp() { { printf '%s\n' 'set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;' "open --env-password ftp://$encoded@ftp.lolipop.jp"; cat; echo bye; } | lftp; }
+          while read -r p; do printf 'get "%s/%s" -o "%s/verify/%s"\n' "$ROOT" "$p" "$W" "$p"; done < "$W/manifest" | ftp
+          while read -r p; do cmp "$W/before/$p" "$W/verify/$p"; done < "$W/manifest"
+          rollback() {
+            echo '::warning::Restoring twelve preflight files'
+            while read -r p; do printf 'put "%s/before/%s" -o "%s/%s"\n' "$W" "$p" "$ROOT" "$p"; done < "$W/manifest" | ftp
+            while read -r p; do curl -4 -fsSL --retry 2 --max-time 25 "$SITE/$p?shared-rollback=$GITHUB_RUN_ID" -o "$W/http"; cmp "$W/before/$p" "$W/http"; done < "$W/manifest"
+          }
+          trap 'rollback' ERR
+          trap 'trap - ERR INT TERM; rollback; exit 130' INT TERM
+          while read -r p; do printf 'put "%s/after/%s" -o "%s/%s"\n' "$W" "$p" "$ROOT" "$p"; done < "$W/manifest" | ftp
+          while read -r p; do
+            curl -4 -fsSL --retry 2 --max-time 25 "$SITE/$p?shared-verify=$GITHUB_RUN_ID" -o "$W/http"
+            cmp "$W/after/$p" "$W/http"
+            echo "VERIFIED $p"
+          done < "$W/manifest"
+          trap - ERR INT TERM
