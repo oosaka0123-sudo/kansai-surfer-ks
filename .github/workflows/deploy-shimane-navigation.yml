@@ -1,0 +1,84 @@
+name: Guarded Shimane navigation release
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: kansai-surfer-production-deploy
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      SITE: https://kansai.rss7.net
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Validate scripts and install FTPS
+        run: |
+          python3 -m py_compile scripts/shimane-nav-patch.py
+          sudo apt-get update -qq && sudo apt-get install -y lftp
+      - name: Prepare and verify baseline
+        env:
+          FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+          FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$FTP_USER" && test -n "$FTP_PASS"
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          echo "::add-mask::$encoded"
+          W="$RUNNER_TEMP/ks-shimane-nav"; mkdir -p "$W"/{before,after,verify}
+          echo "W=$W" >> "$GITHUB_ENV"
+          opts='set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;'
+          ftp() { { printf '%s\n' "$opts" "open --env-password ftp://$encoded@ftp.lolipop.jp"; cat; echo bye; } | lftp; }
+          python3 scripts/shimane-nav-patch.py manifest > "$W/manifest"
+          while read -r p; do mkdir -p "$W/before/$(dirname "$p")" "$W/after/$(dirname "$p")" "$W/verify/$(dirname "$p")"; done < "$W/manifest"
+          while read -r p; do printf 'get "/kansai/%s" -o "%s/before/%s"\n' "$p" "$W" "$p"; done < "$W/manifest" | ftp
+          while read -r p; do
+            curl -4 -fsSL --retry 2 --max-time 25 "$SITE/$p?nav-preflight=$GITHUB_RUN_ID" -o "$W/http"
+            cmp "$W/before/$p" "$W/http"
+          done < "$W/manifest"
+          python3 scripts/shimane-nav-patch.py prepare "$W"
+          cp "$W/manifest" "$W/all"
+          cp "$W/changed" "$W/manifest"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shimane-navigation-before
+          path: ${{ runner.temp }}/ks-shimane-nav/before
+          retention-days: 14
+      - name: Publish and verify Shimane navigation
+        env:
+          FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+          FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          echo "::add-mask::$encoded"
+          opts='set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;'
+          ftp() { { printf '%s\n' "$opts" "open --env-password ftp://$encoded@ftp.lolipop.jp"; cat; echo bye; } | lftp; }
+          [ -s "$W/manifest" ] || { echo ALREADY_COMPLETE; exit 0; }
+          while read -r p; do printf 'get "/kansai/%s" -o "%s/verify/%s"\n' "$p" "$W" "$p"; done < "$W/manifest" | ftp
+          while read -r p; do cmp "$W/before/$p" "$W/verify/$p"; done < "$W/manifest"
+          rollback() {
+            trap - ERR INT TERM
+            echo "::warning::Restoring prior pages"
+            while read -r p; do printf 'put "%s/before/%s" -o "/kansai/%s"\n' "$W" "$p" "$p"; done < "$W/manifest" | ftp
+            while read -r p; do curl -4 -fsSL --retry 2 "$SITE/$p?rollback=$GITHUB_RUN_ID" -o "$W/http"; cmp "$W/before/$p" "$W/http"; done < "$W/manifest"
+          }
+          trap rollback ERR
+          trap 'rollback; exit 130' INT TERM
+          while read -r p; do printf 'put "%s/after/%s" -o "/kansai/%s"\n' "$W" "$p" "$p"; done < "$W/manifest" | ftp
+          while read -r p; do
+            curl -4 -fsSL --retry 3 --max-time 25 "$SITE/$p?nav-verify=$GITHUB_RUN_ID" -o "$W/http"
+            cmp "$W/after/$p" "$W/http"
+            echo "VERIFIED $p"
+          done < "$W/manifest"
+          trap - ERR INT TERM
