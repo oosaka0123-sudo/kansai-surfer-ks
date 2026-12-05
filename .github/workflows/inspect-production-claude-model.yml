@@ -46,6 +46,42 @@ jobs:
           rejects(array_replace($d,['spots'=>[array_replace($spot,['kind'=>'offshore-region'])]]),'area value under a beach rejected');
           rejects(array_replace($d,['spots'=>[array_replace($spot,['verified'=>false])]]),'unverified point rejected');
           PHP
+      - name: Verify the morning and evening data handoff with a private fixture
+        run: |
+          set -euo pipefail
+          php -l blog-next/research-bridge.php
+          php <<'PHP'
+          <?php
+          require 'blog-next/research-bridge.php';
+          function good(bool $ok, string $label): void {if (!$ok) throw new RuntimeException($label); echo "BRIDGE_PASS $label\n";}
+          function bad(array $d, string $label): void {
+              try { ks_bridge_preview($d); } catch (InvalidArgumentException $e) { echo "BRIDGE_PASS $label\n"; return; }
+              throw new RuntimeException($label);
+          }
+          $w=['model'=>'claude-haiku-5-5','web_search'=>0,'stop_reason'=>'end_turn','target_date'=>'2026-12-06','text'=>'どうも、木山です。今日は、確認できたことからお伝えします。'];
+          $verified=['kind'=>'point-observation','verified'=>true,'target_date'=>'2026-12-06','name'=>'テスト地点','summary'=>'現地記録あり（テスト素材）','evidence_uri'=>'https://example.org/test-evidence','upstream'=>'fixture-observation','upstream_confirmed'=>true];
+          $area=array_replace($verified,['kind'=>'offshore-region','name'=>'誤った海域値']);
+          $shared=array_replace($verified,['upstream'=>'Open-Meteo','name'=>'禁止のモデル']);
+          $unknown=array_replace($verified,['upstream_confirmed'=>false,'name'=>'不明な上流']);
+          $own=array_replace($verified,['evidence_uri'=>'https://kansai.rss7.net/data/test.json','name'=>'自サイトの近道']);
+          $d=['scheduled_at'=>'2026-12-05T22:30:00Z','slot'=>'morning','target_date'=>'2026-12-06','writing'=>$w,'points'=>[$verified,$area,$shared,$unknown,$own]];
+          $x=ks_bridge_preview($d);
+          good($x['draft']['date']==='2026-12-06' && count($x['draft']['spots'])===1 && $x['audit_only']['state']==='preview_only','morning maps JST and only one independently screened point');
+          $h=ks_next_article($x['draft'],[]);
+          good(strpos($h,'テスト地点')!==false&&strpos($h,'example.org')===false&&strpos($h,'誤った海域値')===false,'preview does not expose evidence URLs or rejected rows');
+          $e=array_replace($d,['scheduled_at'=>'2026-12-05T19:30:00+09:00','slot'=>'evening']);
+          $ev=ks_bridge_preview($e);
+          good($ev['draft']['date']==='2026-12-06' && count($ev['draft']['spots'])===0 && strpos($ev['draft']['paragraphs'][0],'順位は載せていません')!==false,'evening targets tomorrow and does not recycle observations or fabricate a list');
+          $over=array_replace($e,['scheduled_at'=>'2026-12-31T19:30:00+09:00','target_date'=>'2027-01-01','writing'=>array_replace($w,['target_date'=>'2027-01-01'])]);
+          good(ks_bridge_preview($over)['draft']['date']==='2027-01-01','year rollover stays anchored to the planned slot');
+          bad(array_replace($d,['scheduled_at'=>'2026-12-06T08:00:00+09:00']),'arrival time cannot be substituted for planned time');
+          bad(array_replace($d,['target_date'=>'2026-12-07']),'wrong target day rejected');
+          bad(array_replace($d,['writing'=>array_replace($w,['model'=>'claude-haiku-4-5'])]),'legacy model rejected');
+          bad(array_replace($d,['writing'=>array_replace($w,['web_search'=>1])]),'billable search in writer rejected');
+          bad(array_replace($d,['writing'=>array_replace($w,['stop_reason'=>'max_tokens'])]),'truncated natural copy cannot advance');
+          bad(array_replace($d,['writing'=>array_replace($w,['text'=>'RSSで確認しました'])]),'source plumbing cannot become an opening');
+          echo "BRIDGE_PREVIEW_ONLY_NO_UPLOAD\n";
+          PHP
       - name: Confirm today's existing public article still uses the official layout and four links
         run: |
           set -euo pipefail
