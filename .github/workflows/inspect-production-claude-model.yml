@@ -1,132 +1,45 @@
-name: Remove the misleading offshore number list from one Dec 6 article
-on:
-  workflow_dispatch:
-    inputs:
-      update_one:
-        type: boolean
-        default: false
+name: Inspect official Kansai blog shared layout read-only
+on: workflow_dispatch
 permissions:
   contents: read
-concurrency:
-  group: ks-blog-one-article-20261206
-  cancel-in-progress: false
 jobs:
-  update:
-    if: github.ref == 'refs/heads/dot/ks-dec06-one-verified-article' && github.run_attempt == 1 && inputs.update_one
+  inspect:
+    if: github.ref == 'refs/heads/dot/ks-dec06-one-verified-article'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 5
     env:
       FTP_U: ${{ secrets.KS_NAMI_FTP_USER }}
       FTP_P: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
     steps:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
-      - name: Patch the single public article and verify remaining records
-        shell: bash
+      - name: Read shared signatures and known article call structure only
         run: |
           set -euo pipefail
           set +x
           cd "$(mktemp -d)"
-          test -n "$FTP_U"; test -n "$FTP_P"
-          slug=2026-12-05-wave-forecast-20261206
-          root=/kansai/blog
-          idx=$root/articles.json
-          file=$root/posts/$slug.php
-          sidx=$root/.ks-osaka-edit-$GITHUB_RUN_ID.json
-          sfile=$root/posts/.ks-osaka-edit-$GITHUB_RUN_ID.txt
-          web=https://kansai.rss7.net/blog
-          ftp() {
-            lftp >/dev/null <<EOF
+          lftp >/dev/null <<EOF
           set cmd:fail-exit true
           set net:max-retries 1
-          set net:timeout 12
           set ftp:ssl-force true
           set ftp:ssl-protect-data true
           open -u "$FTP_U","$FTP_P" ftp.lolipop.jp
-          $1
+          get /kansai/blog/common.php -o common.php
+          get /kansai/blog/posts/2026-11-28-wave-forecast-20261129.php -o standard.php
           bye
           EOF
-          }
-          public_get() { curl -fsS --retry 1 --max-time 16 -H 'Cache-Control: no-cache' "$1?editverify=$GITHUB_RUN_ID-$2" -o "$2"; }
-          ftp "$(printf 'get %s -o old.json\nget %s -o old.php' "$idx" "$file")"
-          public_get "$web/articles.json" pre.json
-          public_get "$web/posts/$slug.php" pre.php
-          cmp -s pre.json old.json
-          cmp -s pre.php old.php
           python3 - <<'PY'
-          import copy, html, json, re
+          import re
           from pathlib import Path
-          old=Path("old.json").read_bytes()
-          src=json.loads(old)
-          ids=[i for i,a in enumerate(src) if a.get("slug")=="2026-12-05-wave-forecast-20261206"]
-          assert len(ids)==1
-          i=ids[0]; before=src[i]; after=copy.deepcopy(before)
-          assert "BEST9は保留" in before["htmlBody"] and "大阪マラソン" in before["htmlBody"]
-          summary="各ポイントで実際に割れる波のサイズは、確認できていません。海域全体の波高は浜のサイズとは別なので、地点別の数値や順位は載せません。"
-          heading="各ポイントの波サイズ"
-          start="<h2>朝の波情報・海域別の目安</h2>"
-          end="<h2>海上の注意</h2>"
-          s=before["htmlBody"]
-          assert s.count(start)==1 and s.count(end)==1
-          l=s.index(start)
-          j=s.index(end,l+len(start))
-          old_section=s[l:j]
-          assert old_section.count("<li>")==9 and "2.4m／6.7秒" in old_section and "磯ノ浦" in old_section and "白兎" in old_section
-          after["htmlBody"]=s[:l]+"<h2>"+heading+"</h2><p>"+summary+"</p>"+s[j:]
-          body=before["body"]
-          u=body.index("以下は気象庁の午前9時の海域別参考値")
-          locate="12月5日夜に確認した時点では"
-          assert body.count(locate)==1
-          v=body.index(locate,u)
-          old_body=body[u:v]
-          assert "磯ノ浦" in old_body and "白兎" in old_body
-          after["body"]=body[:u]+summary+"\n\n"+body[v:]
-          after["title"]=before["title"].removesuffix(" 海域別の参考予報")
-          assert after["title"]!=before["title"]
-          after["excerpt"]="12月6日朝の関西の波情報。各浜の波サイズと順位は未確認のため掲載せず、海上の注意と大阪・サーフィンの話題をお伝えします。"
-          for k in ("body","htmlBody","excerpt"):
-              assert "2.4m／6.7秒" not in after[k] and "2.3m／6.7秒" not in after[k]
-          assert "大阪マラソン" in after["htmlBody"] and "海上強風警報" in after["htmlBody"]
-          assert set(k for k in before if before[k]!=after[k])=={"title","body","htmlBody","excerpt"}
-          row=lambda a:json.dumps(a,ensure_ascii=False,separators=(",",":")).encode()
-          assert old.count(row(before))==1
-          next_json=old.replace(row(before),row(after),1)
-          dst=json.loads(next_json)
-          assert len(dst)==len(src) and dst[i]==after and all(a==b for j,(a,b) in enumerate(zip(src,dst)) if j!=i)
-          page=Path("old.php").read_bytes().decode("utf-8")
-          assert page.count(before["htmlBody"])==1 and page.count(before["title"])>=1 and page.count(before["excerpt"])>=1
-          newpage=page.replace(before["htmlBody"],after["htmlBody"],1).replace(before["title"],after["title"]).replace(before["excerpt"],after["excerpt"])
-          assert "2.4m／6.7秒" not in newpage and "浜詰・夕日ヶ浦</strong>" not in newpage and "大阪マラソン" in newpage
-          assert "海上強風警報" in newpage and page.count("application/ld+json")==newpage.count("application/ld+json")
-          Path("next.php").write_bytes(newpage.encode("utf-8"))
-          Path("next.json").write_bytes(next_json)
-          print("WAVE_LIST_REMOVAL_PREFLIGHT_OK entries="+str(len(src))+" untouched_other_entries="+str(len(src)-1))
+          c=Path("common.php").read_text(encoding="utf-8-sig")
+          p=Path("standard.php").read_text(encoding="utf-8-sig")
+          for m in re.finditer(r"function\s+(ks_[a-z_]+)\s*\(([^)]{0,450})\)",c):
+              print("SHARED_SIGNATURE="+m.group(1)+"("+m.group(2)+")")
+          for line in p.splitlines():
+              for m in re.finditer(r"\b(?:require_once|include_once|require|include)\b.{0,150}?;",line):
+                  if re.search("common[.]php",m.group(0)) and len(m.group(0))<140:
+                      print("KNOWN_INCLUDE="+m.group(0))
+              for m in re.finditer(r"\bks_(?:head[a-z_]*|nav[a-z_]*|footer|article[a-z_]*|site[a-z_]*)\s*\([^;\n]{0,650}\)",line):
+                  raw=m.group(0)
+                  raw=re.sub(r"""(['"])(?:(?!\1).)*\1""","'<literal>'",raw)
+                  print("KNOWN_CALL="+raw[:450])
           PY
-          trap 'ftp "rm $sidx" >/dev/null 2>&1 || true; ftp "rm $sfile" >/dev/null 2>&1 || true' EXIT
-          ftp "$(printf 'put next.json -o %s\nput next.php -o %s\nget %s -o stage.json\nget %s -o stage.php' "$sidx" "$sfile" "$sidx" "$sfile")"
-          cmp -s stage.json next.json
-          cmp -s stage.php next.php
-          ftp "$(printf 'get %s -o current.json\nget %s -o current.php' "$idx" "$file")"
-          cmp -s old.json current.json
-          cmp -s old.php current.php
-          ftp "mv $sfile $file"
-          revert_post() { ftp "get $file -o check.php" && cmp -s next.php check.php && ftp "$(printf 'put old.php -o %s\nmv %s %s' "$sfile" "$sfile" "$file")"; }
-          if ! public_get "$web/posts/$slug.php" final.php || ! cmp -s next.php final.php; then
-            revert_post || true
-            echo POST_VERIFY_FAILED
-            exit 1
-          fi
-          if ! ftp "get $idx -o before.json" || ! cmp -s old.json before.json || ! ftp "mv $sidx $idx"; then
-            revert_post || true
-            echo CATALOGUE_SWITCH_FAILED
-            exit 1
-          fi
-          if ! public_get "$web/articles.json" final.json || ! cmp -s next.json final.json; then
-            if ftp "get $idx -o check.json" && cmp -s next.json check.json; then
-              ftp "$(printf 'put old.json -o %s\nmv %s %s' "$sidx" "$sidx" "$idx")" && revert_post || true
-            fi
-            echo CATALOGUE_VERIFY_FAILED
-            exit 1
-          fi
-          public_get "$web/index.php" final-index.html
-          grep -Fq "posts/$slug.php" final-index.html
-          echo VERIFIED_ONLY_DEC06_WAVE_LIST_REMOVED
