@@ -12,7 +12,7 @@ function ks_next_escape(string $text): string {
 
 function ks_next_prose($value): string {
     if (!is_string($value) || !preg_match('//u', $value) ||
-        preg_match('~RSS|https?://|<[^>]+>|出典|でんがな~iu', $value)) {
+        preg_match('~RSS|https?://|<[^>]+>|出典|でんがな|[0-9]+(?:\.[0-9]+)?\s*m\s*[／/]\s*[0-9]+(?:\.[0-9]+)?\s*秒~iu', $value)) {
         throw new InvalidArgumentException('Public prose contains an internal source, markup, or forced dialect.');
     }
     return trim($value);
