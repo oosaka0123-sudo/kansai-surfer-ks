@@ -21,3 +21,10 @@ PR #194 run 46237062876 は外部の風APIタイムアウトで失敗、実Chrom
 
 ## FTPS release retry
 First release 46248477891 stopped before network connection because an overly restrictive username check rejected the configured username; no server write occurred. Percent-encode the login bytes, mask the encoded login, and use environment password. Scope gate permits additions/modifications only to Shimane-specific files, still rejects deletion/rename and all other paths. The destination preflight remains unchanged; never bypass a collision.
+
+
+## 2026-12-05 live acceptance and access reference scope
+
+PC03 isolated Chrome, real production pages and actual external calls (no mock): all five pages at 390px and 1280px, ten rows, 72/72 hourly wave and wind, 365-day predicted tide, day selection and keyboard navigation, no page horizontal overflow or observed top-frame uncaught exceptions. All five Google satellite images visually loaded at z18, Hane required a second visit and longer wait (first screenshot blank). Windy iframe geometry and zoom14 confirmed, imagery not independently reviewed. Map pins are references, not verified surf entry or parking. Otsuka remains especially unverified on the ground.
+
+Official regional references added to existing map sections: Koura (Shimane tourism), Kumura (Izumo tourism), Hane (Oda tourism), Senjo/Kokufu (Hamada tourism), Otsuka (Masuda city). Kumura is regional information only. These links do not certify the map pin, access or parking. If maps fail to load, existing external map link remains available. All five live HTML files differed from main only by the exact canonical inline scroll-motion CSS/JS; verified by removing the block and comparing original bytes (LF normalization). Preserve the live scroll block in source and add only the access paragraph. Guarded manual five-file release requires exact live baseline, pre-write backup, and HTTP byte verification. Do not alter existing ranking, grid, scoring, API, noindex, or other regions. Outstanding: actual access permission and representative grid/observation validation, candidate forecasts archived before target morning and independent comparison; no score approval.
