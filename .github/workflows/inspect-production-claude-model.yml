@@ -53,7 +53,9 @@ jobs:
           # Refuse any clash, any catalogue changed since the exact preflight, or a missing existing thumbnail.
           ftp "cls -1 $root/posts" posts-list.txt
           test "$(wc -l <posts-list.txt)" -gt 10
-          if grep -Eq '(^|/)2026-12-05-wave-forecast-20261206\.php[[:space:]]*
+          if grep -Eq '(^|/)2026-12-05-wave-forecast-20261206\.php[[:space:]]*$' posts-list.txt; then echo 'TARGET_ALREADY_EXISTS'; exit 1; fi
+          case "$(curl -sS --max-time 16 -o /dev/null -w '%{http_code}' "$origin/posts/$slug.php")" in 404|500) ;; *) echo 'UNEXPECTED_PUBLIC_TARGET_STATUS'; exit 1;; esac
+          echo 'TARGET_ABSENT_VERIFIED_BY_FTPS_LISTING'
           ftp "get $index -o old.json"
           get_http "$origin/articles.json" old-http.json
           cmp -s old.json old-http.json || { echo CATALOGUE_HTTP_FTPS_MISMATCH; exit 1; }
@@ -112,124 +114,9 @@ jobs:
           cmp -s next.json stage.json
           ftp "get $index -o now.json"
           cmp -s old.json now.json
-          test "$(curl -sS --max-time 16 -o /dev/null -w '%{http_code}' "$origin/posts/$slug.php")" = 404
-          ftp "mv $tmppost $post"
-          if ! get_http "$origin/posts/$slug.php" check.php || ! cmp -s new.php check.php; then
-            ftp "get $post -o fail.php"
-            if cmp -s new.php fail.php; then ftp "rm $post"; fi
-            echo POST_VERIFICATION_FAILED_NO_CATALOGUE_CHANGE
-            exit 1
-          fi
-          ftp "get $index -o before.json"
-          cmp -s old.json before.json
-          ftp "mv $tmpidx $index"
-          # Confirm both publicly. If the immutable new catalogue alone is present but not served, safely roll back.
-          if ! get_http "$origin/articles.json" live.json || ! cmp -s next.json live.json; then
-            ftp "get $index -o roll-check.json"
-            if cmp -s next.json roll-check.json; then
-              ftp "put old.json -o $tmpidx"
-              ftp "get $tmpidx -o old-staged.json"
-              cmp -s old.json old-staged.json
-              ftp "mv $tmpidx $index"
-            fi
-            echo CATALOGUE_VERIFICATION_FAILED_NO_SUCCESS_CLAIM
-            exit 1
-          fi
-          get_http "$origin/index.php" live-index.html
-          grep -Fq "posts/$slug.php" live-index.html
-          echo VERIFIED_ONE_NEW_ARTICLE_376_RECORDS_ALL_375_ORIGINALS_UNCHANGED
-          echo "$origin/posts/$slug.php"
- posts-list.txt; then echo 'TARGET_ALREADY_EXISTS'; exit 1; fi
-          case "$(curl -sS --max-time 16 -o /dev/null -w '%{http_code}' "$origin/posts/$slug.php")" in 404|500) ;; *) echo 'UNEXPECTED_PUBLIC_TARGET_STATUS'; exit 1;; esac
-          echo 'TARGET_ABSENT_VERIFIED_BY_FTPS_LISTING'
-          ftp "get $index -o old.json"
-          get_http "$origin/articles.json" old-http.json
-          cmp -s old.json old-http.json
-          get_http "$origin/img/noimage.jpg" thumb.jpg
-          python3 - <<'PY'
-          import os, json, hashlib, base64, html
-          from datetime import datetime
-          from zoneinfo import ZoneInfo
-          from pathlib import Path
-          old=Path("old.json").read_bytes()
-          assert hashlib.sha256(old).hexdigest()=="85e76f66d8cfa5f388b2c4d32ac161fda45366ee896ba574649970e491cf789a","catalogue changed; stop without writing"
-          rows=json.loads(old)
-          assert isinstance(rows,list) and len(rows)==375
-          assert not any("20261206" in x.get("slug","") for x in rows)
-          assert Path("thumb.jpg").read_bytes().startswith(b"\xff\xd8\xff"),"existing fallback image is not JPEG"
-          a=json.loads(base64.b64decode(os.environ["ARTICLE_B64"]))
-          assert set(a)=={"title","slug","category","region","date","status","thumb","excerpt","body","htmlBody"}
-          assert a["slug"]=="2026-12-05-wave-forecast-20261206" and a["status"]=="published" and a["category"]=="波予報"
-          assert "BEST9は保留" in a["htmlBody"] and "浜で割れる波のサイズではありません" in a["htmlBody"]
-          assert a["thumb"]=="img/noimage.jpg"
-          now=datetime.now(ZoneInfo("Asia/Tokyo"))
-          assert now.strftime("%Y-%m-%d")=="2026-12-05","article missed its intended editorial date"
-          a["published_at"]=now.isoformat(timespec="seconds")
-          i=old.index(b"[")+1
-          assert old[:i-1].strip() in (b"",b"\xef\xbb\xbf")
-          entry=json.dumps(a,ensure_ascii=False,separators=(",",":")).encode()
-          next_data=old[:i]+b"\n"+entry+b","+old[i:]
-          assert json.loads(next_data)==[a]+rows
-          assert next_data.replace(b"\n"+entry+b",",b"",1)==old
-          Path("next.json").write_bytes(next_data)
-          e=lambda x:html.escape(x,quote=True)
-          url="https://kansai.rss7.net/blog/posts/"+a["slug"]+".php"
-          title=e(a["title"]); desc=e(a["excerpt"]); day=e(a["date"])
-          og="https://kansai.rss7.net/img/icon-512.png"
-          article=json.dumps({"@context":"https://schema.org","@type":"BlogPosting","headline":a["title"],"description":a["excerpt"],"mainEntityOfPage":url,"datePublished":a["published_at"],"author":{"@type":"Organization","name":"関西サーファーKS"}},ensure_ascii=False).replace("<","\\u003c")
-          page=f'''<!doctype html>
-          <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-          <title>{title}</title><meta name="description" content="{desc}"><link rel="canonical" href="{url}">
-          <link rel="icon" href="/img/icon-512.png"><meta property="og:type" content="article"><meta property="og:title" content="{title}"><meta property="og:description" content="{desc}"><meta property="og:url" content="{url}"><meta property="og:image" content="{og}">
-          <script type="application/ld+json">{article}</script>
-          <style>
-          *{{box-sizing:border-box}}body{{margin:0;background:#f7fafc;color:#172b3a;font-family:"Shippori Mincho B1",system-ui,sans-serif;line-height:1.8}} a{{color:#075e83;text-underline-offset:.2em}}header,footer{{background:#102b3b;color:#fff}}header a,footer a{{color:#fff}}nav,.page,footer p{{max-width:888px;margin:auto;padding:1rem}}nav{{display:flex;gap:1.2rem;flex-wrap:wrap}}.page{{margin:1.3rem auto;background:#fff;padding:clamp(1.0rem,4vw,2.5rem);overflow-wrap:anywhere}}h1{{font-size:clamp(1.5rem,4vw,2.2rem);line-height:1.5}}h2{{margin-top:2rem;border-left:4px solid #cb5b50;padding-left:.6em;font-size:1.25rem}}.tag{{color:#465a68;font-size:.9rem}}li{{margin:.35rem 0}}
-          </style></head>
-          <body><header><nav aria-label="サイト内リンク"><a href="/">関西サーファーKS</a><a href="/blog/index.php">ブログ一覧</a></nav></header>
-          <main class="page"><article><p class="tag">波予報　<time datetime="2026-12-05">{day}</time></p><h1>{title}</h1>{a["htmlBody"]}</article><p><a href="/blog/index.php">ブログ一覧へ戻る</a></p></main><footer><p><a href="/">関西サーファーKS</a></p></footer></body></html>'''
-          assert "<?" not in page and page.count("<h1>")==1 and "2026-11-28" not in page
-          Path("new.php").write_text(page,encoding="utf-8")
-          PY
-          # Keep an on-runner byte copy of the original. No original blog or automation file is deployed.
-          trap 'ftp "rm $tmpidx" >/dev/null 2>&1 || true; ftp "rm $tmppost" >/dev/null 2>&1 || true' EXIT
-          ftp "put new.php -o $tmppost"
-          ftp "get $tmppost -o staged.php"
-          cmp -s new.php staged.php
-          ftp "put next.json -o $tmpidx"
-          ftp "get $tmpidx -o stage.json"
-          cmp -s next.json stage.json
-          ftp "get $index -o now.json"
-          cmp -s old.json now.json
           ftp "cls -1 $root/posts" posts-list.txt
           test "$(wc -l <posts-list.txt)" -gt 10
-          if grep -Eq '(^|/)2026-12-05-wave-forecast-20261206\.php[[:space:]]*
-          ftp "mv $tmppost $post"
-          if ! get_http "$origin/posts/$slug.php" check.php || ! cmp -s new.php check.php; then
-            ftp "get $post -o fail.php"
-            if cmp -s new.php fail.php; then ftp "rm $post"; fi
-            echo POST_VERIFICATION_FAILED_NO_CATALOGUE_CHANGE
-            exit 1
-          fi
-          ftp "get $index -o before.json"
-          cmp -s old.json before.json
-          ftp "mv $tmpidx $index"
-          # Confirm both publicly. If the immutable new catalogue alone is present but not served, safely roll back.
-          if ! get_http "$origin/articles.json" live.json || ! cmp -s next.json live.json; then
-            ftp "get $index -o roll-check.json"
-            if cmp -s next.json roll-check.json; then
-              ftp "put old.json -o $tmpidx"
-              ftp "get $tmpidx -o old-staged.json"
-              cmp -s old.json old-staged.json
-              ftp "mv $tmpidx $index"
-            fi
-            echo CATALOGUE_VERIFICATION_FAILED_NO_SUCCESS_CLAIM
-            exit 1
-          fi
-          get_http "$origin/index.php" live-index.html
-          grep -Fq "posts/$slug.php" live-index.html
-          echo VERIFIED_ONE_NEW_ARTICLE_376_RECORDS_ALL_375_ORIGINALS_UNCHANGED
-          echo "$origin/posts/$slug.php"
- posts-list.txt; then echo 'TARGET_ALREADY_EXISTS'; exit 1; fi
+          if grep -Eq '(^|/)2026-12-05-wave-forecast-20261206\.php[[:space:]]*$' posts-list.txt; then echo 'TARGET_ALREADY_EXISTS'; exit 1; fi
           case "$(curl -sS --max-time 16 -o /dev/null -w '%{http_code}' "$origin/posts/$slug.php")" in 404|500) ;; *) echo 'UNEXPECTED_PUBLIC_TARGET_STATUS'; exit 1;; esac
           echo 'TARGET_ABSENT_VERIFIED_BY_FTPS_LISTING'
           ftp "mv $tmppost $post"
