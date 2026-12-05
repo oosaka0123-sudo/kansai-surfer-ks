@@ -1,56 +1,62 @@
-name: Inspect production Claude model safely
-
-on:
-  workflow_dispatch:
-
+name: Verify reusable Kansai editorial preview without writing to production
+on: workflow_dispatch
 permissions:
   contents: read
-
 jobs:
-  inspect:
+  check:
+    if: github.ref == 'refs/heads/dot/ks-blog-repeatable-preview'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Install lftp
-        run: sudo apt-get update -qq && sudo apt-get install -y lftp
-
-      - name: Inspect likely production AI scripts
-        shell: bash
-        env:
-          FTP_USERNAME: ${{ secrets.KS_NAMI_FTP_USER }}
-          FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq php-cli php-mbstring
+      - name: Exercise rendering and reject misleading inputs
         run: |
           set -euo pipefail
-          set +x
-          test -n "$FTP_USERNAME"
-          test -n "$FTP_PASSWORD"
-          TMP="$RUNNER_TEMP/ks-claude-inspect"
-          mkdir -p "$TMP"
-
-          lftp <<LFTP_EOF
-          set cmd:fail-exit true
-          set ftp:ssl-force true
-          set ftp:ssl-protect-data true
-          set ftp:passive-mode true
-          open -u "$FTP_USERNAME","$FTP_PASSWORD" ftp.lolipop.jp
-          get /kansai/admin/ai_draft.php -o "$TMP/ai_draft.php"
-          get /kansai/admin/auto_wave_post.php -o "$TMP/auto_wave_post.php"
-          get /kansai/admin/auto_wave_today.php -o "$TMP/auto_wave_today.php"
-          bye
-          LFTP_EOF
-
-          PROD_ROOT="$TMP" python - <<'PY'
-          import os, re, pathlib
-          root = pathlib.Path(os.environ['PROD_ROOT'])
-          model_re = re.compile(r'claude-[a-z0-9][a-z0-9._-]*', re.I)
-          print('CLAUDE_RUNTIME_MATCHES')
-          for p in sorted(root.glob('*.php')):
-              text = p.read_text(encoding='utf-8', errors='ignore')
-              models = sorted(set(model_re.findall(text)))
-              anthropic = 'api.anthropic.com' in text.lower() or 'anthropic' in text.lower()
-              params = [k for k in ['temperature','top_p','top_k','max_tokens','effort'] if re.search(r'''[\"']''' + re.escape(k) + r'''[\"']\s*=>''', text)]
-              print(f'FILE={p.name}')
-              print('MODELS=' + (','.join(models) if models else '(none detected)'))
-              print('ANTHROPIC_REF=' + ('yes' if anthropic else 'no'))
-              print('PARAM_KEYS=' + (','.join(params) if params else '(none)'))
+          php -l blog-next/preview-template.php
+          php <<'PHP'
+          <?php
+          require 'blog-next/preview-template.php';
+          function ks_head($title,$prefix,$css){return '<!doctype html><html lang="ja"><head><title>'.ks_next_escape($title).'</title><link rel="stylesheet" href="'.ks_next_escape($css).'"></head>';}
+          function ks_header($prefix,$active){return '<header id="fixture-shared-header">関西サーファー</header>';}
+          function ks_footer($prefix){return '<footer id="fixture-shared-footer">関西サーファー</footer>';}
+          function ks_common_js(){return '<!-- fixture shared-js -->';}
+          function check(bool $ok,string $name): void {if (!$ok) {throw new RuntimeException($name);} echo "PASS $name\n";}
+          function rejects(array $d,string $name): void {
+              try {ks_next_article($d,[]);} catch (InvalidArgumentException $e) {echo "PASS $name\n"; return;}
+              throw new RuntimeException($name);
+          }
+          $d=['title'=>'検証用：朝の波情報','slug'=>'fixture-kansai-morning','date'=>'2026-12-06','opening'=>'どうも、木山です。出かける前に現地の情報を確認しておきましょう。','paragraphs'=>['各浜のサイズが確認できないので、順位は付けていません。'],'alert'=>'海上の情報は出発前にも確認を。'];
+          $r=[];
+          foreach (range(1,5) as $i) {
+              $r[]=['slug'=>'fixture-wave-'.$i,'title'=>'検証用の関連記事 '.$i,'date'=>'2026.12.01','status'=>'published','category'=>'波予報','thumb'=>'img/noimage.jpg'];
+          }
+          array_unshift($r,array_replace($r[0],['slug'=>$d['slug']]),array_replace($r[0],['status'=>'draft','slug'=>'fixture-private-draft']));
+          $h=ks_next_page($d,$r);
+          check(strpos($h,'fixture-shared-header')!==false&&strpos($h,'fixture-shared-footer')!==false&&strpos($h,'fixture shared-js')!==false,'standard shared chrome used');
+          check(substr_count($h,'class="blog-card"')===4&&strpos($h,'fixture-private-draft')===false&&strpos($h,$d['slug'].'.php')===false&&strpos($h,'2026-12-01')!==false,'four dated published cards excluding self');
+          check(strpos($h,'出典')===false&&strpos($h,'ポイント別')===false&&strpos($h,'海上の情報')!==false,'no source section or empty point list; caution remains');
+          rejects(array_replace($d,['paragraphs'=>['磯ノ浦：2.4m／6.7秒']]),'raw offshore row rejected');
+          rejects(array_replace($d,['opening'=>'大阪市のRSSによると']),'public RSS wording rejected');
+          rejects(array_replace($d,['date'=>'2026-02-30']),'bad calendar date rejected');
+          $spot=['name'=>'確認用の浜','summary'=>'朝に現地の記録あり','kind'=>'point-observation','verified'=>true,'target_date'=>$d['date'],'evidence_uri'=>'https://example.org/not-published'];
+          $p=ks_next_article(array_replace($d,['spots'=>[$spot]]),$r);
+          check(strpos($p,'確認用の浜')!==false&&strpos($p,'example.org')===false,'point-level evidence is required but never displayed');
+          rejects(array_replace($d,['spots'=>[array_replace($spot,['target_date'=>'2026-12-07'])]]),'other-day point rejected');
+          rejects(array_replace($d,['spots'=>[array_replace($spot,['kind'=>'offshore-region'])]]),'area value under a beach rejected');
+          rejects(array_replace($d,['spots'=>[array_replace($spot,['verified'=>false])]]),'unverified point rejected');
+          PHP
+      - name: Confirm today's existing public article still uses the official layout and four links
+        run: |
+          set -euo pipefail
+          curl -fsS --max-time 20 'https://kansai.rss7.net/blog/posts/2026-12-05-wave-forecast-20261206.php?verify=preview-template' -o article.html
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          s=Path("article.html").read_text()
+          assert s.count("KS_SHARED_HEADER_BEGIN")==1 and s.count("KS_SHARED_FOOTER_BEGIN")==1
+          assert "<h2>出典</h2>" not in s and "2.4m／6.7秒" not in s
+          a=re.search(r'<section id="ks-related-posts"[^>]*>([\s\S]*?)</section>',s)
+          assert a and a[1].count('class="blog-card"')==4
+          print("LIVE_READ_ONLY_OK")
           PY
