@@ -1,45 +1,169 @@
-name: Inspect official Kansai blog shared layout read-only
-on: workflow_dispatch
+name: Use the actual shared KS blog header and footer for the Dec 6 article
+on:
+  workflow_dispatch:
+    inputs:
+      update_one:
+        type: boolean
+        default: false
 permissions:
   contents: read
+concurrency:
+  group: ks-blog-one-article-20261206
+  cancel-in-progress: false
 jobs:
-  inspect:
-    if: github.ref == 'refs/heads/dot/ks-dec06-one-verified-article'
+  update:
+    if: github.ref == 'refs/heads/dot/ks-dec06-one-verified-article' && github.run_attempt == 1 && inputs.update_one
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     env:
       FTP_U: ${{ secrets.KS_NAMI_FTP_USER }}
       FTP_P: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
     steps:
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
-      - name: Read shared signatures and known article call structure only
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp php-cli
+      - name: Patch the single public article and verify remaining records
+        shell: bash
         run: |
           set -euo pipefail
           set +x
           cd "$(mktemp -d)"
-          lftp >/dev/null <<EOF
+          test -n "$FTP_U"; test -n "$FTP_P"
+          slug=2026-12-05-wave-forecast-20261206
+          root=/kansai/blog
+          idx=$root/articles.json
+          file=$root/posts/$slug.php
+          sidx=$root/.ks-osaka-edit-$GITHUB_RUN_ID.json
+          sfile=$root/posts/.ks-osaka-edit-$GITHUB_RUN_ID.txt
+          web=https://kansai.rss7.net/blog
+          ftp() {
+            lftp >/dev/null <<EOF
           set cmd:fail-exit true
           set net:max-retries 1
+          set net:timeout 12
           set ftp:ssl-force true
           set ftp:ssl-protect-data true
           open -u "$FTP_U","$FTP_P" ftp.lolipop.jp
-          get /kansai/blog/common.php -o common.php
-          get /kansai/blog/posts/2026-11-28-wave-forecast-20261129.php -o standard.php
+          $1
           bye
           EOF
+          }
+          public_get() { curl -fsS --retry 1 --max-time 16 -H 'Cache-Control: no-cache' "$1?editverify=$GITHUB_RUN_ID-$2" -o "$2"; }
+          ftp "$(printf 'get %s -o old.json\nget %s -o old.php' "$idx" "$file")"
+          public_get "$web/articles.json" pre.json
+          public_get "$web/posts/$slug.php" pre.php
+          cmp -s pre.json old.json
+          cmp -s pre.php old.php
           python3 - <<'PY'
-          import re
+          import base64, copy, html, json, re
           from pathlib import Path
-          c=Path("common.php").read_text(encoding="utf-8-sig")
-          p=Path("standard.php").read_text(encoding="utf-8-sig")
-          for m in re.finditer(r"function\s+(ks_[a-z_]+)\s*\(([^)]{0,450})\)",c):
-              print("SHARED_SIGNATURE="+m.group(1)+"("+m.group(2)+")")
-          for line in p.splitlines():
-              for m in re.finditer(r"\b(?:require_once|include_once|require|include)\b.{0,150}?;",line):
-                  if re.search("common[.]php",m.group(0)) and len(m.group(0))<140:
-                      print("KNOWN_INCLUDE="+m.group(0))
-              for m in re.finditer(r"\bks_(?:head[a-z_]*|nav[a-z_]*|footer|article[a-z_]*|site[a-z_]*)\s*\([^;\n]{0,650}\)",line):
-                  raw=m.group(0)
-                  raw=re.sub(r"""(['"])(?:(?!\1).)*\1""","'<literal>'",raw)
-                  print("KNOWN_CALL="+raw[:450])
+          from html.parser import HTMLParser
+          old=Path("old.json").read_bytes()
+          src=json.loads(old)
+          ids=[i for i,a in enumerate(src) if a.get("slug")=="2026-12-05-wave-forecast-20261206"]
+          assert len(ids)==1
+          i=ids[0]; original=src[i]; a=copy.deepcopy(original)
+          assert "大阪マラソン" in a["htmlBody"] and "2.4m／6.7秒" not in a["htmlBody"]
+          body=a["htmlBody"]
+          assert body.count("<h2>出典</h2>")==1
+          prefix, tail=body.split("<h2>出典</h2>")
+          assert re.fullmatch(r"<ul>.*?</ul>",tail,re.S) and "www.data.jma.go.jp" in tail
+          a["htmlBody"]=prefix
+          source_start="気象庁：海域別の波高と周期"
+          assert a["body"].count(source_start)==1
+          a["body"]=a["body"].split(source_start)[0].rstrip()
+          assert set(k for k in original if a[k]!=original[k])=={"body","htmlBody"}
+          compact=lambda d:json.dumps(d,ensure_ascii=False,separators=(",",":")).encode()
+          assert old.count(compact(original))==1
+          next_json=old.replace(compact(original),compact(a),1)
+          rows=json.loads(next_json)
+          assert len(rows)==len(src) and all(x==y for n,(x,y) in enumerate(zip(rows,src)) if n!=i)
+          Path("next.json").write_bytes(next_json)
+          page=Path("old.php").read_bytes().decode()
+          assert page.count(body)==1 and "<?php" not in page
+          head=page.split("</head>",1)[0]
+          meta=re.findall(r'<meta (?:name="description"|property="og:[^"]+")[^>]*>|<link rel="canonical"[^>]*>|<script type="application/ld\+json">[^<]*</script>',head,re.I)
+          assert len(meta)>=7 and sum('rel="canonical"' in m for m in meta)==1
+          # Keep known, static data inline. Only the common PHP renders navigation, footer, and its JS.
+          def blob(s):
+              return base64.b64encode(s.encode()).decode()
+          body_html='<main class="article-wrap ks-dec06-article"><p class="ks-dec06-date"><time datetime="2026-12-05">2026.12.05</time>　波予報</p><article><h1>'+html.escape(a["title"])+'</h1>'+a["htmlBody"]+'</article><p><a href="/blog/index.php">ブログ一覧へ戻る</a></p></main>'
+          styles='<style>.ks-dec06-article{max-width:860px;margin:2rem auto;padding:0 20px;overflow-wrap:anywhere}.ks-dec06-article h1{font-size:clamp(1.4rem,4vw,2.1rem);line-height:1.45}.ks-dec06-article h2{margin-top:1.6em}.ks-dec06-article p{line-height:1.8}.ks-dec06-date{font-size:.9rem}</style>'
+          p=r'''<?php
+          require_once __DIR__ . '/../common.php';
+          function ks_dec06_buffer($name, ...$args) {
+              ob_start();
+              $result = $name(...$args);
+              $printed = ob_get_clean();
+              return $printed.(is_string($result) ? $result : '');
+          }
+          $head=ks_dec06_buffer('ks_head', base64_decode('__TITLE__'), '../../', '/blog/blog_cms.css');
+          $head=preg_replace('~<meta\s+(?:name="description"|property="og:[^"]+")[^>]*>|<link\s+rel="canonical"[^>]*>~i','',$head);
+          $head=str_ireplace('</head>',base64_decode('__META__').'</head>',$head);
+          if (stripos($head,'<html')===false) { echo '<!doctype html><html lang="ja">'; }
+          echo $head;
+          if (stripos($head,'<body')===false) { echo '<body>'; }
+          echo '<!--KS_SHARED_HEADER_BEGIN-->',ks_dec06_buffer('ks_header','../../','blog'),'<!--KS_SHARED_HEADER_END-->';
+          echo base64_decode('__BODY__');
+          echo '<!--KS_SHARED_FOOTER_BEGIN-->',ks_dec06_buffer('ks_footer','../../'),'<!--KS_SHARED_FOOTER_END-->';
+          echo ks_dec06_buffer('ks_common_js');
+          echo '</body></html>';
+          '''
+          for x,v in (("__TITLE__",a["title"]),("__META__","".join(meta)+styles),("__BODY__",body_html)):
+              p=p.replace(x,blob(v))
+          Path("next.php").write_text(p,encoding="utf-8")
+          Path("expected-title.txt").write_text(a["title"],encoding="utf-8")
+          print("SHARED_LAYOUT_PREFLIGHT_OK source_section_removed")
           PY
+          mkdir -p local/blog/posts
+          ftp "get $root/common.php -o local/blog/common.php"
+          cp next.php local/blog/posts/2026-12-05-wave-forecast-20261206.php
+          php -l next.php >/dev/null
+          php -d display_errors=stderr local/blog/posts/2026-12-05-wave-forecast-20261206.php > rendered.html
+          curl -fsS --max-time 15 "$web/blog_cms.css" -o common.css
+          cat > validate-layout.py <<'PY'
+          import re, sys
+          from pathlib import Path
+          expected=Path("expected-title.txt").read_text()
+          s=Path(sys.argv[1]).read_text()
+          ref=Path("rendered.html").read_text()
+          assert expected in s and "大阪マラソン" in s and "BEST9は保留" in s
+          assert "<h2>出典</h2>" not in s and "2.4m／6.7秒" not in s and "<?php" not in s
+          assert s.lower().count("<body")==1 and s.lower().count("</head>")==1
+          assert s.count('rel="canonical"')==1 and "/blog/blog_cms.css" in s
+          assert 'name="viewport"' in s
+          for part in ("HEADER","FOOTER"):
+              pat=r"<!--KS_SHARED_"+part+r"_BEGIN-->([\s\S]+?)<!--KS_SHARED_"+part+r"_END-->"
+              got=re.findall(pat,s)
+              assert len(got)==1 and len(got[0])>140 and got==re.findall(pat,ref),part
+          assert "<footer" in s.lower()
+          print("RENDER_OK",sys.argv[1],"matched_shared_header_and_footer")
+          PY
+          python3 validate-layout.py rendered.html
+          trap 'ftp "rm $sidx" >/dev/null 2>&1 || true; ftp "rm $sfile" >/dev/null 2>&1 || true' EXIT
+          ftp "$(printf 'put next.json -o %s\nput next.php -o %s\nget %s -o stage.json\nget %s -o stage.php' "$sidx" "$sfile" "$sidx" "$sfile")"
+          cmp -s stage.json next.json
+          cmp -s stage.php next.php
+          ftp "$(printf 'get %s -o current.json\nget %s -o current.php' "$idx" "$file")"
+          cmp -s old.json current.json
+          cmp -s old.php current.php
+          ftp "mv $sfile $file"
+          revert_post() { ftp "get $file -o check.php" && cmp -s next.php check.php && ftp "$(printf 'put old.php -o %s\nmv %s %s' "$sfile" "$sfile" "$file")"; }
+          if ! public_get "$web/posts/$slug.php" final.php || ! python3 validate-layout.py final.php; then
+            revert_post || true
+            echo POST_VERIFY_FAILED
+            exit 1
+          fi
+          if ! ftp "get $idx -o before.json" || ! cmp -s old.json before.json || ! ftp "mv $sidx $idx"; then
+            revert_post || true
+            echo CATALOGUE_SWITCH_FAILED
+            exit 1
+          fi
+          if ! public_get "$web/articles.json" final.json || ! cmp -s next.json final.json; then
+            if ftp "get $idx -o check.json" && cmp -s next.json check.json; then
+              ftp "$(printf 'put old.json -o %s\nmv %s %s' "$sidx" "$sidx" "$idx")" && revert_post || true
+            fi
+            echo CATALOGUE_VERIFY_FAILED
+            exit 1
+          fi
+          public_get "$web/index.php" final-index.html
+          grep -Fq "posts/$slug.php" final-index.html
+          echo VERIFIED_ACTUAL_SHARED_KS_LAYOUT_NO_SOURCE_BLOCK
