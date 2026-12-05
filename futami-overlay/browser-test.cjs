@@ -7,7 +7,7 @@ const type={'.mp4':'video/mp4','.jpg':'image/jpeg','.js':'text/javascript','.css
  const browser=await puppeteer.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/google-chrome',headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--autoplay-policy=no-user-gesture-required']});
  try{
  for(const width of [320,390,1440]){
-  const page=await browser.newPage(); await page.setViewport({width,height:width===1440?900:800});
+  const page=await browser.newPage(); page.on('pageerror',e=>console.log('pageerror',e.message)); page.on('requestfailed',r=>{if(r.url().includes('futami-overlay'))console.log('media request failed',r.url(),r.failure())}); await page.setViewport({width,height:width===1440?900:800});
   await page.setBypassServiceWorker(true); await page.setCacheEnabled(false);
   await page.evaluateOnNewDocument(()=>{window.ksEnded=[];document.addEventListener('ended',e=>{if(e.target.matches('.ks-futami-video'))window.ksEnded.push(e.target.currentSrc)},true)});
   if(mode==='preview'){
@@ -28,7 +28,7 @@ const type={'.mp4':'video/mp4','.jpg':'image/jpeg','.js':'text/javascript','.css
   await page.waitForFunction(()=>document.body.classList.contains('ks-futami-ready'),{timeout:15000});
   const dims=await page.evaluate(()=>({h:document.querySelector('.ks-futami-hero').getBoundingClientRect().height,w:document.documentElement.scrollWidth,vw:innerWidth,menu:!!document.querySelector('#mobileMenu'),forecast:!!document.querySelector('#shimanto-hourly-section'),map:!!document.querySelector('#shimanto-location-map'),windy:!!document.querySelector('#futami-windy'),links:document.querySelectorAll('#mobileMenu a').length}));
   assert.ok(dims.h>=790||width===1440&&dims.h>=890,JSON.stringify(dims)); assert.ok(dims.w<=dims.vw+2,JSON.stringify(dims));assert.ok(dims.menu&&dims.forecast&&dims.map&&dims.windy&&dims.links>8);
-  await page.waitForFunction(()=>{const v=document.querySelector('.ks-futami-video.is-current');return v&&v.currentTime>.2&&v.playbackRate===.5&&v.muted&&v.currentSrc.includes('24061.mp4')},{timeout:20000});
+  await page.waitForFunction(()=>{const v=document.querySelector('.ks-futami-video.is-current');return v&&v.currentTime>.2&&v.playbackRate===.5&&v.muted&&v.currentSrc.includes('24061.mp4')},{timeout:20000}).catch(async e=>{console.log('media diagnostic',await page.evaluate(()=>[...document.querySelectorAll('.ks-futami-video')].map(v=>({src:v.currentSrc,paused:v.paused,ready:v.readyState,network:v.networkState,time:v.currentTime,rate:v.playbackRate,error:v.error?.message,cls:v.className}))));throw e;});
   if(width===390){
    await page.click('.ks-futami-controls button');await page.waitForFunction(()=>[...document.querySelectorAll('.ks-futami-video')].every(v=>v.paused));
    await page.click('.ks-futami-controls button');await page.waitForFunction(()=>!document.querySelector('.ks-futami-video.is-current').paused);
