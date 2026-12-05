@@ -1,56 +1,67 @@
-name: Inspect production Claude model safely
-
+name: KS three capped Haiku writing variants without search
 on:
   workflow_dispatch:
-
+    inputs:
+      compare_three:
+        type: boolean
+        default: false
 permissions:
   contents: read
-
+concurrency:
+  group: ks-haiku55-three-writing-samples
+  cancel-in-progress: false
 jobs:
-  inspect:
+  compare:
+    if: github.ref == 'refs/heads/dot/ks-haiku55-three-writing-samples' && github.run_attempt == 1 && inputs.compare_three
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 4
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
     steps:
-      - name: Install lftp
-        run: sudo apt-get update -qq && sudo apt-get install -y lftp
-
-      - name: Inspect likely production AI scripts
-        shell: bash
-        env:
-          FTP_USERNAME: ${{ secrets.KS_NAMI_FTP_USER }}
-          FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+      - name: Generate exactly three independent short variants
         run: |
-          set -euo pipefail
-          set +x
-          test -n "$FTP_USERNAME"
-          test -n "$FTP_PASSWORD"
-          TMP="$RUNNER_TEMP/ks-claude-inspect"
-          mkdir -p "$TMP"
-
-          lftp <<LFTP_EOF
-          set cmd:fail-exit true
-          set ftp:ssl-force true
-          set ftp:ssl-protect-data true
-          set ftp:passive-mode true
-          open -u "$FTP_USERNAME","$FTP_PASSWORD" ftp.lolipop.jp
-          get /kansai/admin/ai_draft.php -o "$TMP/ai_draft.php"
-          get /kansai/admin/auto_wave_post.php -o "$TMP/auto_wave_post.php"
-          get /kansai/admin/auto_wave_today.php -o "$TMP/auto_wave_today.php"
-          bye
-          LFTP_EOF
-
-          PROD_ROOT="$TMP" python - <<'PY'
-          import os, re, pathlib
-          root = pathlib.Path(os.environ['PROD_ROOT'])
-          model_re = re.compile(r'claude-[a-z0-9][a-z0-9._-]*', re.I)
-          print('CLAUDE_RUNTIME_MATCHES')
-          for p in sorted(root.glob('*.php')):
-              text = p.read_text(encoding='utf-8', errors='ignore')
-              models = sorted(set(model_re.findall(text)))
-              anthropic = 'api.anthropic.com' in text.lower() or 'anthropic' in text.lower()
-              params = [k for k in ['temperature','top_p','top_k','max_tokens','effort'] if re.search(r'''[\"']''' + re.escape(k) + r'''[\"']\s*=>''', text)]
-              print(f'FILE={p.name}')
-              print('MODELS=' + (','.join(models) if models else '(none detected)'))
-              print('ANTHROPIC_REF=' + ('yes' if anthropic else 'no'))
-              print('PARAM_KEYS=' + (','.join(params) if params else '(none)'))
+          set -eu
+          python3 - <<'PY'
+          import json, os, urllib.request, urllib.error, sys
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+          key=os.environ.get("ANTHROPIC_API_KEY")
+          if not key:
+              raise SystemExit("NO_SECRET_NO_REQUEST")
+          model="claude-haiku-5-5"
+          instructions="関西サーファーKSのブログに差し込む編集欄の試作。日本語の本文のみ。事実を増やさない。波予報・安全性は書かない。確認できない会場や開催可否は断定しない。"
+          facts="大阪市平野区で小中学生の英語スピーチコンテストが開かれた（大阪市公式RSSに12月5日掲載。開催日・人数は不明）。日本サーフィン連盟の公表では、12月12日・13日に京都・大阪支部合同のサーフィン検定を京丹後市で予定。会場は複数候補、最新案内を確認。"
+          cases=[
+              ("clear","話題を大阪、サーフィンの順で2段落、100〜140字。短く丁寧に。"+facts),
+              ("voice","120〜175字。大阪の小話と京丹後のニュースを別段落に。木山です、から始め、口調は温かく、軽い雑談1文。実在人物の発言や体験は創作しない。"+facts),
+              ("no_news","想定：大阪RSSにもサーフィン公式発表にも採用できる情報がない。本文は雑談1〜2文、45〜75字。ニュースがないと断言しない。事実・天気・波・新情報を捏造せず、季節の一般的な小話にする。")
+          ]
+          any_error=False
+          for name,prompt in cases:
+              body={"model":model,"max_tokens":320,"thinking":{"type":"disabled"},"output_config":{"effort":"low"},"system":instructions,"messages":[{"role":"user","content":prompt}]}
+              wire=json.dumps(body,ensure_ascii=False).encode("utf-8")
+              assert len(wire)<=2400 and "tools" not in body
+              req=urllib.request.Request("https://api.anthropic.com/v1/messages",data=wire,method="POST",headers={"x-api-key":key,"anthropic-version":"2023-06-01","content-type":"application/json"})
+              try:
+                  with urllib.request.build_opener(NoRedirect).open(req,timeout=25) as f:
+                      d=json.load(f)
+              except urllib.error.HTTPError as e:
+                  print("SAMPLE_ERROR="+json.dumps({"name":name,"http":e.code}))
+                  any_error=True
+                  if e.code in (401,402,403,429): break
+                  continue
+              except Exception as e:
+                  print("SAMPLE_ERROR="+json.dumps({"name":name,"error":type(e).__name__,"policy":"no retry"}))
+                  any_error=True
+                  break
+              blocks=d.get("content",[])
+              u=d["usage"]
+              search=(u.get("server_tool_use") or {}).get("web_search_requests",0)
+              t="\n".join(b.get("text","") for b in blocks if b.get("type")=="text").strip()
+              valid=d.get("model")==model and search==0 and not any("tool" in b.get("type","") for b in blocks) and d.get("stop_reason")=="end_turn" and len(t)>20
+              any_error=any_error or not valid
+              assert "sk-ant-" not in t
+              print("SAMPLE_JSON="+json.dumps({"name":name,"valid":valid,"model":d.get("model"),"text":t,"stop":d.get("stop_reason"),"input":u["input_tokens"],"output":u["output_tokens"],"cache_read":u.get("cache_read_input_tokens",0),"cache_write":u.get("cache_creation_input_tokens",0),"search":search},ensure_ascii=False))
+          if any_error: sys.exit(1)
           PY
