@@ -22,10 +22,26 @@ fi
 [[ "$1" == publish ]]
 printf 'get "/kansai/futami.html" -o "%s/current.html"\n' "$W" | ftp
 cmp "$W/before.html" "$W/current.html"
-# Never replace a pre-existing different public asset.
+# Missing URLs can return HTTP 500 under existing rewrites. Prove absence using FTPS listings instead.
+list_names() {
+  printf 'cd "%s"\ncls -1\n' "$1" | ftp > "$W/list-raw"
+  sed -e 's/\r$//' -e 's#/$##' -e 's#.*/##' "$W/list-raw" > "$2"
+}
+list_names /kansai "$W/root-names"
+grep -Fxq futami.html "$W/root-names"
+: > "$W/asset-names"
+if grep -Fxq assets "$W/root-names"; then
+  list_names /kansai/assets "$W/assets-names"
+  if grep -Fxq futami-overlay "$W/assets-names"; then
+    list_names /kansai/assets/futami-overlay "$W/asset-names"
+  fi
+fi
+# Never overwrite an existing different asset; HTTP verification remains mandatory after upload.
 for f in 24061.mp4 24055.mp4 24061.jpg 24055.jpg overlay.css overlay.js; do
-  code=$(curl -4 -sSL --retry 2 --max-time 40 -w '%{http_code}' "$SITE/assets/futami-overlay/$f?preflight=$GITHUB_RUN_ID" -o "$W/asset")
-  case "$code" in 200) cmp "$A/$f" "$W/asset";; 404) :;; *) echo "Unexpected asset HTTP $code";exit 1;; esac
+  if grep -Fxq "$f" "$W/asset-names"; then
+    printf 'get "/kansai/assets/futami-overlay/%s" -o "%s/asset-before"\n' "$f" "$W" | ftp
+    cmp "$A/$f" "$W/asset-before"
+  fi
 done
 printf 'mkdir -p "/kansai/assets/futami-overlay"\n' | ftp
 for f in 24061.mp4 24055.mp4 24061.jpg 24055.jpg overlay.css overlay.js; do
