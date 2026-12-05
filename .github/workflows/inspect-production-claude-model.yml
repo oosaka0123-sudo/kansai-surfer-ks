@@ -1,8 +1,8 @@
-name: Use the actual shared KS blog header and footer for the Dec 6 article
+name: Add four standard related article cards to the single Dec 6 post
 on:
   workflow_dispatch:
     inputs:
-      update_one:
+      add_cards:
         type: boolean
         default: false
 permissions:
@@ -11,16 +11,16 @@ concurrency:
   group: ks-blog-one-article-20261206
   cancel-in-progress: false
 jobs:
-  update:
-    if: github.ref == 'refs/heads/dot/ks-dec06-one-verified-article' && github.run_attempt == 1 && inputs.update_one
+  cards:
+    if: github.ref == 'refs/heads/dot/ks-dec06-one-verified-article' && github.run_attempt == 1 && inputs.add_cards
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 8
     env:
       FTP_U: ${{ secrets.KS_NAMI_FTP_USER }}
       FTP_P: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
     steps:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp php-cli
-      - name: Patch the single public article and verify remaining records
+      - name: Reuse regular blog card classes and publish just this post
         shell: bash
         run: |
           set -euo pipefail
@@ -29,10 +29,8 @@ jobs:
           test -n "$FTP_U"; test -n "$FTP_P"
           slug=2026-12-05-wave-forecast-20261206
           root=/kansai/blog
-          idx=$root/articles.json
-          file=$root/posts/$slug.php
-          sidx=$root/.ks-osaka-edit-$GITHUB_RUN_ID.json
-          sfile=$root/posts/.ks-osaka-edit-$GITHUB_RUN_ID.txt
+          page=$root/posts/$slug.php
+          temp=$root/posts/.ks-related-$GITHUB_RUN_ID.txt
           web=https://kansai.rss7.net/blog
           ftp() {
             lftp >/dev/null <<EOF
@@ -46,124 +44,88 @@ jobs:
           bye
           EOF
           }
-          public_get() { curl -fsS --retry 1 --max-time 16 -H 'Cache-Control: no-cache' "$1?editverify=$GITHUB_RUN_ID-$2" -o "$2"; }
-          ftp "$(printf 'get %s -o old.json\nget %s -o old.php' "$idx" "$file")"
-          public_get "$web/articles.json" pre.json
-          public_get "$web/posts/$slug.php" pre.php
-          cmp -s pre.json old.json
-          cmp -s pre.php old.php
-          python3 - <<'PY'
-          import base64, copy, html, json, re
-          from pathlib import Path
-          from html.parser import HTMLParser
-          old=Path("old.json").read_bytes()
-          src=json.loads(old)
-          ids=[i for i,a in enumerate(src) if a.get("slug")=="2026-12-05-wave-forecast-20261206"]
-          assert len(ids)==1
-          i=ids[0]; original=src[i]; a=copy.deepcopy(original)
-          assert "大阪マラソン" in a["htmlBody"] and "2.4m／6.7秒" not in a["htmlBody"]
-          body=a["htmlBody"]
-          assert body.count("<h2>出典</h2>")==1
-          prefix, tail=body.split("<h2>出典</h2>")
-          assert re.fullmatch(r"<ul>.*?</ul>",tail,re.S) and "www.data.jma.go.jp" in tail
-          a["htmlBody"]=prefix
-          source_start="気象庁：海域別の波高と周期"
-          assert a["body"].count(source_start)==1
-          a["body"]=a["body"].split(source_start)[0].rstrip()
-          assert set(k for k in original if a[k]!=original[k])=={"body","htmlBody"}
-          compact=lambda d:json.dumps(d,ensure_ascii=False,separators=(",",":")).encode()
-          assert old.count(compact(original))==1
-          next_json=old.replace(compact(original),compact(a),1)
-          rows=json.loads(next_json)
-          assert len(rows)==len(src) and all(x==y for n,(x,y) in enumerate(zip(rows,src)) if n!=i)
-          Path("next.json").write_bytes(next_json)
-          page=Path("old.php").read_bytes().decode()
-          assert page.count(body)==1 and "<?php" not in page
-          head=page.split("</head>",1)[0]
-          meta=re.findall(r'<meta (?:name="description"|property="og:[^"]+")[^>]*>|<link rel="canonical"[^>]*>|<script type="application/ld\+json">[^<]*</script>',head,re.I)
-          assert len(meta)>=7 and sum('rel="canonical"' in m for m in meta)==1
-          # Keep known, static data inline. Only the common PHP renders navigation, footer, and its JS.
-          def blob(s):
-              return base64.b64encode(s.encode()).decode()
-          body_html='<main class="article-wrap ks-dec06-article"><p class="ks-dec06-date"><time datetime="2026-12-05">2026.12.05</time>　波予報</p><article><h1>'+html.escape(a["title"])+'</h1>'+a["htmlBody"]+'</article><p><a href="/blog/index.php">ブログ一覧へ戻る</a></p></main>'
-          styles='<style>.ks-dec06-article{max-width:860px;margin:2rem auto;padding:0 20px;overflow-wrap:anywhere}.ks-dec06-article h1{font-size:clamp(1.4rem,4vw,2.1rem);line-height:1.45}.ks-dec06-article h2{margin-top:1.6em}.ks-dec06-article p{line-height:1.8}.ks-dec06-date{font-size:.9rem}</style>'
-          p=r'''<?php
-          require_once __DIR__ . '/../common.php';
-          function ks_dec06_buffer($name, ...$args) {
-              ob_start();
-              $result = $name(...$args);
-              $printed = ob_get_clean();
-              return $printed.(is_string($result) ? $result : '');
-          }
-          $head=ks_dec06_buffer('ks_head', base64_decode('__TITLE__'), '../../', '/blog/blog_cms.css');
-          $head=preg_replace('~<meta\s+(?:name="description"|property="og:[^"]+")[^>]*>|<link\s+rel="canonical"[^>]*>~i','',$head);
-          $head=str_ireplace('</head>',base64_decode('__META__').'</head>',$head);
-          if (stripos($head,'<html')===false) { echo '<!doctype html><html lang="ja">'; }
-          echo $head;
-          if (stripos($head,'<body')===false) { echo '<body>'; }
-          echo '<!--KS_SHARED_HEADER_BEGIN-->',ks_dec06_buffer('ks_header','../../','blog'),'<!--KS_SHARED_HEADER_END-->';
-          echo base64_decode('__BODY__');
-          echo '<!--KS_SHARED_FOOTER_BEGIN-->',ks_dec06_buffer('ks_footer','../../'),'<!--KS_SHARED_FOOTER_END-->';
-          echo ks_dec06_buffer('ks_common_js');
-          echo '</body></html>';
-          '''
-          for x,v in (("__TITLE__",a["title"]),("__META__","".join(meta)+styles),("__BODY__",body_html)):
-              p=p.replace(x,blob(v))
-          Path("next.php").write_text(p,encoding="utf-8")
-          Path("expected-title.txt").write_text(a["title"],encoding="utf-8")
-          print("SHARED_LAYOUT_PREFLIGHT_OK source_section_removed")
-          PY
+          fetch() { curl -fsS --retry 1 --max-time 16 -H 'Cache-Control: no-cache' "$1?relatedcheck=$GITHUB_RUN_ID-$2" -o "$2"; }
           mkdir -p local/blog/posts
-          ftp "get $root/common.php -o local/blog/common.php"
-          cp next.php local/blog/posts/2026-12-05-wave-forecast-20261206.php
-          php -l next.php >/dev/null
-          php -d display_errors=stderr local/blog/posts/2026-12-05-wave-forecast-20261206.php > rendered.html
-          curl -fsS --max-time 15 "$web/blog_cms.css" -o common.css
-          cat > validate-layout.py <<'PY'
-          import re, sys
+          ftp "$(printf 'get %s -o old.php\nget %s -o local/blog/common.php\nget %s -o catalogue.json' "$page" "$root/common.php" "$root/articles.json")"
+          fetch "$web/posts/$slug.php" before.html
+          fetch "$web/posts/2026-11-28-wave-forecast-20261129.php" reference.html
+          python3 - <<'PY'
+          import base64, html, json, re, urllib.request
           from pathlib import Path
-          expected=Path("expected-title.txt").read_text()
-          s=Path(sys.argv[1]).read_text()
-          ref=Path("rendered.html").read_text()
-          assert expected in s and "大阪マラソン" in s and "BEST9は保留" in s
-          assert "<h2>出典</h2>" not in s and "2.4m／6.7秒" not in s and "<?php" not in s
-          assert s.lower().count("<body")==1 and s.lower().count("</head>")==1
-          assert s.count('rel="canonical"')==1 and "/blog/blog_cms.css" in s
-          assert 'name="viewport"' in s
-          for part in ("HEADER","FOOTER"):
-              pat=r"<!--KS_SHARED_"+part+r"_BEGIN-->([\s\S]+?)<!--KS_SHARED_"+part+r"_END-->"
-              got=re.findall(pat,s)
-              assert len(got)==1 and len(got[0])>140 and got==re.findall(pat,ref),part
-          assert "<footer" in s.lower()
-          print("RENDER_OK",sys.argv[1],"matched_shared_header_and_footer")
+          slug="2026-12-05-wave-forecast-20261206"
+          s=Path("old.php").read_text()
+          assert s.count("<!--KS_SHARED_HEADER_BEGIN-->")==1 and s.count("<!--KS_SHARED_FOOTER_BEGIN-->")==1
+          ref=Path("reference.html").read_text()
+          cards_base=re.search(r'(<section[^>]*>)(<h2[^>]*>)最新の記事</h2>(<div class="blog-grid"[^>]*>)',ref)
+          assert cards_base and ref.count('class="blog-card"')>=4
+          data=json.loads(Path("catalogue.json").read_bytes())
+          candidates=[]
+          used={slug}
+          for a in data:
+              target=a.get("slug","")
+              if (target in used or a.get("status")!="published" or a.get("category")!="波予報" or not re.fullmatch(r"20[0-9-]+-wave-[a-z0-9-]+",target)):
+                  continue
+              thumb=a.get("thumb","")
+              if not re.fullmatch(r"img/[A-Za-z0-9_-]+\.(?:png|jpg|webp)",thumb):
+                  continue
+              candidates.append(a)
+              used.add(target)
+          assert len(candidates)>=4
+          candidates.sort(key=lambda a:a.get("published_at",""),reverse=True)
+          selected=candidates[:4]
+          e=lambda s:html.escape(s,quote=True)
+          front="https://kansai.rss7.net/blog/"
+          for a in selected:
+              for url in (front+"posts/"+a["slug"]+".php",front+a["thumb"]):
+                  with urllib.request.urlopen(urllib.request.Request(url,method="HEAD"),timeout=10) as res:
+                      assert res.status==200 and res.url==url
+          cards=[]
+          for a in selected:
+              date=e(a.get("date","")); title=e(a["title"])
+              cards.append(f'<a class="blog-card" href="{e(a["slug"])}.php"><img class="blog-thumb" src="../{e(a["thumb"])}" alt="{title}" loading="lazy"><div class="blog-card-body"><div class="blog-meta"><span class="blog-badge hot">波予報</span><span class="blog-badge">{date}</span></div><h3>{title}</h3><p>{e(a.get("excerpt",""))}</p></div></a>')
+          block=cards_base[1].replace("<section ","<section id=\"ks-related-posts\" ",1)+cards_base[2]+"関連記事</h2>"+cards_base[3]+"".join(cards)+"</div></section>"
+          style='<style>@media(max-width:560px){#ks-related-posts .blog-grid{grid-template-columns:1fr!important}}</style>'
+          encoded=base64.b64encode((style+block).encode()).decode()
+          point="echo '<!--KS_SHARED_FOOTER_BEGIN-->'"
+          assert s.count(point)==1 and "KS_RELATED_DEC06" not in s
+          inserted="/* KS_RELATED_DEC06 */\necho base64_decode('"+encoded+"');\n"
+          nextp=s.replace(point,inserted+point,1)
+          assert nextp.replace(inserted,"",1)==s
+          Path("next.php").write_text(nextp)
+          Path("expected-links.json").write_text(json.dumps([x["slug"]+".php" for x in selected]))
+          print("RELATED_CARDS_PREFLIGHT_OK cards=4 links_and_images_http200")
           PY
-          python3 validate-layout.py rendered.html
-          trap 'ftp "rm $sidx" >/dev/null 2>&1 || true; ftp "rm $sfile" >/dev/null 2>&1 || true' EXIT
-          ftp "$(printf 'put next.json -o %s\nput next.php -o %s\nget %s -o stage.json\nget %s -o stage.php' "$sidx" "$sfile" "$sidx" "$sfile")"
-          cmp -s stage.json next.json
-          cmp -s stage.php next.php
-          ftp "$(printf 'get %s -o current.json\nget %s -o current.php' "$idx" "$file")"
-          cmp -s old.json current.json
-          cmp -s old.php current.php
-          ftp "mv $sfile $file"
-          revert_post() { ftp "get $file -o check.php" && cmp -s next.php check.php && ftp "$(printf 'put old.php -o %s\nmv %s %s' "$sfile" "$sfile" "$file")"; }
-          if ! public_get "$web/posts/$slug.php" final.php || ! python3 validate-layout.py final.php; then
-            revert_post || true
-            echo POST_VERIFY_FAILED
-            exit 1
-          fi
-          if ! ftp "get $idx -o before.json" || ! cmp -s old.json before.json || ! ftp "mv $sidx $idx"; then
-            revert_post || true
-            echo CATALOGUE_SWITCH_FAILED
-            exit 1
-          fi
-          if ! public_get "$web/articles.json" final.json || ! cmp -s next.json final.json; then
-            if ftp "get $idx -o check.json" && cmp -s next.json check.json; then
-              ftp "$(printf 'put old.json -o %s\nmv %s %s' "$sidx" "$sidx" "$idx")" && revert_post || true
+          cp next.php "local/blog/posts/$slug.php"
+          php -l next.php >/dev/null
+          php -d display_errors=stderr "local/blog/posts/$slug.php" >preview.html
+          cat > verify-cards.py <<'PY'
+          import json, re, sys
+          from pathlib import Path
+          s=Path(sys.argv[1]).read_text()
+          old=Path("before.html").read_text()
+          m=re.search(r'<section id="ks-related-posts"[^>]*>([\s\S]+?)</section>',s)
+          assert m and s.count('id="ks-related-posts"')==1
+          assert m[1].count('class="blog-card"')==4 and ">関連記事</h2>" in m[1]
+          for h in json.loads(Path("expected-links.json").read_text()):
+              assert m[1].count('href="'+h+'"')==1
+          assert "<h2>出典</h2>" not in s and "2.4m／6.7秒" not in s
+          for key in ("HEADER","FOOTER"):
+              p=r"<!--KS_SHARED_"+key+r"_BEGIN-->([\s\S]+?)<!--KS_SHARED_"+key+r"_END-->"
+              assert re.findall(p,s)==re.findall(p,old) and len(re.findall(p,s))==1
+          article=r"<main\b[^>]*>([\s\S]+?)</main>"
+          assert re.findall(article,s)==re.findall(article,old) and len(re.findall(article,s))==1
+          print("RENDER_RELATED_OK",sys.argv[1])
+          PY
+          python3 verify-cards.py preview.html
+          trap 'ftp "rm $temp" >/dev/null 2>&1 || true' EXIT
+          ftp "$(printf 'put next.php -o %s\nget %s -o staged.php\nget %s -o now.php' "$temp" "$temp" "$page")"
+          cmp -s staged.php next.php
+          cmp -s now.php old.php
+          ftp "mv $temp $page"
+          if ! fetch "$web/posts/$slug.php" live.html || ! python3 verify-cards.py live.html; then
+            if ftp "get $page -o check.php" && cmp -s check.php next.php; then
+              ftp "$(printf 'put old.php -o %s\nmv %s %s' "$temp" "$temp" "$page")"
             fi
-            echo CATALOGUE_VERIFY_FAILED
             exit 1
           fi
-          public_get "$web/index.php" final-index.html
-          grep -Fq "posts/$slug.php" final-index.html
-          echo VERIFIED_ACTUAL_SHARED_KS_LAYOUT_NO_SOURCE_BLOCK
+          echo VERIFIED_FOUR_RELATED_CARDS_BLOG_SHARED_LAYOUT_UNCHANGED
