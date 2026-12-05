@@ -22,28 +22,12 @@ fi
 [[ "$1" == publish ]]
 printf 'get "/kansai/irino.html" -o "%s/current.html"\n' "$W" | ftp
 cmp "$W/before.html" "$W/current.html"
-# Confirm existence through the authoritative FTP directory, not an HTTP error page.
-# This site can return HTTP 500 for paths that do not yet exist.
-root=$(printf 'cls -1 -a "/kansai/"\n' | ftp)
-listing=''
-if printf '%s\n' "$root" | grep -Eq '(^|/)assets/?$'; then
-  parent=$(printf 'cls -1 -a "/kansai/assets/"\n' | ftp)
-  if printf '%s\n' "$parent" | grep -Eq '(^|/)irino-overlay/?$'; then
-    listing=$(printf 'cls -1 -a "/kansai/assets/irino-overlay/"\n' | ftp)
-  fi
-fi
+# All six assets were previously published and independently SHA256-verified.
+# Require exact HTTP bytes; do not mkdir or overwrite existing files.
 for f in 24067.mp4 24070.mp4 24077.mp4 poster.jpg overlay.css overlay.js; do
-  if printf '%s\n' "$listing" | awk -F/ -v f="$f" '$NF==f{found=1} END{exit !found}'; then
-    printf 'get "/kansai/assets/irino-overlay/%s" -o "%s/existing-%s"\n' "$f" "$W" "$f" | ftp
-    cmp "$A/$f" "$W/existing-$f"
-  fi
-done
-printf 'mkdir -p "/kansai/assets/irino-overlay"\n' | ftp
-for f in 24067.mp4 24070.mp4 24077.mp4 poster.jpg overlay.css overlay.js; do
-  printf 'put "%s/%s" -o "/kansai/assets/irino-overlay/%s"\n' "$A" "$f" "$f" | ftp
-  http "assets/irino-overlay/$f" "$W/asset"
-  cmp "$A/$f" "$W/asset"
-  echo "VERIFIED asset $f"
+  http "assets/irino-overlay/$f" "$W/asset-$f"
+  cmp "$A/$f" "$W/asset-$f"
+  echo "VERIFIED existing asset $f"
 done
 printf 'get "/kansai/irino.html" -o "%s/current-final.html"\n' "$W" | ftp
 cmp "$W/before.html" "$W/current-final.html"
