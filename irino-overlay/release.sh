@@ -22,10 +22,21 @@ fi
 [[ "$1" == publish ]]
 printf 'get "/kansai/irino.html" -o "%s/current.html"\n' "$W" | ftp
 cmp "$W/before.html" "$W/current.html"
-# Never replace a pre-existing different public asset.
+# Confirm existence through the authoritative FTP directory, not an HTTP error page.
+# This site can return HTTP 500 for paths that do not yet exist.
+root=$(printf 'cls -1 -a "/kansai/"\n' | ftp)
+listing=''
+if printf '%s\n' "$root" | grep -Eq '(^|/)assets/?$'; then
+  parent=$(printf 'cls -1 -a "/kansai/assets/"\n' | ftp)
+  if printf '%s\n' "$parent" | grep -Eq '(^|/)irino-overlay/?$'; then
+    listing=$(printf 'cls -1 -a "/kansai/assets/irino-overlay/"\n' | ftp)
+  fi
+fi
 for f in 24067.mp4 24070.mp4 24077.mp4 poster.jpg overlay.css overlay.js; do
-  code=$(curl -4 -sSL --retry 2 --max-time 40 -w '%{http_code}' "$SITE/assets/irino-overlay/$f?preflight=$GITHUB_RUN_ID" -o "$W/asset")
-  case "$code" in 200) cmp "$A/$f" "$W/asset";; 404) :;; *) echo "Unexpected asset HTTP $code";exit 1;; esac
+  if printf '%s\n' "$listing" | awk -F/ -v f="$f" '$NF==f{found=1} END{exit !found}'; then
+    printf 'get "/kansai/assets/irino-overlay/%s" -o "%s/existing-asset"\n' "$f" "$W" | ftp
+    cmp "$A/$f" "$W/existing-asset"
+  fi
 done
 printf 'mkdir -p "/kansai/assets/irino-overlay"\n' | ftp
 for f in 24067.mp4 24070.mp4 24077.mp4 poster.jpg overlay.css overlay.js; do
