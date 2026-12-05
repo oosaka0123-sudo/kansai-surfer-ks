@@ -60,6 +60,10 @@ jobs:
           assert not re.match(rb"\s*namespace\b",p[i:]),"unexpected namespace"
           gate=b"""
           /* KS_DEC06_LEGACY_HOLD: single JST day, legacy morning scripted generation only. */
+          if (basename(__FILE__) !== 'auto_wave_today.php') {
+              if (PHP_SAPI !== 'cli') { http_response_code(404); }
+              exit(0);
+          }
           if ((new \\DateTimeImmutable('now', new \\DateTimeZone('Asia/Tokyo')))->format('Y-m-d') === '2026-12-06') {
               if (PHP_SAPI !== 'cli') { http_response_code(503); }
               echo "KS legacy morning blog paused for 2026-12-06 JST.\\n";
@@ -72,11 +76,12 @@ jobs:
           # Simulate both days with only the new gate, never run or make API requests from the original.
           for day,out in (("2026-12-06","skip"),("2026-12-07","pass")):
               g=gate.replace(b"'now'",("'"+day+" 07:01:00'").encode(),1)
-              Path(out+".php").write_bytes(b"<?php"+g+b'\necho "reached original";')
+              Path(out).mkdir()
+              (Path(out)/"auto_wave_today.php").write_bytes(b"<?php"+g+b'\necho "reached original";')
           PY
           php -l guarded.php >/dev/null
-          test "$(php skip.php)" = 'KS legacy morning blog paused for 2026-12-06 JST.'
-          test "$(php pass.php)" = 'reached original'
+          test "$(php skip/auto_wave_today.php)" = 'KS legacy morning blog paused for 2026-12-06 JST.'
+          test "$(php pass/auto_wave_today.php)" = 'reached original'
           echo 'PREFLIGHT_OK_DATE_GUARD_AND_EXACT_SOURCE'
           if test "$APPLY" != true; then exit 0; fi
           # Stage a PHP file, compare remote bytes, then rename atomically over the original.
