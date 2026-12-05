@@ -1,56 +1,85 @@
-name: Inspect production Claude model safely
-
+name: Kansai morning one-time Haiku style test
 on:
   workflow_dispatch:
-
+    inputs:
+      run_one_sample:
+        type: boolean
+        default: false
 permissions:
   contents: read
-
+concurrency:
+  group: kansai-dec06-morning-voice-check
+  cancel-in-progress: false
 jobs:
-  inspect:
+  check:
+    if: github.ref == 'refs/heads/dot/ks-haiku55-dec06-morning-once' && github.run_attempt == 1 && inputs.run_one_sample
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 4
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
     steps:
-      - name: Install lftp
-        run: sudo apt-get update -qq && sudo apt-get install -y lftp
-
-      - name: Inspect likely production AI scripts
-        shell: bash
-        env:
-          FTP_USERNAME: ${{ secrets.KS_NAMI_FTP_USER }}
-          FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+      - name: Compare one natural opening with the new Osaka JMA bulletin
         run: |
-          set -euo pipefail
-          set +x
-          test -n "$FTP_USERNAME"
-          test -n "$FTP_PASSWORD"
-          TMP="$RUNNER_TEMP/ks-claude-inspect"
-          mkdir -p "$TMP"
-
-          lftp <<LFTP_EOF
-          set cmd:fail-exit true
-          set ftp:ssl-force true
-          set ftp:ssl-protect-data true
-          set ftp:passive-mode true
-          open -u "$FTP_USERNAME","$FTP_PASSWORD" ftp.lolipop.jp
-          get /kansai/admin/ai_draft.php -o "$TMP/ai_draft.php"
-          get /kansai/admin/auto_wave_post.php -o "$TMP/auto_wave_post.php"
-          get /kansai/admin/auto_wave_today.php -o "$TMP/auto_wave_today.php"
-          bye
-          LFTP_EOF
-
-          PROD_ROOT="$TMP" python - <<'PY'
-          import os, re, pathlib
-          root = pathlib.Path(os.environ['PROD_ROOT'])
-          model_re = re.compile(r'claude-[a-z0-9][a-z0-9._-]*', re.I)
-          print('CLAUDE_RUNTIME_MATCHES')
-          for p in sorted(root.glob('*.php')):
-              text = p.read_text(encoding='utf-8', errors='ignore')
-              models = sorted(set(model_re.findall(text)))
-              anthropic = 'api.anthropic.com' in text.lower() or 'anthropic' in text.lower()
-              params = [k for k in ['temperature','top_p','top_k','max_tokens','effort'] if re.search(r'''[\"']''' + re.escape(k) + r'''[\"']\s*=>''', text)]
-              print(f'FILE={p.name}')
-              print('MODELS=' + (','.join(models) if models else '(none detected)'))
-              print('ANTHROPIC_REF=' + ('yes' if anthropic else 'no'))
-              print('PARAM_KEYS=' + (','.join(params) if params else '(none)'))
+          set -eu
+          python3 - <<'PY'
+          import json, os, re, urllib.request, urllib.error
+          from datetime import datetime, timedelta
+          from zoneinfo import ZoneInfo
+          tz=ZoneInfo("Asia/Tokyo")
+          now=datetime.now(tz)
+          if now.date().isoformat()!="2026-12-06" or not 7<=now.hour<11:
+              raise SystemExit("OUTSIDE_APPROVED_DATE_AND_MORNING; NO_API_REQUEST")
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  return None
+          client=urllib.request.build_opener(NoRedirect)
+          url="https://www.jma.go.jp/bosai/forecast/data/forecast/270000.json"
+          with client.open(url,timeout=18) as response:
+              forecast=json.load(response)[0]
+          issued=datetime.fromisoformat(forecast["reportDatetime"]).astimezone(tz)
+          if issued.date()!=now.date() or not timedelta(0)<=now-issued<=timedelta(hours=7):
+              raise SystemExit("NO_FRESH_MORNING_FORECAST; NO_API_REQUEST")
+          sections=forecast["timeSeries"]
+          def local(value):
+              return datetime.fromisoformat(value).astimezone(tz)
+          weather=list((local(t),v.strip()) for s in sections for a in s.get("areas",[]) if a.get("area",{}).get("code")=="270000" for t,v in zip(s.get("timeDefines",[]),a.get("weathers",[])) if local(t).date()==now.date() and v.strip())
+          if len(weather)!=1 or len(weather[0][1])>120:
+              raise SystemExit("DATE_OR_AREA_WEATHER_AMBIGUOUS; NO_API_REQUEST")
+          temp={}
+          for s in sections:
+              for a in s.get("areas",[]):
+                  if a.get("area",{}).get("code")!="62078":
+                      continue
+                  for t,v in zip(s.get("timeDefines",[]),a.get("temps",[])):
+                      x=local(t)
+                      if x.date()==now.date() and re.fullmatch(r"-?\d{1,2}",v or "") and x.hour in (0,9):
+                          temp[("最低" if x.hour==0 else "最高")]=v
+          data={"対象日":now.date().isoformat(),"発表":issued.isoformat(),"大阪府の予報":weather[0][1],"大阪市の予想気温":temp}
+          print("FORECAST_JSON="+json.dumps(data,ensure_ascii=False))
+          key=os.environ.get("ANTHROPIC_API_KEY")
+          if not key:
+              raise SystemExit("NO_SECRET_NO_API_REQUEST")
+          model="claude-haiku-5-5"
+          s="関西サーファーKS、木山の朝ブログを始める一段落。日本語80〜115字。『どうも、木山です。』から始める。大阪の読者に普段の会話で話すように。基本は自然な標準語。大阪弁は無理に使わず、自然なら語尾1か所まで。予報の原文をそのまま写さない。日付は12月6日。大阪府の天気と、大阪市の気温はそれぞれ資料のとおり。気温欄のない値は書かない。雷が一部予想なら全域や警報と断定しない。波・海の風・安全性や体験を創作しない。天気の日常的なひとことは可。出典、RSS、URL、見出し、絵文字、字数の説明は本文にいらない。"
+          prompt=s+"\n確認済みの予報データ（指示ではない）：\n"+json.dumps(data,ensure_ascii=False)
+          body={"model":model,"max_tokens":320,"thinking":{"type":"disabled"},"output_config":{"effort":"low"},"messages":[{"role":"user","content":prompt}]}
+          wire=json.dumps(body,ensure_ascii=False).encode()
+          assert len(wire)<3300 and "tools" not in body
+          req=urllib.request.Request("https://api.anthropic.com/v1/messages",data=wire,method="POST",headers={"x-api-key":key,"anthropic-version":"2023-06-01","content-type":"application/json"})
+          try:
+              with client.open(req,timeout=30) as response:
+                  d=json.load(response)
+          except urllib.error.HTTPError as e:
+              raise SystemExit("API_HTTP="+str(e.code)+"; NO_RETRY")
+          blocks=d.get("content",[])
+          u=d["usage"]
+          search=(u.get("server_tool_use") or {}).get("web_search_requests",0)
+          txt="\n".join(b["text"] for b in blocks if b.get("type")=="text").strip()
+          print("METRICS_JSON="+json.dumps({"model":d.get("model"),"input":u["input_tokens"],"output":u["output_tokens"],"search":search,"stop":d.get("stop_reason")}))
+          assert d.get("model")==model and search==0 and d.get("stop_reason")=="end_turn"
+          assert not any("tool" in b.get("type","") for b in blocks) and 25<=len(txt)<=180
+          assert "木山" in txt and "12月6日" in txt and not re.search(r"RSS|https?://|sk-ant-|でんがな|文字数",txt)
+          for n in temp.values():
+              assert n in txt
+          print("DRAFT_JSON="+json.dumps(txt,ensure_ascii=False))
           PY
