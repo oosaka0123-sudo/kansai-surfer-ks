@@ -58,7 +58,7 @@ function ks_next_related(array $items, string $self): string {
             continue;
         }
         $escape = 'ks_next_escape';
-        $cards[] = '<a class="blog-card" href="'.$escape($slug).'.php"><img class="blog-thumb" src="../'.$escape($thumb).'" alt="'.$escape($title).'" loading="lazy"><div class="blog-card-body"><div class="blog-meta"><span class="blog-badge hot">波予報</span><span class="blog-badge">'.$escape($date).'</span></div><h3>'.$escape($title).'</h3></div></a>';
+        $cards[] = '<a class="blog-card" href="'.$escape($slug).'.php"><img class="blog-thumb" src="../'.$escape($thumb).'" alt="'.$escape($title).'" loading="lazy"><div class="blog-card-body"><div class="blog-meta"><span class="blog-badge hot">波予報</span></div><h3>'.$escape($title).'</h3></div></a>';
         if (count($cards) === 4) {
             break;
         }
@@ -123,7 +123,7 @@ function ks_next_page(array $draft, array $related): string {
     if (stripos($head,'</head>') === false) {
         throw new RuntimeException('The shared header head contract changed.');
     }
-    $css = '<style>.ks-next-article,#ks-related-posts{max-width:860px;margin:2rem auto;padding:0 20px;overflow-wrap:anywhere}#ks-related-posts .blog-grid{grid-template-columns:repeat(2,minmax(0,1fr))}@media(max-width:560px){#ks-related-posts .blog-grid{grid-template-columns:1fr}}</style>';
+    $css = '<style>.ks-next-article,#ks-related-posts{max-width:860px;margin:2rem auto;padding:0 20px;overflow-wrap:anywhere}#ks-related-posts .blog-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#ks-related-posts .blog-grid{min-width:0}</style>';
     $head = str_ireplace('</head>', $css.'</head>', $head);
     return (stripos($head,'<html')===false ? '<!doctype html><html lang="ja">' : '').$head.
         (stripos($head,'<body')===false ? '<body>' : '').
