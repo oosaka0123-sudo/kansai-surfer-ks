@@ -1,4 +1,4 @@
-name: Replace only the Dec 6 article Osaka news paragraph
+name: Remove the misleading offshore number list from one Dec 6 article
 on:
   workflow_dispatch:
     inputs:
@@ -18,10 +18,9 @@ jobs:
     env:
       FTP_U: ${{ secrets.KS_NAMI_FTP_USER }}
       FTP_P: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
-      VERIFIED_COPY: 5aSn6Ziq5biC44GMMTLmnIg05pel44Gr55m66KGo44GX44Gf44Go44GT44KN44Gr44KI44KL44Go44CBMjAyN+W5tDLmnIgyOOaXpe+8iOaXpe+8ieOBruWkp+mYquODnuODqeOCveODs+OBq+WQiOOCj+OBm+OBpuOAgeW4guWGheOBruS6pOmAmuimj+WItuOBjOW9k+aXpeOBruacnTfmmYIxNeWIhuOBlOOCjeOBi+OCieWkleaWuTE25pmCMzXliIbjgZTjgo3jgb7jgafooYzjgo/jgozjgovkuojlrprjgafjgZnjgILmranooYzogIXjgoToh6rou6Lou4rjgoLjgrPjg7zjgrnjgpLmqKrliIfjgovjga7jgavliLbpmZDjgYzjgYvjgYvjgovjgZ3jgYbjgarjga7jgafjgIHjgZ3jga7ml6XjgavooZfjgbjlh7rjgovmlrnjga/ml6njgoHjgavntYzot6/jgpLnorroqo3jgZfjgabjgYrjgY/jgajlronlv4PjgafjgZnjgII=
     steps:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
-      - name: Patch the Osaka section and verify existing records independently
+      - name: Patch the single public article and verify remaining records
         shell: bash
         run: |
           set -euo pipefail
@@ -54,52 +53,53 @@ jobs:
           cmp -s pre.json old.json
           cmp -s pre.php old.php
           python3 - <<'PY'
-          import json, os, base64, copy, html
+          import copy, html, json, re
           from pathlib import Path
-          p=base64.b64decode(os.environ["VERIFIED_COPY"]).decode()
-          assert all(x in p for x in ("大阪マラソン","2027年2月28日","交通規制"))
-          assert not any(x in p for x in ("RSS","小中学生","平野区","<","https://"))
           old=Path("old.json").read_bytes()
           src=json.loads(old)
-          matches=[i for i,a in enumerate(src) if a.get("slug")=="2026-12-05-wave-forecast-20261206"]
-          assert len(matches)==1
-          i=matches[0]; before=src[i]; after=copy.deepcopy(before)
-          parts=[s for s in before["body"].split("\n\n") if s.startswith("大阪市平野区では先日、") and "英語スピーチコンテスト" in s]
-          assert len(parts)==1
-          first=parts[0]
-          old_href="https://www.city.osaka.lg.jp/hirano/page/0000693132.html"
-          href="https://www.city.osaka.lg.jp/hodoshiryo/keizaisenryaku/0000691939.html"
-          label="大阪市平野区：公式RSS掲載記事"
-          new_label="大阪市：大阪マラソン2027の交通規制"
-          def update_text(text,old_block,new_block):
-              for x,y in ((old_block,new_block),(old_href,href),(label,new_label)):
-                  assert text.count(x)==1, "unexpected Osaka section"
-                  text=text.replace(x,y,1)
-              return text
-          e=lambda s:html.escape(s,quote=True)
-          old_block="<p>"+e(first)+"</p>"
-          new_block="<p>"+e(p)+"</p>"
-          after["body"]=update_text(before["body"],first,p)
-          after["htmlBody"]=update_text(before["htmlBody"],old_block,new_block)
-          assert "大阪市RSSと" in before["excerpt"]
-          after["excerpt"]=before["excerpt"].replace("大阪市RSSと","大阪マラソンの交通規制と",1)
-          assert set(k for k in before if before[k]!=after[k])=={"body","htmlBody","excerpt"}
+          ids=[i for i,a in enumerate(src) if a.get("slug")=="2026-12-05-wave-forecast-20261206"]
+          assert len(ids)==1
+          i=ids[0]; before=src[i]; after=copy.deepcopy(before)
+          assert "BEST9は保留" in before["htmlBody"] and "大阪マラソン" in before["htmlBody"]
+          summary="各ポイントで実際に割れる波のサイズは、確認できていません。海域全体の波高は浜のサイズとは別なので、地点別の数値や順位は載せません。"
+          heading="各ポイントの波サイズ"
+          start="<h2>朝の波情報・海域別の目安</h2>"
+          end="<h2>海上の注意</h2>"
+          s=before["htmlBody"]
+          assert s.count(start)==1 and s.count(end)==1
+          l=s.index(start)
+          j=s.index(end,l+len(start))
+          old_section=s[l:j]
+          assert old_section.count("<li>")==9 and "2.4m／6.7秒" in old_section and "磯ノ浦" in old_section and "白兎" in old_section
+          after["htmlBody"]=s[:l]+"<h2>"+heading+"</h2><p>"+summary+"</p>"+s[j:]
+          body=before["body"]
+          u=body.index("以下は気象庁の午前9時の海域別参考値")
+          locate="12月5日夜に確認した時点では"
+          assert body.count(locate)==1
+          v=body.index(locate,u)
+          old_body=body[u:v]
+          assert "磯ノ浦" in old_body and "白兎" in old_body
+          after["body"]=body[:u]+summary+"\n\n"+body[v:]
+          after["title"]=before["title"].removesuffix(" 海域別の参考予報")
+          assert after["title"]!=before["title"]
+          after["excerpt"]="12月6日朝の関西の波情報。各浜の波サイズと順位は未確認のため掲載せず、海上の注意と大阪・サーフィンの話題をお伝えします。"
           for k in ("body","htmlBody","excerpt"):
-              assert all(x not in after[k] for x in ("RSS","平野区","英語スピーチコンテスト"))
-          row=lambda o:json.dumps(o,ensure_ascii=False,separators=(",",":")).encode()
+              assert "2.4m／6.7秒" not in after[k] and "2.3m／6.7秒" not in after[k]
+          assert "大阪マラソン" in after["htmlBody"] and "海上強風警報" in after["htmlBody"]
+          assert set(k for k in before if before[k]!=after[k])=={"title","body","htmlBody","excerpt"}
+          row=lambda a:json.dumps(a,ensure_ascii=False,separators=(",",":")).encode()
           assert old.count(row(before))==1
           next_json=old.replace(row(before),row(after),1)
           dst=json.loads(next_json)
-          assert len(dst)==len(src) and all(a==b for j,(a,b) in enumerate(zip(src,dst)) if j!=i)
+          assert len(dst)==len(src) and dst[i]==after and all(a==b for j,(a,b) in enumerate(zip(src,dst)) if j!=i)
           page=Path("old.php").read_bytes().decode("utf-8")
-          assert page.count(before["htmlBody"])==1 and page.count(before["excerpt"])>=1
-          newpage=page.replace(before["htmlBody"],after["htmlBody"],1).replace(before["excerpt"],after["excerpt"])
-          assert all(x not in newpage for x in ("RSS","平野区","英語スピーチコンテスト"))
-          assert "BEST9は保留" in newpage and "浜で割れる波のサイズではありません" in newpage
-          assert page.count("application/ld+json")==newpage.count("application/ld+json")
-          Path("next.json").write_bytes(next_json)
+          assert page.count(before["htmlBody"])==1 and page.count(before["title"])>=1 and page.count(before["excerpt"])>=1
+          newpage=page.replace(before["htmlBody"],after["htmlBody"],1).replace(before["title"],after["title"]).replace(before["excerpt"],after["excerpt"])
+          assert "2.4m／6.7秒" not in newpage and "浜詰・夕日ヶ浦</strong>" not in newpage and "大阪マラソン" in newpage
+          assert "海上強風警報" in newpage and page.count("application/ld+json")==newpage.count("application/ld+json")
           Path("next.php").write_bytes(newpage.encode("utf-8"))
-          print("EDIT_PREFLIGHT_OK records="+str(len(src))+" only_target_fields=body,htmlBody,excerpt")
+          Path("next.json").write_bytes(next_json)
+          print("WAVE_LIST_REMOVAL_PREFLIGHT_OK entries="+str(len(src))+" untouched_other_entries="+str(len(src)-1))
           PY
           trap 'ftp "rm $sidx" >/dev/null 2>&1 || true; ftp "rm $sfile" >/dev/null 2>&1 || true' EXIT
           ftp "$(printf 'put next.json -o %s\nput next.php -o %s\nget %s -o stage.json\nget %s -o stage.php' "$sidx" "$sfile" "$sidx" "$sfile")"
@@ -129,4 +129,4 @@ jobs:
           fi
           public_get "$web/index.php" final-index.html
           grep -Fq "posts/$slug.php" final-index.html
-          echo VERIFIED_ONLY_OSAKA_NEWS_EDIT
+          echo VERIFIED_ONLY_DEC06_WAVE_LIST_REMOVED
