@@ -1,4 +1,4 @@
-name: Add four standard related article cards to the single Dec 6 post
+name: Restore the actual standard compact related article grid
 on:
   workflow_dispatch:
     inputs:
@@ -52,48 +52,46 @@ jobs:
           python3 - <<'PY'
           import base64, html, json, re, urllib.request
           from pathlib import Path
+
           slug="2026-12-05-wave-forecast-20261206"
-          s=Path("old.php").read_text()
-          assert s.count("<!--KS_SHARED_HEADER_BEGIN-->")==1 and s.count("<!--KS_SHARED_FOOTER_BEGIN-->")==1
+          current=Path("old.php").read_text()
           ref=Path("reference.html").read_text()
-          cards_base=re.search(r'(<section[^>]*>)(<h2[^>]*>)最新の記事</h2>(<div class="blog-grid"[^>]*>)',ref)
-          assert cards_base and ref.count('class="blog-card"')>=4
-          data=json.loads(Path("catalogue.json").read_bytes())
-          candidates=[]
-          used={slug}
-          for a in data:
-              target=a.get("slug","")
-              if (target in used or a.get("status")!="published" or a.get("category")!="波予報" or not re.fullmatch(r"20[0-9-]+-wave-[a-z0-9-]+",target)):
-                  continue
-              thumb=a.get("thumb","")
-              if not re.fullmatch(r"img/[A-Za-z0-9_-]+\.(?:png|jpg|webp)",thumb):
-                  continue
-              candidates.append(a)
-              used.add(target)
-          assert len(candidates)>=4
-          candidates.sort(key=lambda a:a.get("published_at",""),reverse=True)
-          selected=candidates[:4]
-          e=lambda s:html.escape(s,quote=True)
+          section=re.search(r'(<section[^>]*>)(<h2[^>]*>)最新の記事</h2>(<div class="blog-grid"[^>]*>)([\s\S]*?)</section>', ref)
+          assert section and "repeat(2,1fr)" in section.group(3)
+          ref_cards=re.findall(r'<a class="blog-card" href="([a-z0-9-]+[.]php)">[\s\S]*?</a>',section.group(4))
+          assert len(ref_cards)==4
+          posts=json.loads(Path("catalogue.json").read_bytes())
+          allowed={a["slug"]+".php":a for a in posts if a.get("status")=="published"}
+          expected=["2026-11-28-wave-forecast-20261129.php"]+ref_cards[:3]
+          assert len(set(expected))==4 and slug+".php" not in expected
+          selected=[]
+          for name in expected:
+              assert name in allowed, "related article not published"
+              selected.append(allowed[name])
           front="https://kansai.rss7.net/blog/"
-          for a in selected:
-              for url in (front+"posts/"+a["slug"]+".php",front+a["thumb"]):
+          e=lambda v:html.escape(str(v),quote=True)
+          cards=[]
+          for x in selected:
+              p=x["slug"]+".php"; thumb=x.get("thumb","")
+              assert re.fullmatch(r"img/[A-Za-z0-9_-]+\.(?:png|jpg|webp)",thumb)
+              for url in (front+"posts/"+p,front+thumb):
                   with urllib.request.urlopen(urllib.request.Request(url,method="HEAD"),timeout=10) as res:
                       assert res.status==200 and res.url==url
-          cards=[]
-          for a in selected:
-              date=e(a.get("date","")); title=e(a["title"])
-              cards.append(f'<a class="blog-card" href="{e(a["slug"])}.php"><img class="blog-thumb" src="../{e(a["thumb"])}" alt="{title}" loading="lazy"><div class="blog-card-body"><div class="blog-meta"><span class="blog-badge hot">波予報</span><span class="blog-badge">{date}</span></div><h3>{title}</h3><p>{e(a.get("excerpt",""))}</p></div></a>')
-          block=cards_base[1].replace("<section ","<section id=\"ks-related-posts\" ",1)+cards_base[2]+"関連記事</h2>"+cards_base[3]+"".join(cards)+"</div></section>"
-          style='<style>@media(max-width:560px){#ks-related-posts .blog-grid{grid-template-columns:1fr!important}}</style>'
-          encoded=base64.b64encode((style+block).encode()).decode()
-          point="echo '<!--KS_SHARED_FOOTER_BEGIN-->'"
-          assert s.count(point)==1 and "KS_RELATED_DEC06" not in s
-          inserted="/* KS_RELATED_DEC06 */\necho base64_decode('"+encoded+"');\n"
-          nextp=s.replace(point,inserted+point,1)
-          assert nextp.replace(inserted,"",1)==s
-          Path("next.php").write_text(nextp)
-          Path("expected-links.json").write_text(json.dumps([x["slug"]+".php" for x in selected]))
-          print("RELATED_CARDS_PREFLIGHT_OK cards=4 links_and_images_http200")
+              t=e(x["title"]); cat=e(x.get("category","波予報")); summary=e(x.get("excerpt",""))
+              cards.append(f'<a class="blog-card" href="{e(p)}"><img class="blog-thumb" src="../{e(thumb)}" alt="{t}" loading="lazy"><div class="blog-card-body"><div class="blog-meta"><span class="blog-badge hot">{cat}</span></div><h3>{t}</h3><p>{summary}</p></div></a>')
+          # Older posts keep the standard two-column block and a single category pill.
+          block=section.group(1).replace("<section ","<section id=\"ks-related-posts\" ",1)+section.group(2)+"関連記事</h2>"+section.group(3)+"".join(cards)+"</div></section>"
+          assert "grid-template-columns:repeat(2,1fr)" in block and "@media" not in block
+          encoded=base64.b64encode(block.encode()).decode()
+          marker=re.compile(r"(/\* KS_RELATED_DEC06 \*/\s*echo base64_decode\(')([A-Za-z0-9+/=]+)('\);)")
+          assert len(marker.findall(current))==1 and "KS_SHARED_HEADER_BEGIN" in current
+          old=base64.b64decode(marker.search(current).group(2)).decode()
+          assert "grid-template-columns:1fr!important" in old and old.count('class="blog-badge"')==4
+          patched=marker.sub(lambda m:m[1]+encoded+m[3],current,count=1)
+          assert marker.sub("RELATED_BLOCK",patched,count=1)==marker.sub("RELATED_BLOCK",current,count=1)
+          Path("next.php").write_bytes(patched.encode())
+          Path("expected-links.json").write_text(json.dumps(expected))
+          print("STANDARD_RELATED_PREFLIGHT_OK four_cards_no_duplicate_dates")
           PY
           cp next.php "local/blog/posts/$slug.php"
           php -l next.php >/dev/null
@@ -106,6 +104,8 @@ jobs:
           m=re.search(r'<section id="ks-related-posts"[^>]*>([\s\S]+?)</section>',s)
           assert m and s.count('id="ks-related-posts"')==1
           assert m[1].count('class="blog-card"')==4 and ">関連記事</h2>" in m[1]
+          assert m[1].count('class="blog-badge hot"')==4 and 'class="blog-badge"' not in m[1]
+          assert 'grid-template-columns:repeat(2,1fr)' in m[1] and '#ks-related-posts .blog-grid{grid-template-columns:1fr!important}' not in s
           for h in json.loads(Path("expected-links.json").read_text()):
               assert m[1].count('href="'+h+'"')==1
           assert "<h2>出典</h2>" not in s and "2.4m／6.7秒" not in s
@@ -128,4 +128,4 @@ jobs:
             fi
             exit 1
           fi
-          echo VERIFIED_FOUR_RELATED_CARDS_BLOG_SHARED_LAYOUT_UNCHANGED
+          echo VERIFIED_STANDARD_RELATED_GRID_NO_DUPLICATE_DATES
