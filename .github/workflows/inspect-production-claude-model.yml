@@ -1,4 +1,4 @@
-name: KS one Haiku 5.5 writing sample without search
+name: KS Haiku 5.5 writing check without search or thinking
 on:
   workflow_dispatch:
     inputs:
@@ -34,7 +34,7 @@ jobs:
           p="""関西サーファーKSのブログに挿す日本語の小欄を、120〜200字程度、2段落で書いてください。1段落目は大阪の話題、2段落目はサーフィン。読者に語りかける自然な短い雑談を1文だけ入れて構いません。次の事実以外を追加しないでください。見出し、Markdown、URL、引用文は出力不要。波の予報、波のサイズ、順位、警報、現在の海の安全性には触れないでください。
           事実1：大阪市公式RSSの12月5日14時掲載。大阪市平野区で小中学生の英語スピーチコンテストが開かれた。開催日や参加人数、参加者の名前は書かない。
           事実2：日本サーフィン連盟は12月12日・13日に京都・大阪支部合同のサーフィン検定を京丹後市で予定。会場は複数候補で、ここでは断定せず、参加者には公式案内での確認を促す。開催決定とは書かない。"""
-          body={"model":model,"max_tokens":512,"output_config":{"effort":"low"},"messages":[{"role":"user","content":p}]}
+          body={"model":model,"max_tokens":512,"thinking":{"type":"disabled"},"output_config":{"effort":"low"},"messages":[{"role":"user","content":p}]}
           wire=json.dumps(body, ensure_ascii=False, separators=(",",":")).encode("utf-8")
           assert len(wire)<=3500 and "tools" not in body and "temperature" not in body
           request=urllib.request.Request("https://api.anthropic.com/v1/messages",data=wire,method="POST",headers={"x-api-key":key,"anthropic-version":"2023-06-01","content-type":"application/json"})
