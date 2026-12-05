@@ -32,8 +32,11 @@ jobs:
           model="claude-haiku-5-5"
           instructions="関西サーファーKSのブログに差し込む編集欄の試作。日本語の本文のみ。事実を増やさない。波予報・安全性は書かない。確認できない会場や開催可否は断定しない。"
           facts="大阪市平野区で小中学生の英語スピーチコンテストが開かれた（大阪市公式RSSに12月5日掲載。開催日・人数は不明）。日本サーフィン連盟の公表では、12月12日・13日に京都・大阪支部合同のサーフィン検定を京丹後市で予定。会場は複数候補、最新案内を確認。"
+          wx="材料：12月6日（日）の大阪府は雨時々くもり。所により明け方から雷を伴う予報。大阪市の最低16℃、最高19℃。新しい天気や波を足さず、予報であることと雷は一部だけとわかるようにする。大阪市の気温は16〜19℃と自然に短くしてよい。"
+          style="大阪出身の50代サーファー木山が、海仲間に気軽に話すブログの最初の一段落。どうも、木山です。から開始。予報原文の『所により明け方から雷を伴うでしょう』は使わず、自分の言葉にする。年齢を本文で言わない。でんがな、極端なコテコテ方言、絵文字、見たことのない実況や自分の体験の創作、出典や文字数注記は禁止。"
           cases=[
-              ("osaka_weather","関西サーファーKSのブログで最初に読む大阪の天気欄。日付を『12月6日（日）』と明記し、自然な日本語2文、80〜125字程度。気象庁・大阪管区気象台の12月5日17時発表：大阪府の12/6は雨時々くもり。所により明け方から雷を伴う予報。大阪（市）の最低16℃、最高19℃。別地域・別日・今日明日という相対表現や未確認の風・服装・波サイズ・降水確率を追加しない。雷は警報と呼ばない。海の状況や安全性と混同しない。ニュースは追加せず、RSSやリンクや字数を本文に出さない。")
+              ("natural",style+"90〜125字。ほぼ標準語に自然な大阪の言い回しを1箇所。傘や出かける前の一言があってよい。"+wx),
+              ("casual",style+"80〜125字。気取らないややくだけた大阪ことば。ラフさは友人への気遣いで出す。『やで』などを連発しない。"+wx)
           ]
           any_error=False
           for name,prompt in cases:
@@ -58,7 +61,7 @@ jobs:
               search=(u.get("server_tool_use") or {}).get("web_search_requests",0)
               t="\n".join(b.get("text","") for b in blocks if b.get("type")=="text").strip()
               valid=d.get("model")==model and search==0 and not any("tool" in b.get("type","") for b in blocks) and d.get("stop_reason")=="end_turn" and len(t)>20
-              valid=valid and all(x in t for x in ("12月6日","雨","雷","16℃","19℃")) and not re.search(r"RSS|警報|大阪マラソン|https?://|文字数",t)
+              valid=valid and all(x in t for x in ("木山","12月6日","雨","雷","16","19")) and "所により明け方から雷を伴うでしょう" not in t and not re.search(r"RSS|でんがな|文字数|https?://",t)
               any_error=any_error or not valid
               assert "sk-ant-" not in t
               print("SAMPLE_JSON="+json.dumps({"name":name,"valid":valid,"model":d.get("model"),"text":t,"stop":d.get("stop_reason"),"input":u["input_tokens"],"output":u["output_tokens"],"cache_read":u.get("cache_read_input_tokens",0),"cache_write":u.get("cache_creation_input_tokens",0),"search":search},ensure_ascii=False))
