@@ -1,0 +1,52 @@
+name: Guarded Irino forecast repair only
+on:
+  pull_request:
+    paths: ['irino-forecast-repair/**', '.github/workflows/deploy-irino-forecast-only.yml']
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [preflight, publish]
+        default: preflight
+        required: true
+      approved_sha:
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('irino-forecast-check-{0}', github.event.pull_request.number) || 'kansai-surfer-production-deploy' }}
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate patch scripts without credentials
+        run: python3 -m py_compile irino-forecast-repair/patch.py irino-forecast-repair/release.py
+      - name: Verify the exact approved main commit
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          APPROVED_SHA: ${{ inputs.approved_sha }}
+        run: |
+          set -eu
+          test "$GITHUB_REF" = refs/heads/main
+          test "$APPROVED_SHA" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$APPROVED_SHA"
+      - name: Operate on Irino only
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          RELEASE_MODE: ${{ inputs.mode }}
+          FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+          FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        run: python3 -E irino-forecast-repair/release.py
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name == 'workflow_dispatch'
+        with:
+          name: irino-forecast-original-html
+          path: irino-release-report/before/
+          if-no-files-found: ignore
+          retention-days: 7
