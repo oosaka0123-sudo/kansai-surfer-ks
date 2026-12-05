@@ -108,7 +108,7 @@ function modelConnectionLabel(){
   return getSlots().some(s=>!s.placeholder)?"公開データ接続":"データ未接続";
 }
 
-function connectionLabel(){const t=source.tide;return modelConnectionLabel()+(t?.status==="partial"||t?.status==="unavailable"?" ／ 推算潮位未取得（"+(t.missing_years||[]).join("・")+"年）":"");}
+function connectionLabel(){const t=source.tide,stale=source.stale_sources||[],stamp=source.updated_at?new Date(source.updated_at).toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit'}):'';return (stale.length?'前回データ（'+stale.map(x=>x==='marine'?'波':'風').join('・')+'）／ ':'')+modelConnectionLabel()+(stamp?' ／ 取得 '+stamp:'')+(t?.status==="partial"||t?.status==="unavailable"?" ／ 推算潮位未取得（"+(t.missing_years||[]).join("・")+"年）":"");}
 
 // 島根の時間別UI。元データのない時刻は生成しない。
 function compactSlots(){
@@ -576,7 +576,7 @@ loadSource().then(data=>{
     const changed=compactClockDate!==null&&compactClockDate!==nowDate;
     compactClockDate=nowDate;
     if(changed)compactSelected=null;
-    if(changed||Date.now()-lastReload>=15*60000)void refreshData();
+    if(changed||Date.now()-lastReload>=((source.status!=='model_only'||source.stale_sources?.length)?60000:14*60000))void refreshData();
     if(compactDay!==0&&!changed)return;
     compactPreserveScroll=!changed;
     try{renderGrid();}finally{compactPreserveScroll=false;}
