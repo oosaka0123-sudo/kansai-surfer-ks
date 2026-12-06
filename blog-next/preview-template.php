@@ -36,6 +36,30 @@ function ks_next_day($value): string {
     return $value;
 }
 
+
+/** Only editorial metadata may supply a time. Never substitute the render time or file mtime. */
+function ks_next_editorial_datetime($value): ?DateTimeImmutable {
+    if (!is_string($value) || !preg_match('/\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-](?:0\d|1[0-4]):[0-5]\d)\z/D', $value)) {
+        return null;
+    }
+    $canonical = substr($value,-1) === 'Z' ? substr($value,0,-1).'+00:00' : $value;
+    $result = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:sP', $canonical);
+    return $result && $result->format('Y-m-d\TH:i:sP') === $canonical ? $result : null;
+}
+
+function ks_next_timestamp(array $draft, string $legacyDate): string {
+    $published = ks_next_editorial_datetime($draft['published_at'] ?? null);
+    $modified = ks_next_editorial_datetime($draft['updated_at'] ?? null);
+    $timestamp = $modified && (!$published || $modified >= $published) ? $modified : $published;
+    if ($timestamp) {
+        $jst = $timestamp->setTimezone(new DateTimeZone('Asia/Tokyo'));
+        return '<span>最終更新：<time datetime="'.ks_next_escape($jst->format(DATE_ATOM)).'">'.
+            ks_next_escape($jst->format('n/j H:i')).'（JST）</time></span>';
+    }
+    $date = isset($draft['published_date']) ? ks_next_day($draft['published_date']) : $legacyDate;
+    return '<time datetime="'.ks_next_escape($date).'">'.ks_next_escape(str_replace('-', '.', $date)).'</time>';
+}
+
 function ks_next_related(array $items, string $self): string {
     $seen = [$self => true];
     $cards = [];
@@ -103,7 +127,7 @@ function ks_next_article(array $draft, array $related): string {
     if ($alert !== '') {
         $blocks[] = '<p class="ks-next-alert">'.ks_next_escape($alert).'</p>';
     }
-    return '<main class="article-wrap ks-next-article"><p class="blog-meta"><time datetime="'.ks_next_escape($date).'">'.ks_next_escape(str_replace('-', '.', $date)).'</time></p><article><h1>'.ks_next_escape($title).'</h1>'.implode('', $blocks).'</article></main>'.ks_next_related($related,$slug);
+    return '<main class="article-wrap ks-next-article"><p class="blog-meta ks-next-timestamp">'.ks_next_timestamp($draft, $date).'</p><article><h1>'.ks_next_escape($title).'</h1>'.implode('', $blocks).'</article></main>'.ks_next_related($related,$slug);
 }
 
 function ks_next_capture(string $fn, ...$args): string {
