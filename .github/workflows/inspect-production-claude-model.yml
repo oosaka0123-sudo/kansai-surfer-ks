@@ -1,56 +1,118 @@
-name: Inspect production Claude model safely
-
+name: Verify Kansai blog article update timestamp
 on:
   workflow_dispatch:
-
+    inputs:
+      apply:
+        type: boolean
+        default: false
 permissions:
   contents: read
-
+concurrency:
+  group: ks-blog-one-article-20261206
+  cancel-in-progress: false
 jobs:
-  inspect:
+  cards:
+    if: github.ref == 'refs/heads/dot/ks-dec06-article-timestamp' && github.run_attempt == 1
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
+    env:
+      APPLY: ${{ inputs.apply }}
+      FTP_U: ${{ secrets.KS_NAMI_FTP_USER }}
+      FTP_P: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
     steps:
-      - name: Install lftp
-        run: sudo apt-get update -qq && sudo apt-get install -y lftp
-
-      - name: Inspect likely production AI scripts
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp php-cli
+      - name: Update only the verified timestamp of this post
         shell: bash
-        env:
-          FTP_USERNAME: ${{ secrets.KS_NAMI_FTP_USER }}
-          FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
         run: |
           set -euo pipefail
           set +x
-          test -n "$FTP_USERNAME"
-          test -n "$FTP_PASSWORD"
-          TMP="$RUNNER_TEMP/ks-claude-inspect"
-          mkdir -p "$TMP"
-
-          lftp <<LFTP_EOF
+          cd "$(mktemp -d)"
+          test -n "$FTP_U"; test -n "$FTP_P"
+          slug=2026-12-05-wave-forecast-20261206
+          root=/kansai/blog
+          page=$root/posts/$slug.php
+          temp=$root/posts/.ks-timestamp-$GITHUB_RUN_ID.txt
+          web=https://kansai.rss7.net/blog
+          ftp() {
+            lftp >/dev/null <<EOF
           set cmd:fail-exit true
+          set net:max-retries 1
+          set net:timeout 12
           set ftp:ssl-force true
           set ftp:ssl-protect-data true
-          set ftp:passive-mode true
-          open -u "$FTP_USERNAME","$FTP_PASSWORD" ftp.lolipop.jp
-          get /kansai/admin/ai_draft.php -o "$TMP/ai_draft.php"
-          get /kansai/admin/auto_wave_post.php -o "$TMP/auto_wave_post.php"
-          get /kansai/admin/auto_wave_today.php -o "$TMP/auto_wave_today.php"
+          open -u "$FTP_U","$FTP_P" ftp.lolipop.jp
+          $1
           bye
-          LFTP_EOF
+          EOF
+          }
+          fetch() { curl -fsS --retry 1 --max-time 16 -H 'Cache-Control: no-cache' "$1?relatedcheck=$GITHUB_RUN_ID-$2" -o "$2"; }
+          mkdir -p local/blog/posts
+          ftp "$(printf 'get %s -o old.php\nget %s -o local/blog/common.php' "$page" "$root/common.php")"
+          fetch "$web/posts/$slug.php" before.html
+          python3 - <<'PY'
+          import base64, datetime, json, re
+          from pathlib import Path
 
-          PROD_ROOT="$TMP" python - <<'PY'
-          import os, re, pathlib
-          root = pathlib.Path(os.environ['PROD_ROOT'])
-          model_re = re.compile(r'claude-[a-z0-9][a-z0-9._-]*', re.I)
-          print('CLAUDE_RUNTIME_MATCHES')
-          for p in sorted(root.glob('*.php')):
-              text = p.read_text(encoding='utf-8', errors='ignore')
-              models = sorted(set(model_re.findall(text)))
-              anthropic = 'api.anthropic.com' in text.lower() or 'anthropic' in text.lower()
-              params = [k for k in ['temperature','top_p','top_k','max_tokens','effort'] if re.search(r'''[\"']''' + re.escape(k) + r'''[\"']\s*=>''', text)]
-              print(f'FILE={p.name}')
-              print('MODELS=' + (','.join(models) if models else '(none detected)'))
-              print('ANTHROPIC_REF=' + ('yes' if anthropic else 'no'))
-              print('PARAM_KEYS=' + (','.join(params) if params else '(none)'))
+          before=Path("before.html").read_text()
+          posts=[json.loads(j) for j in re.findall(r'<script type="application/ld\+json">(.*?)</script>',before,re.S)]
+          posts=[p for p in posts if p.get('@type')=='BlogPosting']
+          assert len(posts)==1
+          pub=posts[0].get('datePublished')
+          assert pub=='2026-12-05T23:04:29+09:00'
+          ts=posts[0].get('dateModified') or pub
+          assert re.fullmatch(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2})',ts)
+          jst=datetime.timezone(datetime.timedelta(hours=9))
+          d=datetime.datetime.fromisoformat(ts).astimezone(jst)
+          assert d>=datetime.datetime.fromisoformat(pub)
+          old='<p class="ks-dec06-date"><time datetime="2026-12-05">2026.12.05</time>\u3000\u6ce2\u4e88\u5831</p>'
+          new=(f'<p class="ks-dec06-date" style="display:flex;flex-wrap:wrap;column-gap:1em">'
+               f'<span>\u6700\u7d42\u66f4\u65b0\uff1a<time datetime="{d.isoformat()}">{d.month}/{d.day} {d:%H:%M}\uff08JST\uff09</time></span>'
+               f'<span>\u6ce2\u4e88\u5831</span></p>')
+          assert before.count(old)==1
+          src=Path("old.php").read_bytes()
+          oldb,newb=old.encode(),new.encode()
+          n=src.count(oldb)
+          def patch_blob(m):
+              global n
+              raw=base64.b64decode(m[2],validate=True)
+              count=raw.count(oldb)
+              n+=count
+              return m[1]+base64.b64encode(raw.replace(oldb,newb))+m[3] if count else m[0]
+          out=re.sub(rb"(base64_decode\(\s*['\"])([A-Za-z0-9+/=]+)(['\"]\s*\))",patch_blob,src).replace(oldb,newb)
+          assert n==1, 'No unique marker in one approved post'
+          assert out!=src
+          Path("next.php").write_bytes(out)
+          Path("old-fragment").write_text(old)
+          Path("new-fragment").write_text(new)
+          print('ARTICLE_TIMESTAMP_PREFLIGHT_OK',d.isoformat())
           PY
+          cp next.php "local/blog/posts/$slug.php"
+          php -l next.php >/dev/null
+          php -d display_errors=stderr "local/blog/posts/$slug.php" >preview.html
+          cat >verify.py <<'PY'
+          import re,sys
+          from pathlib import Path
+          before=Path('before.html').read_text()
+          current=Path(sys.argv[1]).read_text()
+          old=Path('old-fragment').read_text()
+          new=Path('new-fragment').read_text()
+          assert current.count(new)==1
+          assert current.index(new)<current.index('<h1',current.index(new))
+          assert current.replace(new,old)==before, 'Rendered response changed outside timestamp'
+          assert current.count('class="blog-card"')==4
+          print('ARTICLE_TIMESTAMP_RENDER_OK',sys.argv[1])
+          PY
+          python3 verify.py preview.html
+          if [[ "$APPLY" != true ]]; then exit 0; fi
+          trap 'ftp "rm $temp" >/dev/null 2>&1 || true' EXIT
+          ftp "$(printf 'put next.php -o %s\nget %s -o staged.php\nget %s -o now.php' "$temp" "$temp" "$page")"
+          cmp -s staged.php next.php
+          cmp -s now.php old.php
+          ftp "mv $temp $page"
+          if ! fetch "$web/posts/$slug.php" live.html || ! python3 verify.py live.html; then
+            if ftp "get $page -o check.php" && cmp -s check.php next.php; then
+              ftp "$(printf 'put old.php -o %s\nmv %s %s' "$temp" "$temp" "$page")"
+            fi
+            exit 1
+          fi
+          echo VERIFIED_LIVE_ARTICLE_TIMESTAMP_ONLY
