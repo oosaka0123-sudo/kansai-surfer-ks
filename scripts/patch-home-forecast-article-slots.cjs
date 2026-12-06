@@ -16,13 +16,12 @@ const next = String.raw`    // Never show an old issue as today's forecast or a 
         if (!dated || liveDate !== dated[1]) return false;
         const targetDate = dated[3] ? [dated[3], dated[4], dated[5]].join('-') : dated[1];
         if (targetDate !== target) return false;
-        // A known legacy morning issue had a forecast slug. Trust an explicit morning title
-        // only when its headline date also matches the target date.
-        const [year, month, day] = target.split('-').map(Number);
-        const morningTitle = title.startsWith(month + '月' + day + '日') &&
-          /^(?:\d+月\d+日)(?:[（(][^）)]*[）)])?\s*(?:朝の波情報|朝の波予報)/.test(title);
-        if (kind === 'today') return (dated[2] === 'today' && dated[1] === target) || morningTitle;
-        return dated[2] === 'forecast' && dated[1] === dayAt(0) && !morningTitle;
+        // One published morning issue used a forecast slug. Do not infer an issue's
+        // slot from its headline: a legitimate evening issue can say "朝の波情報".
+        const legacyMorning = slug === '2026-12-05-wave-forecast-20261206' &&
+          title === '12月6日（日）朝の波情報｜関西サーファーKS';
+        if (kind === 'today') return (dated[2] === 'today' && dated[1] === target) || legacyMorning;
+        return dated[2] === 'forecast' && dated[1] === dayAt(0) && !legacyMorning;
       }) || null;
     };
     const todayArticle = selectIssue('today', dayAt(0));
@@ -52,20 +51,22 @@ function patch(html) {
   return output;
 }
 function selfTest() {
-  class Fixed extends Date { static now() { return Date.parse('2026-12-06T16:20:00Z'); } }
   const a = (slug, title, date) => ({slug, title, date});
-  const morning = a('2026-12-06-wave-forecast-20261207', '12月7日（月）朝の波情報｜関西', '2026.12.06');
-  const evening = a('2026-12-07-wave-forecast-20261208', '12月8日（火）関西の波予報', '2026.12.07');
+  const morning = a('2026-12-05-wave-forecast-20261206', '12月6日（日）朝の波情報｜関西サーファーKS', '2026.12.05');
+  const evening = a('2026-12-06-wave-forecast-20261207', '12月7日（月）朝の波情報｜関西', '2026.12.06');
   const stale = a('2026-11-28-wave-today', '古い朝刊', '2026.11.28');
-  const wrong = a('2026-12-07-wave-forecast-20261208', '12月8日（火）朝の波情報', '2026.12.07');
   const native = a('2026-12-07-wave-today', '今日の波情報', '2026.12.07');
-  const run = published => vm.runInNewContext(replacement + '\n[todayArticle, tomorrowArticle]', {Date:Fixed,published});
-  assert.equal(run([stale, wrong, morning, evening])[0], morning);
-  assert.equal(run([stale, wrong, morning, evening])[1], evening);
-  assert.equal(run([stale, wrong])[0], null);
-  assert.equal(run([stale, wrong])[1], null);
-  assert.equal(run([native])[0], native);
-  assert.equal(run([{...evening,date:'2026.12.06'}])[1], null);
+  const run = (published, now = '2026-12-06T14:59:00Z') => {
+    class Fixed extends Date { static now() { return Date.parse(now); } }
+    return vm.runInNewContext(replacement + '\n[todayArticle, tomorrowArticle]', {Date:Fixed,published});
+  };
+  assert.equal(run([stale, morning, evening])[0], morning);
+  assert.equal(run([stale, morning, evening])[1], evening);
+  assert.equal(run([stale, morning], '2026-12-05T14:59:00Z')[1], null);
+  assert.equal(run([stale, evening], '2026-12-06T15:00:00Z')[0], null);
+  assert.equal(run([stale, evening], '2026-12-06T15:00:00Z')[1], null);
+  assert.equal(run([evening, native], '2026-12-06T15:00:00Z')[0], native);
+  assert.equal(run([{...evening,date:'2026.12.05'}])[1], null);
 }
 selfTest();
 if (process.argv.length === 4) {
