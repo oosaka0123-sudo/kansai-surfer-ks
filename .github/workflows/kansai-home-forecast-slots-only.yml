@@ -1,0 +1,50 @@
+name: Kansai forecast cards only (manual)
+on:
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: SHA-256 of the reviewed, currently public index.html
+        required: true
+        type: string
+      publish:
+        description: Publish only /kansai/index.html after all checks and backup
+        default: false
+        type: boolean
+permissions:
+  contents: read
+concurrency:
+  group: kansai-surfer-production-deploy
+  cancel-in-progress: false
+jobs:
+  homepage:
+    if: github.repository == 'oosaka0123-sudo/kansai-surfer-ks' && github.ref == 'refs/heads/main' && github.actor == 'oosaka0123-sudo'
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    env:
+      EXPECTED_SHA: ${{ inputs.expected_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check tools and patch tests
+        run: |
+          python3 -m py_compile scripts/publish-home-forecast-slots.py
+          node scripts/patch-home-forecast-article-slots.cjs
+      - name: Read, verify, and prepare the one-file candidate
+        env:
+          KS_FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+          KS_FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        run: python3 scripts/publish-home-forecast-slots.py prepare
+      - name: Save original public homepage before any write
+        uses: actions/upload-artifact@v4
+        with:
+          name: kansai-index-before-${{ github.run_id }}
+          path: ${{ runner.temp }}/ks-home-slots/index.before.html
+          if-no-files-found: error
+          retention-days: 14
+      - name: Publish exactly index.html and verify both public routes
+        if: inputs.publish == true
+        env:
+          KS_FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+          KS_FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        run: python3 scripts/publish-home-forecast-slots.py publish
