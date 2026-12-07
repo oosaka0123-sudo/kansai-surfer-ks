@@ -43,7 +43,17 @@ function patch(html) {
       !prior.includes('const tomorrowArticle = published.find(') ||
       prior.split(/\r?\n/).length > 18) throw new Error('Unexpected existing selector');
   const eol = prior.includes('\r\n') ? '\r\n' : '\n';
-  const output = html.slice(0, begin) + replacement.replace(/\n/g, eol) + eol + eol + html.slice(end);
+  let output = html.slice(0, begin) + replacement.replace(/\n/g, eol) + eol + eol + html.slice(end);
+  // Missing issues use plain, non-clickable copy, without promising a daily publishing time.
+  for (const [variable, label, title, desc, newLabel, newTitle, newDesc] of [
+    ['todayArticle','今日の波情報｜毎朝7:00更新','今日の波情報','今朝の各スポット波状況をまとめています。','今日の波情報','今日の記事はまだありません','各ポイントの波情報はページ上部から確認できます。'],
+    ['tomorrowArticle','明日の予想｜毎日17:00更新','明日の波予想','明日の波予想をチェック。週末・遠征前の参考にどうぞ。','明日の予想','明日の記事はまだありません','公開されたら、この枠に表示します。'],
+  ]) {
+    const before = [variable, label, title, desc].map((v,i)=>i ? "'" + v + "'" : v).join(', ');
+    const after = [variable, variable + " ? '" + label + "' : '" + newLabel + "'", "'" + newTitle + "'", "'" + newDesc + "'"].join(', ');
+    if (output.split(before).length !== 2) throw new Error('Unexpected article card labels: ' + variable);
+    output = output.replace(before, after);
+  }
   const blocks = [...output.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)]
     .filter(m => m[1].includes('async function loadArticles()'));
   assert.equal(blocks.length, 1);
