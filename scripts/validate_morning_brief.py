@@ -297,7 +297,7 @@ def validate(data, mode="preview"):
 
     return errors
 
-def validate_draft(article, target, slot):
+def validate_draft(article, target, slot, brief):
     """Read-only check of a CMS-format draft before handoff; never save/publish."""
     if not isinstance(article, dict):
         return ["draft must be an object"]
@@ -306,6 +306,10 @@ def validate_draft(article, target, slot):
     kind = "forecast" if offset else "today"
     expected_slug = f"{issue.isoformat()}-wave-{kind}-{target:%Y%m%d}"
     errors = []
+    if brief.get("date") != target.isoformat():
+        errors.append("brief date must match the draft target date")
+    if brief.get("weekday") != "月火水木金土日"[target.weekday()]:
+        errors.append("brief weekday must match the draft target date")
     if article.get("status") != "draft":
         errors.append("status must be draft")
     if article.get("slug") != expected_slug:
@@ -317,6 +321,11 @@ def validate_draft(article, target, slot):
         if not isinstance(value, str) or not value.strip():
             errors.append(f"{key} must be nonempty text")
             continue
+        if not brief.get("ranking") and re.search(
+            r"(?:第\s*[1-9１-９][0-9０-９]*\s*位|(?:^|\n)\s*[1-9１-９][0-9０-９]*\s*位)",
+            value, flags=re.IGNORECASE,
+        ):
+            errors.append(f"{key}: rank wording requires a ranking in the brief")
         # Compare an explicitly written weekday with the Gregorian date.
         for match in re.finditer(
             r"(?<!\d)(\d{1,2})(?:月|/)(\d{1,2})日?\s*[（(]([月火水木金土日])(?:曜(?:日)?)?[）)]",
@@ -498,15 +507,20 @@ def self_test(base):
               "date":"2026.12.08", "title":"12月9日（水）朝の波見通し",
               "excerpt":"風の予報です。", "body":"出発前に海を確認しておきたいところです。"}
     target = date(2026, 12, 9)
-    assert not validate_draft(sample, target, "evening")
-    assert validate_draft(sample, target, "morning")
-    assert validate_draft({**sample, "status":"published"}, target, "evening")
-    assert validate_draft({**sample, "title":"12/9（日）の波"}, target, "evening")
-    assert validate_draft({**sample, "body":"5時半前に磯ノ浦へチェックに出かけてきました。"}, target, "evening")
+    brief = {"date":"2026-12-09", "weekday":"水", "ranking":[]}
+    assert not validate_draft(sample, target, "evening", brief)
+    assert validate_draft(sample, target, "morning", brief)
+    assert validate_draft({**sample, "status":"published"}, target, "evening", brief)
+    assert validate_draft({**sample, "title":"12/9（日）の波"}, target, "evening", brief)
+    assert validate_draft({**sample, "body":"5時半前に磯ノ浦へチェックに出かけてきました。"}, target, "evening", brief)
     assert not validate_draft({**sample, "slug":"2026-12-31-wave-forecast-20270101",
                               "date":"2026.12.31", "title":"1月1日（金）朝の波見通し",
-                              "body":"12月31日（木）時点の予報です。"}, date(2027, 1, 1), "evening")
-    print("CMS draft self-tests passed (6 cases)")
+                              "body":"12月31日（木）時点の予報です。"}, date(2027, 1, 1), "evening",
+                             {"date":"2027-01-01", "weekday":"金"})
+    assert any("brief date" in err for err in validate_draft(sample, target, "evening", {**brief, "date":"2026-12-08"}))
+    assert any("brief weekday" in err for err in validate_draft(sample, target, "evening", {**brief, "weekday":"日"}))
+    assert any("rank wording" in err for err in validate_draft({**sample, "body":"候補を見る\n1位 磯ノ浦"}, target, "evening", brief))
+    print("CMS draft self-tests passed (9 cases)")
     print(f"Morning brief negative self-tests passed ({len(cases)} cases)")
     print("Morning brief production-mode gate self-test passed")
 
@@ -533,7 +547,7 @@ def main():
     print("Morning brief validation passed")
     if args.draft_article:
         draft = json.loads(args.draft_article.read_text(encoding="utf-8"))
-        draft_errors = validate_draft(draft, args.target_date, args.slot)
+        draft_errors = validate_draft(draft, args.target_date, args.slot, data)
         for error in draft_errors:
             print(f"- {error}")
         if draft_errors:
