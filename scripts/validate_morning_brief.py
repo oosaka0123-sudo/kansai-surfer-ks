@@ -297,6 +297,48 @@ def validate(data, mode="preview"):
 
     return errors
 
+def validate_draft(article, target, slot):
+    """Read-only check of a CMS-format draft before handoff; never save/publish."""
+    if not isinstance(article, dict):
+        return ["draft must be an object"]
+    offset = 1 if slot == "evening" else 0
+    issue = target.fromordinal(target.toordinal() - offset)
+    kind = "forecast" if offset else "today"
+    expected_slug = f"{issue.isoformat()}-wave-{kind}-{target:%Y%m%d}"
+    errors = []
+    if article.get("status") != "draft":
+        errors.append("status must be draft")
+    if article.get("slug") != expected_slug:
+        errors.append(f"slug must be {expected_slug}")
+    if article.get("date") != issue.strftime("%Y.%m.%d"):
+        errors.append("CMS date must match the issue date in JST")
+    for key in ("title", "excerpt", "body"):
+        value = article.get(key)
+        if not isinstance(value, str) or not value.strip():
+            errors.append(f"{key} must be nonempty text")
+            continue
+        # Compare an explicitly written weekday with the Gregorian date.
+        for match in re.finditer(
+            r"(?<!\d)(\d{1,2})(?:月|/)(\d{1,2})日?\s*[（(]([月火水木金土日])(?:曜(?:日)?)?[）)]",
+            value,
+        ):
+            month, day, weekday = match.groups()
+            try:
+                shown = date(target.year, int(month), int(day))
+                # Handle New Year's Eve issues targeting January 1.
+                if (int(month), int(day)) == (issue.month, issue.day):
+                    shown = issue
+                expected = "月火水木金土日"[shown.weekday()]
+            except ValueError:
+                expected = None
+            if weekday != expected:
+                errors.append(f"{key}: invalid weekday for {month}/{day}")
+        if any(phrase in value for phrase in BANNED_PHRASES) or any(
+            pattern.search(value) for pattern in BANNED_PATTERNS
+        ) or re.search(r"(?:波|海|磯ノ浦|現地).{0,20}(?:チェックに出かけてき|見に行ってき|見てきました)", value):
+            errors.append(f"{key}: first-person field claim requires editorial review")
+    return errors
+
 def self_test(base):
     cases = []
 
@@ -451,6 +493,20 @@ def self_test(base):
     if not any("verified=true" in e for e in validate(bad_production, mode="production")):
         raise SystemExit("production verified gate self-test failed")
 
+
+    sample = {"status":"draft", "slug":"2026-12-08-wave-forecast-20261209",
+              "date":"2026.12.08", "title":"12月9日（水）朝の波見通し",
+              "excerpt":"風の予報です。", "body":"出発前に海を確認しておきたいところです。"}
+    target = date(2026, 12, 9)
+    assert not validate_draft(sample, target, "evening")
+    assert validate_draft(sample, target, "morning")
+    assert validate_draft({**sample, "status":"published"}, target, "evening")
+    assert validate_draft({**sample, "title":"12/9（日）の波"}, target, "evening")
+    assert validate_draft({**sample, "body":"5時半前に磯ノ浦へチェックに出かけてきました。"}, target, "evening")
+    assert not validate_draft({**sample, "slug":"2026-12-31-wave-forecast-20270101",
+                              "date":"2026.12.31", "title":"1月1日（金）朝の波見通し",
+                              "body":"12月31日（木）時点の予報です。"}, date(2027, 1, 1), "evening")
+    print("CMS draft self-tests passed (6 cases)")
     print(f"Morning brief negative self-tests passed ({len(cases)} cases)")
     print("Morning brief production-mode gate self-test passed")
 
@@ -459,7 +515,13 @@ def main():
     parser.add_argument("--self-test", action="store_true")
     parser.add_argument("--mode", choices=("preview", "production"), default="preview")
     parser.add_argument("--file", type=Path, default=DATA)
+    parser.add_argument("--draft-article", type=Path, help="also validate a local CMS-format draft; never writes")
+    parser.add_argument("--target-date", type=date.fromisoformat, help="draft target date (JST)")
+    parser.add_argument("--slot", choices=("morning", "evening"), help="draft issue slot")
     args = parser.parse_args()
+    draft_flags = (args.draft_article, args.target_date, args.slot)
+    if any(draft_flags) and not all(draft_flags):
+        parser.error("--draft-article, --target-date and --slot must be used together")
 
     data = json.loads(args.file.read_text(encoding="utf-8"))
     errors = validate(data, mode=args.mode)
@@ -469,6 +531,14 @@ def main():
             print(f"- {error}")
         raise SystemExit(1)
     print("Morning brief validation passed")
+    if args.draft_article:
+        draft = json.loads(args.draft_article.read_text(encoding="utf-8"))
+        draft_errors = validate_draft(draft, args.target_date, args.slot)
+        for error in draft_errors:
+            print(f"- {error}")
+        if draft_errors:
+            raise SystemExit(1)
+        print("CMS draft format checks passed (does not verify wave claims or publish)")
     if args.self_test:
         self_test(data)
 
