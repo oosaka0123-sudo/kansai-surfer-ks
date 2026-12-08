@@ -24,20 +24,30 @@ jobs:
       - name: Validate audit tools
         run: node --test tests/forecast-accuracy-audit.test.cjs tests/amedas-wind-audit.test.cjs
       - name: Prepare target
+        id: target
         env:
           EVENT_NAME: ${{ github.event_name }}
         run: |
           mkdir -p audit-output
           hour=$(TZ=Asia/Tokyo date +%H%M)
+          # GitHub may start scheduled runs hours late. A late run never audits
+          # and ends as "監査未実施" instead of failing.
           if [ "$EVENT_NAME" = schedule ] && { [ "$hour" -lt 1100 ] || [ "$hour" -gt 1500 ]; }; then
-            echo 'Scheduled run outside 11:00-15:00 JST'; exit 1
+            printf '{"status":"not_audited","reason":"github_schedule_delay_outside_window","audit_performed":false,"observed_jst":"%s","target_date":"%s"}\n' "$(TZ=Asia/Tokyo date +%Y-%m-%dT%H:%M:%S%z)" "$(TZ=Asia/Tokyo date +%F)" > audit-output/status.json
+            echo "::warning::監査未実施 (not audited): started $hour JST, outside 11:00-15:00 JST."
+            echo "### 監査未実施 (not audited): scheduled run started $hour JST, outside 11:00-15:00 JST." >> "$GITHUB_STEP_SUMMARY"
+            echo "skipped=true" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
+          echo "skipped=false" >> "$GITHUB_OUTPUT"
           echo "TARGET_DATE=$(TZ=Asia/Tokyo date +%F)" >> "$GITHUB_ENV"
       - name: Collect independent station wind
         id: observations
+        if: steps.target.outputs.skipped != 'true'
         run: node scripts/amedas-wind-audit.cjs capture audit-output/wind.json "$TARGET_DATE"
       - name: Find preceding scheduled evening forecast
         id: preceding
+        if: steps.target.outputs.skipped != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -74,14 +84,16 @@ jobs:
           name: ks-forecast-schedule-${{ steps.preceding.outputs.run_id }}-${{ steps.preceding.outputs.attempt }}
           path: audit-output/forecast
       - name: Compare only matching frozen forecast
+        if: steps.target.outputs.skipped != 'true'
         env:
           RUN_ID: ${{ steps.preceding.outputs.run_id }}
           EVENT_NAME: ${{ github.event_name }}
         run: |
           if [ -z "$RUN_ID" ]; then
-            printf '{"status":"missing_previous_scheduled_forecast","target_date":"%s"}\n' "$TARGET_DATE" > audit-output/status.json
-            echo 'No matching scheduled snapshot. Never substitute current forecast.'
-            if [ "$EVENT_NAME" = schedule ]; then exit 1; fi
+            # The health check reports why the evening forecast is missing.
+            printf '{"status":"not_audited","reason":"missing_previous_scheduled_forecast","audit_performed":false,"target_date":"%s"}\n' "$TARGET_DATE" > audit-output/status.json
+            echo "::warning::監査未実施 (not audited): no in-window scheduled evening forecast for $TARGET_DATE. Never substitute current forecast."
+            echo "### 監査未実施 (not audited): no in-window scheduled evening forecast for $TARGET_DATE." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           node -e 'const s=require("./audit-output/forecast/snapshot.json"); const t=new Date(Date.parse(s.captured_at)+32400000).toISOString(); const prev=new Date(Date.parse(process.env.TARGET_DATE+"T00:00:00Z")-86400000).toISOString().slice(0,10); if(s.valid_jst!==process.env.TARGET_DATE||t.slice(0,10)!==prev||t.slice(11,16)<"19:30"||t.slice(11,16)>"22:00") throw Error("wrong snapshot");'
