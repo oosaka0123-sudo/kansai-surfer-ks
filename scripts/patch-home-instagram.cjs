@@ -11,8 +11,8 @@ const block = `<!-- ============ LATEST INSTAGRAM ============ -->
     関西サーファー Instagram
   </h2>
   <div style="width:100%;max-width:540px;margin:0 auto;">
-    <iframe src="https://www.instagram.com/kansaisurfer.ks/embed/" title="関西サーファー公式Instagramの最新投稿"
-      width="540" height="440" loading="lazy" style="display:block;width:100%;height:clamp(400px,calc(75vw + 150px),600px);border:0;border-radius:6px;background:#fff;"></iframe>
+    <iframe src="https://www.instagram.com/p/Dgqm3JmHwat/embed/" title="関西サーファー公式Instagramの投稿"
+      width="540" height="660" loading="lazy" style="display:block;width:100%;height:clamp(580px,calc(112.5vw + 220px),900px);border:0;border-radius:6px;background:#fff;"></iframe>
     <div class="meta" style="margin-top:10px;text-align:center;">
       <a href="https://www.instagram.com/kansaisurfer.ks/" target="_blank" rel="noopener noreferrer" style="color:var(--coral);">@kansaisurfer.ks · Instagramで見る →</a>
     </div>
@@ -27,7 +27,7 @@ function patch(source) {
   assert.match(before, /youtube-card[\s\S]*?<\/section>\s*$/, 'YouTube section not found before article marker');
   assert.equal((before.match(/class="[^"]*youtube-card featured|class="[^"]*featured youtube-card/g)||[]).length,1,'Unexpected YouTube card count');
   if (source.includes(id)) {
-    const current = block.replace('width="540" height="440" loading="lazy" style="display:block;width:100%;height:clamp(400px,calc(75vw + 150px),600px);', 'width="540" height="560" loading="lazy" style="display:block;width:100%;height:560px;');
+    const current = block.replace("src=\"https://www.instagram.com/p/Dgqm3JmHwat/embed/\" title=\"関西サーファー公式Instagramの投稿\"\n      width=\"540\" height=\"660\" loading=\"lazy\" style=\"display:block;width:100%;height:clamp(580px,calc(112.5vw + 220px),900px);", "src=\"https://www.instagram.com/kansaisurfer.ks/embed/\" title=\"関西サーファー公式Instagramの最新投稿\"\n      width=\"540\" height=\"440\" loading=\"lazy\" style=\"display:block;width:100%;height:clamp(400px,calc(75vw + 150px),600px);");
     const existing = source.includes('\r\n') ? current.replace(/\n/g,'\r\n') : current;
     const revised = source.includes('\r\n') ? block.replace(/\n/g,'\r\n') : block;
     assert.ok(source.slice(0,index).endsWith(existing), 'Existing Instagram section differs from the reviewed baseline');
