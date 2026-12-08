@@ -80,12 +80,18 @@ def validate(original, updated):
     marker = b"<!-- ============ LATEST INSTAGRAM ============ -->"
     end = b"<!-- ============ LATEST ARTICLES ============ -->"
     need(len(updated) <= LIMIT, "Candidate exceeds limit")
-    need(marker not in original and updated.count(marker) == 1, "Unexpected Instagram section count")
+    need(original.count(marker) <= 1 and updated.count(marker) == 1, "Unexpected Instagram section count")
     need(original.count(end) == updated.count(end) == 1, "Unexpected article marker count")
     start = updated.index(marker)
     stop = updated.index(end, start)
     section = updated[start:stop]
-    need(updated[:start] + updated[stop:] == original, "Unrelated homepage bytes changed")
+    if marker in original:
+        old = b'width="540" height="560" loading="lazy" style="display:block;width:100%;height:560px;'
+        new = b'width="540" height="440" loading="lazy" style="display:block;width:100%;height:clamp(400px,calc(75vw + 150px),600px);'
+        need(original.count(old) == 1 and section.count(new) == 1, "Unexpected responsive height edit")
+        need(original.replace(old, new, 1) == updated, "Unrelated homepage bytes changed")
+    else:
+        need(updated[:start] + updated[stop:] == original, "Unrelated homepage bytes changed")
     need(section.count(b"<iframe ") == 1 and section.count(b"</section>") == 1, "Unexpected section structure")
     need(b'https://www.instagram.com/kansaisurfer.ks/embed/' in section and b'loading="lazy"' in section, "Missing verified profile embed or lazy loading")
     need(b'id="ks-home-instagram"' in section, "Missing expected Instagram section")
