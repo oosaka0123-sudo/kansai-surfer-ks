@@ -85,9 +85,10 @@ def mask(data):
 
 def validate(original, updated):
     need(len(updated) <= LIMIT and mask(original) == mask(updated), "Non-article homepage bytes changed")
-    need(original.count(b"const tomorrowArticle = published.find") == 1, "Unexpected original selector")
-    need(updated.count(b"const tomorrowArticle = selectIssue") == 1, "Unexpected replacement selector")
-    need("明日の記事はまだありません".encode() in updated, "Expected empty-state copy not found")
+    old = "+ '<h3>' + fallbackTitle + '</h3><p>' + fallbackDesc + '</p>'".encode()
+    new = "+ '<h3>メンテナンス中</h3><p>波情報記事の更新を調整中です。各ポイントの波情報はページ上部からご確認ください。</p>'".encode()
+    need(original.count(old) == 1 and updated == original.replace(old, new, 1), "Unexpected maintenance patch")
+    need(original.count(b"const tomorrowArticle = selectIssue") == 1, "Unexpected article selector")
 
 def main(mode):
     expected = os.environ["EXPECTED_SHA"]
