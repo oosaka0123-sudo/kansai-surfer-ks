@@ -1,0 +1,1133 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>磯ノ浦サーフィンガイド｜駐車場・アクセス・初心者情報【関西サーファー】</title>
+<meta name="description" content="磯ノ浦サーフィンガイド。駐車場・アクセス・シャワー・初心者向け情報・周辺グルメ・宿泊情報を詳しく解説。大阪から近い関西屈指のサーフポイント磯ノ浦を徹底ガイド。">
+<meta property="og:title" content="磯ノ浦サーフィンガイド｜駐車場・アクセス・初心者情報【関西サーファー】">
+<meta property="og:description" content="磯ノ浦の駐車場・アクセス・周辺グルメ・宿泊・観光スポットをまとめた完全ガイド。">
+<meta property="og:url" content="https://kansai.rss7.net/isonoura_guide.html">
+<meta property="og:type" content="article">
+<meta property="og:image" content="https://kansai.rss7.net/img/isonoura_hero.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@400;600;800&family=Fraunces:ital,opsz,wght@0,9..144,300;1,9..144,300&family=Noto+Sans+JP:wght@400;500;700&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="icon" href="img/favicon.png" type="image/png">
+<style>
+:root{
+  --ink:#0b1d2a;--ink-deep:#061220;
+  --cream:#f2ead9;--cream-soft:#e8dcc4;
+  --coral:#e55234;--coral-soft:#f28060;
+  --teal:#2d6470;--teal-pale:#88b1b6;
+  --line:rgba(242,234,217,0.13);--ok:#6bc178;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html{scroll-behavior:smooth;}
+body{font-family:"Noto Sans JP",serif;background:var(--ink);color:var(--cream);line-height:1.7;overflow-x:hidden;padding-bottom:80px;}
+
+/* HEADER */
+.top-bar{display:flex;align-items:center;justify-content:space-between;padding:16px 24px;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:100;background:rgba(11,29,42,0.95);backdrop-filter:blur(12px);}
+.logo{display:flex;align-items:center;gap:8px;text-decoration:none;color:#fff;font-family:"Shippori Mincho B1",serif;font-weight:800;font-size:1.2rem;}
+.logo img{height:32px;width:auto;}
+.logo .en{font-family:"Fraunces",serif;font-style:italic;font-weight:300;font-size:0.8rem;color:#fff;letter-spacing:0.2em;}
+.back-link{display:flex;align-items:center;gap:6px;text-decoration:none;color:var(--teal-pale);font-family:"JetBrains Mono",monospace;font-size:0.72rem;letter-spacing:0.1em;transition:color 0.2s;}
+.back-link:hover{color:var(--coral);}
+
+/* HERO */
+.guide-hero-img{width:100%;display:block;max-height:500px;object-fit:cover;object-position:center top;}
+
+/* NAV */
+.sec-nav{display:flex;overflow-x:auto;border-bottom:1px solid var(--line);background:var(--ink-deep);-webkit-overflow-scrolling:touch;}
+.sec-nav a{display:flex;align-items:center;gap:6px;padding:14px 18px;font-family:"Shippori Mincho B1",serif;font-size:0.82rem;color:var(--teal-pale);text-decoration:none;white-space:nowrap;border-bottom:2px solid transparent;transition:all 0.2s;}
+.sec-nav a:hover{color:var(--coral);border-bottom-color:var(--coral);}
+
+/* SECTION */
+.sec{padding:48px 24px;border-bottom:1px solid var(--line);}
+.sec.dark{background:var(--ink-deep);}
+.sec-head{display:flex;align-items:baseline;gap:12px;margin-bottom:28px;padding-bottom:16px;border-bottom:1px solid var(--line);}
+.sec-num{font-family:"Fraunces",serif;font-style:italic;font-weight:300;font-size:0.9rem;color:var(--coral);}
+.sec-title{font-family:"Shippori Mincho B1",serif;font-weight:700;font-size:1.5rem;}
+.sec-title i{color:var(--coral);margin-right:8px;}
+.sec-en{font-family:"JetBrains Mono",monospace;font-size:0.65rem;color:var(--teal-pale);letter-spacing:0.15em;margin-left:auto;}
+
+/* 駐車場 */
+.parking-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px;}
+.p-card{background:rgba(45,100,112,0.15);border:1px solid rgba(45,100,112,0.3);padding:16px;}
+.p-label{font-family:"JetBrains Mono",monospace;font-size:0.65rem;letter-spacing:0.12em;color:var(--teal-pale);margin-bottom:6px;}
+.p-val{font-family:"Shippori Mincho B1",serif;font-size:1.1rem;font-weight:700;margin-bottom:4px;}
+.p-sub{font-size:0.78rem;color:var(--cream-soft);}
+.warn-box{padding:16px 18px;background:rgba(229,82,52,0.08);border-left:3px solid var(--coral);margin-bottom:16px;}
+.warn-box .w-title{font-family:"Shippori Mincho B1",serif;font-weight:700;font-size:0.95rem;color:var(--coral);margin-bottom:8px;}
+.warn-box ul{padding-left:16px;}
+.warn-box li{font-size:0.9rem;color:var(--cream-soft);line-height:1.9;}
+.warn-box li strong{color:var(--cream);}
+.tip-box{padding:16px 18px;background:rgba(107,193,120,0.08);border-left:3px solid var(--ok);}
+.tip-box p{font-size:0.9rem;color:var(--cream-soft);line-height:1.9;}
+.tip-box strong{color:var(--ok);}
+
+/* カードリンク（サイト統一スタイル）*/
+.card-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;}
+.card-link{
+  display:block;padding:22px;background:rgba(11,29,42,0.6);
+  border:1px solid var(--line);text-decoration:none;color:var(--cream);
+  transition:all 0.25s;position:relative;overflow:hidden;
+}
+.card-link::before{content:"";position:absolute;top:0;left:-100%;width:100%;height:2px;background:var(--coral);transition:left 0.4s;}
+.card-link:hover{background:rgba(229,82,52,0.08);border-color:var(--coral);transform:translateY(-3px);}
+.card-link:hover::before{left:0;}
+.card-link .head-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
+.card-link .ico-box{width:38px;height:38px;display:flex;align-items:center;justify-content:center;background:rgba(229,82,52,0.15);color:var(--coral);font-size:1.1rem;}
+.card-link.featured{background:linear-gradient(135deg,rgba(229,82,52,0.15),rgba(45,100,112,0.08));border-color:var(--coral);}
+.card-link.featured::before{left:0;height:3px;}
+.card-link.featured .ico-box{background:var(--coral);color:var(--cream);}
+.card-link .go-arr{font-family:"Fraunces",serif;font-size:1.3rem;color:var(--teal-pale);transition:all 0.25s;}
+.card-link:hover .go-arr{color:var(--coral);transform:translateX(6px);}
+.card-link .name{font-family:"Shippori Mincho B1",serif;font-weight:600;font-size:1rem;margin-bottom:4px;}
+.card-link .name .en{display:block;font-size:0.75rem;color:var(--teal-pale);margin-top:2px;}
+.card-link .desc{font-size:0.82rem;color:var(--cream-soft);line-height:1.7;margin-bottom:10px;}
+.card-link .meta{margin-top:12px;padding-top:12px;border-top:1px dashed var(--line);display:flex;justify-content:space-between;align-items:center;font-family:"Shippori Mincho B1",serif;font-size:0.75rem;color:var(--teal-pale);}
+.card-link .badge-tag{padding:2px 8px;background:rgba(107,193,120,0.1);color:var(--ok);border:1px solid rgba(107,193,120,0.3);font-family:"JetBrains Mono",monospace;font-size:0.65rem;letter-spacing:0.05em;}
+.card-link .badge-ext{padding:2px 8px;background:rgba(229,82,52,0.1);color:var(--coral);border:1px solid rgba(229,82,52,0.3);font-family:"JetBrains Mono",monospace;font-size:0.65rem;}
+
+/* 施設 */
+.facility-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.fac-card{padding:14px 16px;background:rgba(45,100,112,0.12);border:1px solid rgba(45,100,112,0.25);}
+.fac-icon{font-size:1.2rem;margin-bottom:6px;}
+.fac-name{font-family:"Shippori Mincho B1",serif;font-weight:700;font-size:0.9rem;margin-bottom:4px;}
+.fac-desc{font-size:0.78rem;color:var(--cream-soft);line-height:1.7;}
+
+/* モデルコース */
+.course-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.course-card{background:rgba(11,29,42,0.5);border:1px solid var(--line);overflow:hidden;}
+.course-head{padding:14px 16px;background:rgba(229,82,52,0.1);border-bottom:1px solid var(--line);}
+.course-badge{font-family:"JetBrains Mono",monospace;font-size:0.62rem;color:var(--coral);letter-spacing:0.1em;margin-bottom:4px;}
+.course-title{font-family:"Shippori Mincho B1",serif;font-weight:700;font-size:0.95rem;}
+.course-steps{padding:14px 16px;}
+.step{display:flex;gap:10px;padding:8px 0;border-bottom:1px dashed var(--line);}
+.step:last-child{border-bottom:none;}
+.step-time{font-family:"JetBrains Mono",monospace;font-size:0.68rem;color:var(--coral);flex-shrink:0;width:42px;padding-top:2px;}
+.step-txt{font-size:0.83rem;color:var(--cream-soft);line-height:1.7;}
+
+/* 掲載募集 */
+.pr-box{
+  padding:32px 28px;
+  background:linear-gradient(135deg,rgba(229,82,52,0.08),rgba(45,100,112,0.12));
+  border:1px solid var(--teal-pale);
+  margin-bottom:24px;
+}
+.pr-box .pr-title{font-family:"Shippori Mincho B1",serif;font-weight:800;font-size:1.3rem;margin-bottom:12px;color:var(--cream);}
+.pr-box .pr-desc{font-size:0.92rem;color:var(--cream-soft);line-height:1.9;margin-bottom:20px;}
+.pr-btn{
+  display:inline-flex;align-items:center;gap:10px;
+  padding:14px 28px;background:var(--coral);color:var(--cream);
+  text-decoration:none;font-family:"Shippori Mincho B1",serif;font-weight:700;font-size:0.95rem;
+  transition:background 0.2s;
+}
+.pr-btn:hover{background:var(--coral-soft);}
+
+/* FOOTER */
+footer{padding:40px 24px;background:var(--ink-deep);text-align:center;}
+.ft-logo{display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;color:#fff;margin-bottom:16px;}
+.ft-logo img{height:28px;}
+.ft-logo span{font-family:"Fraunces",serif;font-style:italic;font-size:0.85rem;letter-spacing:0.2em;}
+.ft-links{display:flex;justify-content:center;gap:20px;flex-wrap:wrap;margin-bottom:16px;}
+.ft-links a{color:var(--cream-soft);text-decoration:none;font-family:"Shippori Mincho B1",serif;font-size:0.85rem;transition:color 0.2s;}
+.ft-links a:hover{color:var(--coral);}
+.ft-copy{font-family:"JetBrains Mono",monospace;font-size:0.65rem;color:var(--teal-pale);letter-spacing:0.12em;}
+
+/* SNSボタン */
+.sns-buttons{display:flex;gap:12px;align-items:center;}
+.sns-buttons a{color:#fff;font-size:20px;opacity:0.85;transition:opacity 0.2s;text-decoration:none;}
+.sns-buttons a:hover{opacity:1;color:var(--coral);}
+
+/* FAQアコーディオン */
+.faq-list{display:flex;flex-direction:column;gap:8px;}
+.faq-item{border:1px solid var(--line);overflow:hidden;}
+.faq-q{display:flex;align-items:center;justify-content:space-between;padding:16px 18px;cursor:pointer;background:rgba(45,100,112,0.1);transition:background 0.2s;gap:12px;}
+.faq-q:hover{background:rgba(45,100,112,0.2);}
+.faq-q-text{font-family:"Shippori Mincho B1",serif;font-size:0.95rem;font-weight:600;color:var(--cream);}
+.faq-q-text::before{content:"Q. ";color:var(--coral);font-family:"JetBrains Mono",monospace;font-size:0.8rem;margin-right:4px;}
+.faq-icon{color:var(--coral);font-size:0.85rem;flex-shrink:0;transition:transform 0.3s;}
+.faq-item.open .faq-icon{transform:rotate(180deg);}
+.faq-a{max-height:0;overflow:hidden;transition:max-height 0.35s ease;}
+.faq-item.open .faq-a{max-height:300px;}
+.faq-a-inner{padding:16px 18px;font-size:0.88rem;color:var(--cream-soft);line-height:1.9;border-top:1px solid var(--line);}
+.faq-a-inner a{color:var(--coral);text-decoration:none;}
+.faq-a-inner a:hover{text-decoration:underline;}
+
+/* 道の駅ルート */
+.route-list{display:flex;flex-direction:column;gap:10px;}
+.route-card{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;background:rgba(45,100,112,0.12);border:1px solid rgba(45,100,112,0.25);gap:12px;}
+.route-info{flex:1;}
+.route-name{font-family:"Shippori Mincho B1",serif;font-weight:700;font-size:0.95rem;margin-bottom:4px;}
+.route-meta{font-size:0.78rem;color:var(--teal-pale);}
+.route-btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;background:var(--coral);color:#fff;text-decoration:none;font-size:0.78rem;font-weight:700;white-space:nowrap;transition:background 0.2s;flex-shrink:0;}
+.route-btn:hover{background:var(--coral-soft);}
+
+/* フッターSNS */
+.ft-sns{display:flex;justify-content:center;gap:18px;margin-bottom:16px;}
+.ft-sns a{color:var(--cream-soft);font-size:22px;transition:color 0.2s;text-decoration:none;}
+.ft-sns a:hover{color:var(--coral);}
+
+/* ハンバーガーメニュー */
+.hamburger{display:flex;flex-direction:column;justify-content:center;gap:5px;width:36px;height:36px;cursor:pointer;padding:4px;background:none;border:none;}
+.hamburger span{display:block;height:2px;background:var(--cream);border-radius:2px;transition:all 0.3s;}
+.hamburger.open span:nth-child(1){transform:translateY(7px) rotate(45deg);}
+.hamburger.open span:nth-child(2){opacity:0;}
+.hamburger.open span:nth-child(3){transform:translateY(-7px) rotate(-45deg);}
+.nav-drawer{position:fixed;top:0;right:-280px;width:280px;height:100%;background:var(--ink-deep);z-index:200;padding:80px 28px 40px;transition:right 0.3s;border-left:1px solid var(--line);overflow-y:auto;}
+.nav-drawer.open{right:0;}
+.nav-drawer a{display:block;padding:12px 0;color:var(--cream-soft);text-decoration:none;font-family:"Shippori Mincho B1",serif;font-size:0.95rem;border-bottom:1px solid var(--line);transition:color 0.2s;}
+.nav-drawer a:hover{color:var(--coral);}
+.nav-drawer .drawer-section{font-family:"JetBrains Mono",monospace;font-size:0.65rem;color:var(--teal-pale);letter-spacing:0.12em;margin:20px 0 8px;}
+.nav-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:150;}
+.nav-overlay.open{display:block;}
+
+@media(max-width:600px){
+  .parking-grid,.facility-grid,.course-grid{grid-template-columns:1fr;}
+  .card-grid{grid-template-columns:1fr;}
+  .sec{padding:36px 18px;}
+  .top-bar{padding:14px 18px;}
+  .route-card{flex-direction:column;align-items:flex-start;}
+}
+</style>
+<link rel="stylesheet" href="nami_common.css?v=1018">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "ホーム",
+      "item": "https://kansai.rss7.net/index.html"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "磯ノ浦",
+      "item": "https://kansai.rss7.net/isonoura.html"
+    },
+    {
+      "@type": "ListItem",
+      "position": 3,
+      "name": "磯ノ浦ガイド",
+      "item": "https://kansai.rss7.net/isonoura_guide.html"
+    }
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "磯ノ浦の駐車場は何時から利用できますか？",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "磯ノ浦海水浴場駐車場は概ね早朝から利用可能です。夏季（7〜8月）は海水浴客が集まるため、休日は午前中の早い段階で満車になることがあります。早めの到着（6〜7時台）をおすすめします。冬季は管理体制が変わる場合があるため、現地でご確認ください。"
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "大阪から電車で行けますか？",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "行けます。難波・天下茶屋から南海電鉄で和歌山市駅へ、そこから加太線に乗り換えて磯ノ浦駅下車。ビーチまで徒歩すぐです。所要時間は約90〜100分。荷物が少ない日は「トレインサーフィン」がおすすめです。"
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "駐車場は混みますか？料金は？",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "収容約1,500台と大きな駐車場ですが、夏の休日は午前中に満車になることがあります。早めの到着がおすすめ。料金は1日600円〜（時期により変動）。"
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "磯ノ浦で初心者はサーフィンできますか？",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "できます。磯ノ浦は「関西でサーフィンを始めるなら磯ノ浦」と言われるほど初心者に人気のポイントです。近隣にサーフスクール・レンタルボードも充実しており、手ぶらでも体験できます。 なお、海に向かって右側（西磯エリア）はローカル色が強く混雑しているため、初心者は避けた方が無難です。メインポイントでの練習をおすすめします。"
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "サーフボードのレンタルはありますか？",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "あります。近隣のサーフショップでボード・ウェットスーツのレンタルが可能です。初心者向けのソフトボードも用意されています。"
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "波が立つ時期・条件は？",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "磯ノ浦は湾奥に位置するためウネリが届きにくく、普段はフラットな日が多いです。台風シーズン（7〜9月）や冬型の気圧配置で南〜南西の強いオンショアが入るとサイズアップします。リアルタイム波情報でこまめにチェックを。"
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "夏は海水浴客と混在しますか？",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "7月1日〜8月31日の8:00〜17:00はエリア規制があります。沖を見て左側がサーフィンエリア、右側が海水浴エリアに区分けされます。ボディボードはサーフィンエリアには入れません。"
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "シャワーはありますか？料金は？",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "あります。冷水シャワーは無料、温水シャワーは200円。更衣室兼コインロッカーは300円。海水浴場内に完備されています。"
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "磯ノ浦のおすすめランチは？",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "ビーチ直結の「Café Glück」はタコライスが人気で水着のまま入店OK。車で10分の加太港エリアには「満幸商店」があり、しらす丼・鯛料理が絶品です。売り切れ次第終了なので早めに。"
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "磯ノ浦で車中泊できますか？",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "駐車場での車中泊は可能ですが、アイドリング禁止です。近隣の道の駅みさき 夢灯台（車約25分）も車中泊スポットとして利用できます。農産物・鮮魚直売所やフードコートも充実しています。"
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "近くに温泉はありますか？",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "車で約10分の加太エリアに「大阪屋 ひいなの湯」があります。日帰り入浴1,200円〜。紀淡海峡を望む露天風呂でサーフィン後のリカバリーに最適です。"
+      }
+    }
+  ]
+}
+</script>
+</head>
+<body>
+
+<header class="top-bar">
+  <a href="index.html" class="logo">
+    <img src="img/logo-ks-white.png" alt="KS">
+    <span class="en">Kansai Surf</span>
+  </a>
+  <div style="display:flex;align-items:center;gap:16px;">
+    <div class="sns-buttons">
+      <a href="https://www.instagram.com/kansaisurfer.ks/" target="_blank" rel="noopener" aria-label="Instagram"><i class="fa-brands fa-instagram"></i></a>
+      <a href="https://facebook.com/kansaisurfer" target="_blank" rel="noopener" aria-label="Facebook"><i class="fa-brands fa-facebook"></i></a>
+    </div>
+    <button class="hamburger" id="hamburger" aria-label="メニュー">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+</header>
+
+<div class="mobile-menu" id="mobileMenu">
+  <div class="mm-section">メインメニュー</div>
+  <a href="index.html"><span class="mm-left"><i class="fa-solid fa-house"></i>ホーム</span></a>
+  <a href="blog/index.php"><span class="mm-left"><i class="fa-solid fa-newspaper"></i>ブログ</span></a>
+  <a href="https://suzuri.jp/kansaisurfer" target="_blank" rel="noopener"><span class="mm-left"><i class="fa-solid fa-shirt"></i>ショップ</span></a>
+  <div class="mm-section">サーフポイント</div>
+  <a href="isonoura.html"><span class="mm-left"><i class="fa-solid fa-water"></i>磯ノ浦（和歌山）</span><span class="mm-guide-badge" onclick="event.preventDefault();event.stopPropagation();location.href='isonoura_guide.html';">GUIDE</span></a>
+  <a href="kounohama.html"><span class="mm-left"><i class="fa-solid fa-water"></i>伊勢・国府の浜（三重）</span><span class="mm-guide-badge" onclick="event.preventDefault();event.stopPropagation();location.href='kounohama_guide.html';">GUIDE</span></a>
+  <a href="ikumi.html"><span class="mm-left"><i class="fa-solid fa-water"></i>四国・生見（高知）</span><span class="mm-guide-badge" onclick="event.preventDefault();event.stopPropagation();location.href='ikumi_guide.html';">GUIDE</span></a>
+  <a href="komatsu.html"><span class="mm-left"><i class="fa-solid fa-water"></i>四国・小松海岸（徳島）</span><span class="mm-guide-badge" onclick="event.preventDefault();event.stopPropagation();location.href='komatsu_guide.html';">GUIDE</span></a>
+  <a href="irago.html"><span class="mm-left"><i class="fa-solid fa-water"></i>伊良湖（愛知）</span><span class="mm-guide-badge" onclick="event.preventDefault();event.stopPropagation();location.href='irago_guide.html';">GUIDE</span></a>
+  <a href="shizunami.html"><span class="mm-left"><i class="fa-solid fa-water"></i>静波（静岡）</span><span class="mm-guide-badge" onclick="event.preventDefault();event.stopPropagation();location.href='shizunami_guide.html';">GUIDE</span></a>
+  <a href="hamadutu.html"><span class="mm-left"><i class="fa-solid fa-water"></i>浜詰（京都・日本海）</span><span class="mm-guide-badge" onclick="event.preventDefault();event.stopPropagation();location.href='hamadutu_guide.html';">GUIDE</span></a>
+  <a href="takahama.html"><span class="mm-left"><i class="fa-solid fa-water"></i>高浜（福井・日本海）</span><span class="mm-guide-badge" onclick="event.preventDefault();event.stopPropagation();location.href='takahama_guide.html';">GUIDE</span></a>
+  <a href="hakuto.html"><span class="mm-left"><i class="fa-solid fa-water"></i>白兎（鳥取・日本海）</span><span class="mm-guide-badge" onclick="event.preventDefault();event.stopPropagation();location.href='hakuto_guide.html';">GUIDE</span></a>
+  <div class="mm-section" data-ks-shimane-menu="1" style="font-size:12px">島根エリア</div>
+<a href="/shimane-koura.html" style="font-size:13px;min-height:44px"><span class="mm-left"><i class="fa-solid fa-water" aria-hidden="true"></i>古浦</span></a>
+<a href="/shimane-kumura.html" style="font-size:13px;min-height:44px"><span class="mm-left"><i class="fa-solid fa-water" aria-hidden="true"></i>久村</span></a>
+<a href="/shimane-hane.html" style="font-size:13px;min-height:44px"><span class="mm-left"><i class="fa-solid fa-water" aria-hidden="true"></i>波根</span></a>
+<a href="/shimane-senjo.html" style="font-size:13px;min-height:44px"><span class="mm-left"><i class="fa-solid fa-water" aria-hidden="true"></i>千畳</span></a>
+<a href="/shimane-otsuka.html" style="font-size:13px;min-height:44px"><span class="mm-left"><i class="fa-solid fa-water" aria-hidden="true"></i>大塚</span></a>
+<div class="mm-section">その他</div>
+  <a href="about.html"><span class="mm-left"><i class="fa-solid fa-circle-info"></i>当サイトについて</span></a>
+  <a href="contact.html"><span class="mm-left"><i class="fa-solid fa-envelope"></i>お問い合わせ</span></a>
+  <a href="https://kansai.rss7.net/secret/test.php"><span class="mm-left"><i class="fa-solid fa-lock"></i>SECRET MODE</span></a>
+</div>
+<div style="padding:10px 24px;font-size:0.78rem;color:var(--teal-pale);border-bottom:1px solid var(--line);background:var(--ink-deep);">
+  <a href="index.html" style="color:var(--teal-pale);text-decoration:none;"><i class="fa-solid fa-house" style="font-size:0.72rem;"></i> ホーム</a>
+  <span style="margin:0 6px;">/</span>
+  <a href="isonoura.html" style="color:var(--teal-pale);text-decoration:none;">和歌山サーフポイント</a>
+  <span style="margin:0 6px;">/</span>
+  <span style="color:var(--cream-soft);">磯ノ浦ガイド</span>
+</div>
+
+<img src="img/isonoura_hero.jpg" alt="磯ノ浦サーフィンガイド" class="guide-hero-img">
+
+<div style="padding:32px 24px 0;max-width:800px;">
+  <h1 style="font-family:'Shippori Mincho B1',serif;font-size:1.8rem;font-weight:800;margin-bottom:16px;">磯ノ浦サーフィンガイド</h1>
+  <p style="font-size:0.95rem;color:var(--cream-soft);line-height:1.9;margin-bottom:8px;">
+    磯ノ浦は和歌山県和歌山市にある関西を代表するサーフポイントです。駐車場・アクセス・初心者向け情報が充実しており、大阪から日帰りサーフィンが楽しめます。当ページでは駐車場、アクセス、シャワー、宿泊施設、周辺グルメなどを詳しく紹介します。
+  </p>
+</div>
+
+<nav class="sec-nav">
+  <a href="#parking"><i class="fa-solid fa-car"></i> 駐車場</a>
+  <a href="#gourmet"><i class="fa-solid fa-utensils"></i> グルメ</a>
+  <a href="#hotel"><i class="fa-solid fa-bed"></i> 宿泊</a>
+  <a href="#spots"><i class="fa-solid fa-map-location-dot"></i> 観光</a>
+  <a href="#facility"><i class="fa-solid fa-shower"></i> 施設</a>
+  <a href="#course"><i class="fa-solid fa-route"></i> コース</a>
+  <a href="#rules"><i class="fa-solid fa-triangle-exclamation"></i> 規制</a>
+  <a href="#michinoeki"><i class="fa-solid fa-road"></i> 道の駅</a>
+  <a href="#faq"><i class="fa-solid fa-circle-question"></i> FAQ</a>
+</nav>
+
+<!-- 駐車場 -->
+<section class="sec" id="parking">
+  <div class="sec-head">
+    <span class="sec-num">01</span>
+    <h2 class="sec-title"><i class="fa-solid fa-car"></i>駐車場・アクセス</h2>
+    <span class="sec-en">PARKING & ACCESS</span>
+  </div>
+  <div class="parking-grid">
+    <div class="p-card">
+      <div class="p-label">収容台数</div>
+      <div class="p-val">約 1,500 台</div>
+      <div class="p-sub">磯ノ浦海水浴場駐車場</div>
+    </div>
+    <div class="p-card">
+      <div class="p-label">駐車料金</div>
+      <div class="p-val">600円〜</div>
+      <div class="p-sub">1日あたり（時期により変動）</div>
+    </div>
+    <div class="p-card">
+      <div class="p-label">電車アクセス</div>
+      <div class="p-val">南海 磯ノ浦駅</div>
+      <div class="p-sub">ビーチまで徒歩すぐ</div>
+      <a href="https://www.google.com/maps/place/%E7%A3%AF%E3%83%8E%E6%B5%A6%E9%A7%85/" target="_blank" rel="noopener" style="display:inline-block;margin-top:6px;font-size:0.72rem;color:var(--coral);text-decoration:none;"><i class="fa-solid fa-map-location-dot"></i> Googleマップで開く</a>
+    </div>
+    <div class="p-card">
+      <div class="p-label">大阪市内から</div>
+      <div class="p-val">約 100 分</div>
+      <div class="p-sub">難波・天下茶屋から和歌山市駅で乗り換え</div>
+    </div>
+  </div>
+  <div class="warn-box">
+    <div class="w-title"><i class="fa-solid fa-triangle-exclamation"></i> アクセス時の注意点</div>
+    <ul>
+      <li><strong>夏季の駐車場：</strong>休日は午前中の早い段階で満車になることがあります。早めの到着がオススメ。</li>
+    </ul>
+  </div>
+  <div class="tip-box">
+    <p>🏄 <strong>ローカルメモ：</strong>電車なら駐車場ストレスがゼロ。荷物が少ない時は「トレインサーフィン」が快適。大阪から乗り換えなしで来られるのが磯ノ浦最大の強みです。</p>
+  </div>
+  <div style="margin-top:20px;">
+    <iframe
+      src="https://www.google.com/maps/embed?pb=!1m16!1m12!1m3!1d5009.642898925402!2d135.0890718741717!3d34.25854730820622!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!2m1!1z56Ov44OO5rWm5rW35rC05rW05aC0!5e1!3m2!1sja!2sjp!4v1780433553649!5m2!1sja!2sjp"
+      width="100%" height="320"
+      style="border:0;border-radius:10px;display:block;"
+      allowfullscreen="" loading="lazy"
+      referrerpolicy="no-referrer-when-downgrade">
+    </iframe>
+    <a href="https://maps.google.com/?daddr=34.2585473,135.0890718&directionsmode=driving"
+       target="_blank" rel="noopener"
+       style="display:block;margin-top:10px;padding:13px;background:var(--coral);color:#fff;text-align:center;border-radius:6px;font-weight:700;text-decoration:none;font-size:0.95rem;">
+      🚗 ナビを開始する
+    </a>
+  </div>
+</section>
+
+<!-- グルメ -->
+<section class="sec dark" id="gourmet">
+  <div class="sec-head">
+    <span class="sec-num">02</span>
+    <h2 class="sec-title"><i class="fa-solid fa-utensils"></i>周辺グルメ</h2>
+    <span class="sec-en">LOCAL FOOD</span>
+  </div>
+  <div class="card-grid">
+
+    <article class="card-link featured" id="ks-manko-card" data-place-id="ChIJ2QZ6jYapAGARuhKHoKk5Dkc">
+      <div class="head-row">
+        <div class="ico-box"><i class="fa-solid fa-bowl-rice"></i></div>
+
+      </div>
+      <div class="name">満幸商店Ⅱ<span class="en">加太 · しらす丼・鯛料理</span></div>
+      <div id="ks-manko-places" hidden style="margin:16px 0;max-width:100%;"></div>
+      <div class="desc">新鮮なしらす丼・鯛料理が味わえる加太の名店。海上がりのランチに最高。売り切れ次第終了。</div>
+      <div class="meta"><span>和歌山市加太1323</span><a href="https://www.google.com/maps/search/?api=1&amp;query=%E6%BA%80%E5%B9%B8%E5%95%86%E5%BA%97%E2%85%A1&amp;query_place_id=ChIJ2QZ6jYapAGARuhKHoKk5Dkc" target="_blank" rel="noopener noreferrer" class="badge-ext">Googleマップ・写真</a></div>
+    <a href="https://www.google.com/maps/dir/?api=1&amp;destination=%E6%BA%80%E5%B9%B8%E5%95%86%E5%BA%97%E2%85%A1&amp;destination_place_id=ChIJ2QZ6jYapAGARuhKHoKk5Dkc" target="_blank" rel="noopener noreferrer" style="display:block;margin-top:14px;color:var(--coral-soft);text-decoration:none;">満幸商店Ⅱへ行く →</a>
+    </article>
+
+    <a href="https://www.isonoura-w.jp/facilities/cafe-gluck/" target="_blank" rel="noopener" class="card-link">
+      <div class="head-row">
+        <div class="ico-box"><i class="fa-solid fa-mug-hot"></i></div>
+        <span class="go-arr">→</span>
+      </div>
+      <div class="name">Café Glück<span class="en">ビーチ目の前 · カフェ</span></div>
+      <div class="desc">海を眺めながらくつろげるビーチサイドカフェ。水着のまま入店OK。タコライスが人気。</div>
+      <div class="meta"><span>ビーチ直結 · 水曜定休</span><span class="badge-tag">公式サイト</span></div>
+    </a>
+
+    <a href="https://tabelog.com/wakayama/A3001/A300101/30003956/" target="_blank" rel="noopener" class="card-link">
+      <div class="head-row">
+        <div class="ico-box"><i class="fa-solid fa-fish"></i></div>
+        <span class="go-arr">→</span>
+      </div>
+      <div class="name">満幸商店 本店<span class="en">加太 · 海鮮食堂</span></div>
+      <div class="desc">淡嶋神社参道内の老舗海鮮食堂。わさびスープと鯛料理が絶品。観光とセットで。</div>
+      <div class="meta"><span>車10分 · 淡嶋神社内</span><span class="badge-ext">食べログ</span></div>
+    </a>
+
+    <a href="https://www.jalan.net/gourmet/sta_026282/g2_3g130/" target="_blank" rel="noopener" class="card-link">
+      <div class="head-row">
+        <div class="ico-box"><i class="fa-solid fa-bowl-food"></i></div>
+        <span class="go-arr">→</span>
+      </div>
+      <div class="name">和歌山ラーメン<span class="en">和歌山市内 · 人気店一覧</span></div>
+      <div class="desc">がっつり食べたい派は和歌山市内のラーメン店巡りもおすすめ。豚骨醤油の独特のスープが人気。</div>
+      <div class="meta"><span>車20分 · 和歌山市内</span><span class="badge-ext">じゃらんnet</span></div>
+    </a>
+
+  </div>
+</section>
+
+<!-- 宿泊 -->
+<section class="sec" id="hotel">
+  <div class="sec-head">
+    <span class="sec-num">03</span>
+    <h2 class="sec-title"><i class="fa-solid fa-bed"></i>宿泊</h2>
+    <span class="sec-en">ACCOMMODATION</span>
+  </div>
+  <div class="card-grid">
+
+    <a href="https://www.hiina.com/" target="_blank" rel="noopener" class="card-link featured">
+      <div class="head-row">
+        <div class="ico-box"><i class="fa-solid fa-hot-tub-person"></i></div>
+        <span class="go-arr">→</span>
+      </div>
+      <div class="name">大阪屋 ひいなの湯<span class="en">温泉旅館 · 加太エリア</span></div>
+      <div class="desc">紀淡海峡を一望できる天然温泉旅館。夕陽の宿100選。日帰り入浴1,200円〜も可能。</div>
+      <div class="meta"><span>車10分 · 加太</span><span class="badge-tag">公式サイト</span></div>
+    </a>
+
+    <a href="https://www.qkamura.or.jp/kada/camp/" target="_blank" rel="noopener" class="card-link">
+      <div class="head-row">
+        <div class="ico-box"><i class="fa-solid fa-campground"></i></div>
+        <span class="go-arr">→</span>
+      </div>
+      <div class="name">休暇村紀州加太 オートキャンプ場<span class="en">キャンプ · 加太エリア</span></div>
+      <div class="desc">全20区画・AC電源付き。オートサイト4,000円〜（管理費600円/名）。チェックイン13:00〜、チェックアウト翌11:00。</div>
+      <div class="meta"><span>車10分 · 加太</span><span class="badge-tag">公式サイト</span></div>
+    </a>
+
+    <a href="https://kada-kaigetsu.com/" target="_blank" rel="noopener" class="card-link">
+      <div class="head-row">
+        <div class="ico-box"><i class="fa-solid fa-moon"></i></div>
+        <span class="go-arr">→</span>
+      </div>
+      <div class="name">加太海月<span class="en">温泉旅館 · 加太エリア</span></div>
+      <div class="desc">紀淡海峡を望む絶景の宿。美人の湯（重曹泉）と旬の海の幸が自慢。明石海峡大橋まで見渡せる。</div>
+      <div class="meta"><span>車10分 · 加太</span><span class="badge-tag">公式サイト</span></div>
+    </a>
+
+    <a href="https://travel.rakuten.co.jp/share/batch/rrg_pg/pgenerator/hotel/id131/theme183/index.html?s_kwcid=paidsearch&ifd=152995&iasid=weg_trmd_travel-booking_" target="_blank" rel="noopener" class="card-link">
+      <div class="head-row">
+        <div class="ico-box"><i class="fa-solid fa-magnifying-glass"></i></div>
+        <span class="go-arr">→</span>
+      </div>
+      <div class="name">楽天トラベルで検索<span class="en">加太・磯ノ浦エリア</span></div>
+      <div class="desc">加太・磯ノ浦エリアの宿泊施設を一括検索。ポイントも貯まる。</div>
+      <div class="meta"><span>加太・和歌山エリア</span><span class="badge-ext">楽天トラベル</span></div>
+    </a>
+
+    <a href="https://travel.yahoo.co.jp/station/ms3200509/" target="_blank" rel="noopener" class="card-link">
+      <div class="head-row">
+        <div class="ico-box"><i class="fa-solid fa-magnifying-glass"></i></div>
+        <span class="go-arr">→</span>
+      </div>
+      <div class="name">ヤフートラベルで検索<span class="en">加太駅周辺</span></div>
+      <div class="desc">PayPayポイントが使える・貯まる。加太駅周辺の宿泊施設を検索。</div>
+      <div class="meta"><span>加太・和歌山エリア</span><span class="badge-ext">Yahoo!トラベル</span></div>
+    </a>
+
+  </div>
+</section>
+
+<!-- 観光 -->
+<section class="sec dark" id="spots">
+  <div class="sec-head">
+    <span class="sec-num">04</span>
+    <h2 class="sec-title"><i class="fa-solid fa-map-location-dot"></i>観光スポット</h2>
+    <span class="sec-en">NEARBY SPOTS</span>
+  </div>
+  <p style="font-size:0.9rem;color:var(--cream-soft);margin-bottom:20px;line-height:1.9;">「波がない日」や「海上がりのドライブ」におすすめのスポット。</p>
+  <div class="card-grid">
+
+    <a href="https://www.kada.jp/sightseeing" target="_blank" rel="noopener" class="card-link">
+      <div class="head-row">
+        <div class="ico-box"><i class="fa-solid fa-torii-gate"></i></div>
+        <span class="go-arr">→</span>
+      </div>
+      <div class="name">淡嶋神社<span class="en">加太 · 車10分</span></div>
+      <div class="desc">全国1,000社の総本社。人形供養・雛流しで有名。参道には海鮮の商店が並ぶ。9:00〜17:00。</div>
+      <div class="meta"><span>加太エリア</span><span class="badge-ext">加太観光協会</span></div>
+    </a>
+
+    <a href="https://www.wakayama-kanko.or.jp/spots/detail_577.html" target="_blank" rel="noopener" class="card-link featured">
+      <div class="head-row">
+        <div class="ico-box"><i class="fa-solid fa-ship"></i></div>
+        <span class="go-arr">→</span>
+      </div>
+      <div class="name">友ヶ島<span class="en">加太港からフェリー約20分</span></div>
+      <div class="desc">「ラピュタのような世界観」で人気の無人島。砲台跡・廃墟と自然の絶景。夏はキャンプも人気。</div>
+      <div class="meta"><span>加太港から約20分</span><span class="badge-tag">和歌山観光公式</span></div>
+    </a>
+
+    <a href="https://wakayamajo.jp/" target="_blank" rel="noopener" class="card-link">
+      <div class="head-row">
+        <div class="ico-box"><i class="fa-solid fa-chess-rook"></i></div>
+        <span class="go-arr">→</span>
+      </div>
+      <div class="name">和歌山城<span class="en">和歌山市内 · 車25分</span></div>
+      <div class="desc">市街地のシンボル。天守閣からの360度の展望が絶景。夕方のライトアップも幻想的。入場410円。</div>
+      <div class="meta"><span>和歌山市内</span><span class="badge-tag">公式サイト</span></div>
+    </a>
+
+    <a href="https://www.hiina.com/spa/" target="_blank" rel="noopener" class="card-link">
+      <div class="head-row">
+        <div class="ico-box"><i class="fa-solid fa-hot-tub-person"></i></div>
+        <span class="go-arr">→</span>
+      </div>
+      <div class="name">日帰り温泉（ひいなの湯）<span class="en">加太 · 車10分</span></div>
+      <div class="desc">大人1,200円〜。サーフィン後のリカバリーに最適。紀淡海峡を望む露天風呂で絶景を楽しめる。</div>
+      <div class="meta"><span>加太エリア</span><span class="badge-tag">公式サイト</span></div>
+    </a>
+
+  </div>
+</section>
+
+<!-- 施設 -->
+<section class="sec" id="facility">
+  <div class="sec-head">
+    <span class="sec-num">05</span>
+    <h2 class="sec-title"><i class="fa-solid fa-shower"></i>施設・休憩</h2>
+    <span class="sec-en">FACILITIES</span>
+  </div>
+  <div class="facility-grid">
+    <div class="fac-card">
+      <div class="fac-icon">🚿</div>
+      <div class="fac-name">シャワー・ロッカー</div>
+      <div class="fac-desc">冷水シャワー無料。温水シャワー 200円。更衣室兼コインロッカー 300円。海水浴場内完備。</div>
+    </div>
+    <div class="fac-card">
+      <div class="fac-icon">🏪</div>
+      <div class="fac-name">売店・休憩所</div>
+      <div class="fac-desc">カフェ・売店あり。しらす丼・カレー・ビール等。雨の日や冬のサーフィン後の休憩も可能。</div>
+    </div>
+    <div class="fac-card">
+      <div class="fac-icon">🚻</div>
+      <div class="fac-name">トイレ</div>
+      <div class="fac-desc">駐車場・ビーチ周辺に複数設置。障害者用トイレ・AED設置あり。</div>
+    </div>
+    <div class="fac-card">
+      <div class="fac-icon">🏄</div>
+      <div class="fac-name">サーフショップ</div>
+      <div class="fac-desc">近隣にサーフショップあり。ワックス・リーシュコード等の販売も。<br><a href="https://www.google.com/maps/search/%E7%A3%AF%E3%83%8E%E6%B5%A6%E5%91%A8%E8%BE%BA%E3%81%AE%E3%82%B5%E3%83%BC%E3%83%95%E3%82%B7%E3%83%A7%E3%83%83%E3%83%97/@34.2604462,135.0748231,6168m/" target="_blank" rel="noopener" style="color:var(--coral);text-decoration:none;font-size:0.72rem;"><i class="fa-solid fa-map-location-dot"></i> Googleマップで開く</a></div>
+    </div>
+  </div>
+</section>
+
+<!-- モデルコース -->
+<section class="sec dark" id="course">
+  <div class="sec-head">
+    <span class="sec-num">06</span>
+    <h2 class="sec-title"><i class="fa-solid fa-route"></i>モデルコース</h2>
+    <span class="sec-en">RECOMMENDED COURSE</span>
+  </div>
+  <div class="course-grid">
+    <div class="course-card">
+      <div class="course-head">
+        <div class="course-badge">PLAN A · 波あり</div>
+        <div class="course-title">朝イチ・ストイックコース</div>
+      </div>
+      <div class="course-steps">
+        <div class="step"><div class="step-time">早朝</div><div class="step-txt">磯ノ浦到着・波チェック</div></div>
+        <div class="step"><div class="step-time">午前</div><div class="step-txt">サーフィンを満喫</div></div>
+        <div class="step"><div class="step-time">昼</div><div class="step-txt">加太で「しらす丼」ランチ</div></div>
+        <div class="step"><div class="step-time">午後</div><div class="step-txt">加太温泉でリカバリーして帰宅</div></div>
+      </div>
+    </div>
+    <div class="course-card">
+      <div class="course-head">
+        <div class="course-badge">PLAN B · 波なし</div>
+        <div class="course-title">観光・フル満喫コース</div>
+      </div>
+      <div class="course-steps">
+        <div class="step"><div class="step-time">午前</div><div class="step-txt">海チェック → 加太へ移動</div></div>
+        <div class="step"><div class="step-time">昼</div><div class="step-txt">加太港周辺で海鮮ランチ</div></div>
+        <div class="step"><div class="step-time">午後</div><div class="step-txt">友ヶ島上陸、または淡嶋神社を参拝</div></div>
+        <div class="step"><div class="step-time">夕方</div><div class="step-txt">和歌山城のライトアップを見て帰宅</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 夏のエリア規制 -->
+<section class="sec dark" id="rules">
+  <div class="sec-head">
+    <span class="sec-num">08</span>
+    <h2 class="sec-title"><i class="fa-solid fa-triangle-exclamation"></i>夏季エリア規制</h2>
+    <span class="sec-en">SUMMER RULES</span>
+  </div>
+  <div class="warn-box" style="margin-bottom:14px;">
+    <div class="w-title">🚨 エリア規制の基本情報</div>
+    <ul>
+      <li><strong>規制期間：</strong>毎年7月1日〜8月31日</li>
+      <li><strong>規制時間：</strong>8:00〜17:00</li>
+      <li><strong>規制内容：</strong>沖を見て左側がサーフィンスクール・サーフィンエリア、右側が海水浴エリアとして区分けされます。</li>
+      <li><strong>ボディボード：</strong>サーフィンエリアには入れず、海水浴エリアのみでの利用となります。</li>
+    </ul>
+  </div>
+  <div class="warn-box">
+    <div class="w-title">⚠️ その他のルール</div>
+    <ul>
+      <li><strong>BBQ禁止：</strong>2022年9月1日より砂浜・海水浴場でのバーベキューは全面禁止です。</li>
+    </ul>
+  </div>
+</section>
+
+<!-- 道の駅ルート -->
+<section class="sec" id="michinoeki">
+  <div class="sec-head">
+    <span class="sec-num">09</span>
+    <h2 class="sec-title"><i class="fa-solid fa-road"></i>近隣の道の駅</h2>
+    <span class="sec-en">ROADSIDE STATIONS</span>
+  </div>
+  <p style="font-size:0.88rem;color:var(--cream-soft);margin-bottom:18px;line-height:1.9;">車中泊・ドライブの立ち寄りスポット。農産物・鮮魚直売やフードコートあり。</p>
+  <div class="route-list">
+    <div class="route-card">
+      <div class="route-info">
+        <div class="route-name">🏪 道の駅 みさき 夢灯台</div>
+        <div class="route-meta">約25分 · 16.1km · 府道752号経由 · 9:00〜19:00</div>
+      </div>
+      <a href="https://www.google.com/maps/dir/%E6%97%A5%E6%9C%AC,+%E5%92%8C%E6%AD%8C%E5%B1%B1%E7%9C%8C%E5%92%8C%E6%AD%8C%E5%B1%B1%E5%B8%82%E7%A3%AF%E3%81%AE%E6%B5%A6,+%E7%A3%AF%E3%81%AE%E6%B5%A6%E6%B5%B7%E6%B0%B4%E6%B5%B4%E5%A0%B4/Road+Station+Misaki,+5654-3+%E6%B7%A1%E8%BC%AA,+%E5%B2%AC%E7%94%BA+%E5%A4%A7%E9%98%AA%E5%BA%9C,+Japan/data=!4m14!4m13!1m5!1m1!19sChIJU-2bYASvAGARFWeuEI_in2Y!2m2!1d135.09475469999998!2d34.259448299999995!1m5!1m1!19sChIJM2eh_U6wAGAR1B9M9mp44u4!2m2!1d135.1738331!2d34.3257529!3e0" target="_blank" rel="noopener" class="route-btn">
+        <i class="fa-solid fa-map-location-dot"></i> ルートを開く
+      </a>
+    </div>
+    <div class="route-card">
+      <div class="route-info">
+        <div class="route-name">🎣 道の駅 とっとパーク小島</div>
+        <div class="route-meta">約14分 · 9.3km · 県道65号経由</div>
+      </div>
+      <a href="https://www.google.com/maps/dir/%E6%97%A5%E6%9C%AC,+%E5%92%8C%E6%AD%8C%E5%B1%B1%E7%9C%8C%E5%92%8C%E6%AD%8C%E5%B1%B1%E5%B8%82%E7%A3%AF%E3%81%AE%E6%B5%A6,+%E7%A3%AF%E3%81%AE%E6%B5%A6%E6%B5%B7%E6%B0%B4%E6%B5%B4%E5%A0%B4/Road+Station+Totto+Park+Koshima,+455-1+%E5%A4%9A%E5%A5%88%E5%B7%9D%E5%B0%8F%E5%B3%B6,+%E5%B2%AC%E7%94%BA+%E5%A4%A7%E9%98%AA%E5%BA%9C,+Japan/data=!4m14!4m13!1m5!1m1!19sChIJU-2bYASvAGARFWeuEI_in2Y!2m2!1d135.09475469999998!2d34.259448299999995!1m5!1m1!19sChIJ0dSmW2SvAGAROKO-ZHXfI14!2m2!1d135.09985029999999!2d34.3151639!3e0" target="_blank" rel="noopener" class="route-btn">
+        <i class="fa-solid fa-map-location-dot"></i> ルートを開く
+      </a>
+    </div>
+    <div class="route-card">
+      <div class="route-info">
+        <div class="route-name">🌿 道の駅 四季の郷公園 FOOD HUNTER PARK</div>
+        <div class="route-meta">約38分 · 22.1km · 国道24号経由</div>
+      </div>
+      <a href="https://www.google.com/maps/dir/%E6%97%A5%E6%9C%AC,+%E5%92%8C%E6%AD%8C%E5%B1%B1%E7%9C%8C%E5%92%8C%E6%AD%8C%E5%B1%B1%E5%B8%82%E7%A3%AF%E3%81%AE%E6%B5%A6,+%E7%A3%AF%E3%81%AE%E6%B5%A6%E6%B5%B7%E6%B0%B4%E6%B5%B4%E5%A0%B4/Shikinosato+Park,+479-1+%E6%98%8E%E7%8E%8B%E5%AF%BA,+%E5%92%8C%E6%AD%8C%E5%B1%B1%E5%B8%82+%E5%92%8C%E6%AD%8C%E5%B1%B1%E7%9C%8C,+Japan/data=!4m14!4m13!1m5!1m1!19sChIJU-2bYASvAGARFWeuEI_in2Y!2m2!1d135.09475469999998!2d34.259448299999995!1m5!1m1!19sChIJuzZme6pLB2ARa_nno73T8VU!2m2!1d135.25683189999998!2d34.215083799999995!3e0" target="_blank" rel="noopener" class="route-btn">
+        <i class="fa-solid fa-map-location-dot"></i> ルートを開く
+      </a>
+    </div>
+  </div>
+  <div class="tip-box" style="margin-top:16px;">
+    <p>🚗 <strong>車中泊メモ：</strong>磯ノ浦駐車場での車中泊は可能ですが、アイドリング禁止です。近隣の道の駅みさき（夢灯台）も車中泊スポットとして利用できます。</p>
+  </div>
+</section>
+
+<!-- FAQ -->
+<!-- 初心者向け情報 -->
+<section class="sec" id="beginner">
+  <div class="sec-head">
+    <span class="sec-num">11</span>
+    <h2 class="sec-title"><i class="fa-solid fa-person-swimming"></i>磯ノ浦 初心者攻略</h2>
+    <span class="sec-en">FOR BEGINNERS</span>
+  </div>
+  <p style="font-size:0.95rem;color:var(--cream-soft);line-height:1.9;margin-bottom:20px;">
+    磯ノ浦は「関西でサーフィンを始めるなら磯ノ浦」と言われるほど初心者に人気のポイントです。近隣にサーフスクール・レンタルボードも充実しており、手ぶらでも体験できます。
+  </p>
+  <div class="warn-box">
+    <div class="w-title"><i class="fa-solid fa-circle-info"></i> 初心者が注意すること</div>
+    <ul>
+      <li><strong>エリア選び：</strong>海に向かって右側（西磯エリア）はローカル色が強く混雑しているため、初心者は避けた方が無難です。メインポイントでの練習をおすすめします。</li>
+      <li><strong>夏季規制：</strong>7〜8月の8:00〜17:00はサーフィンエリアと海水浴エリアが分かれています。エリアを必ず確認しましょう。</li>
+      <li><strong>波のサイズ：</strong>磯ノ浦は普段穏やかな日が多く、初心者練習に向いています。台風後などは急にサイズアップするので注意。</li>
+    </ul>
+  </div>
+  <div class="tip-box" style="margin-top:14px;">
+    <p>🏄 <strong>スクール情報：</strong>磯ノ浦周辺にはサーフスクールが複数あり、ボード・ウェットスーツのレンタルも可能。手ぶらで体験できます。</p>
+  </div>
+  <div class="tip-box" style="margin-top:14px;">
+    <p>🚿 <strong>冬のお湯問題：</strong>寒い時期に車にお湯を汲んで運ぶのは結構大変です。<a href="https://www.google.com/maps/dir//%E3%82%AB%E3%83%BC%E3%83%94%E3%82%AB%E3%83%A9%E3%83%B3%E3%83%89%E6%9C%A8%E3%83%8E%E6%9C%AC%E3%80%81%E3%80%92640-8434+%E5%92%8C%E6%AD%8C%E5%B1%B1%E7%9C%8C%E5%92%8C%E6%AD%8C%E5%B1%B1%E5%B8%82%E6%A6%8E%E5%8E%9F%EF%BC%92%EF%BC%91%EF%BC%99%E2%88%92%EF%BC%96/@34.6641828,135.5157686,5699m/data=!3m1!1e3!4m8!4m7!1m0!1m5!1m1!1s0x6000addc0cc02319:0xe07eb16563414b1!2m2!1d135.1260742!2d34.2561809?entry=ttu&g_ep=EgoyMDI2MDYyOS4wIKXMDSoASAFQAw%3D%3D" target="_blank" rel="noopener">カーピカランド木ノ本</a>なら暖かいお湯が20リッター100円で購入できます。サーファーにはありがたい存在です。</p>
+  </div>
+  <div class="tip-box" style="margin-top:14px;border-color:var(--coral);background:rgba(229,82,52,0.07);">
+    <p>🤫 <strong><a href="https://kansai.rss7.net/blog/posts/2026-06-07-121822-%E6%9C%AC%E5%BD%93%E3%81%AF%E6%95%99%E3%81%88%E3%81%9F%E3%81%8F%E3%81%AA%E3%81%84%E5%A4%8F%E3%81%AE%E7%A3%AF%E3%83%8E%E6%B5%A6%E6%94%BB%E7%95%A5%E6%B3%95.php" target="_blank" rel="noopener">本当は教えたくない夏の磯ノ浦攻略法</a></strong>　— 地元サーファーだけが知るコンディションの読み方、空いている時間帯の選び方など、知っておくと差がつく攻略情報をまとめました。</p>
+  </div>
+</section>
+
+<section class="sec dark" id="faq">
+  <div class="sec-head">
+    <span class="sec-num">10</span>
+    <h2 class="sec-title"><i class="fa-solid fa-circle-question"></i>よくある質問</h2>
+    <span class="sec-en">FAQ</span>
+  </div>
+  <div class="faq-list">
+
+    <div class="faq-item">
+      <div class="faq-q">
+        <span class="faq-q-text">磯ノ浦の駐車場は何時から利用できますか？</span>
+        <i class="fa-solid fa-chevron-down faq-icon"></i>
+      </div>
+      <div class="faq-a"><div class="faq-a-inner">磯ノ浦海水浴場駐車場は概ね早朝から利用可能です。夏季（7〜8月）は海水浴客が集まるため、休日は午前中の早い段階で満車になることがあります。早めの到着（6〜7時台）をおすすめします。冬季は管理体制が変わる場合があるため、現地でご確認ください。</div></div>
+    </div>
+
+    <div class="faq-item">
+      <div class="faq-q">
+        <span class="faq-q-text">大阪から電車で行けますか？</span>
+        <i class="fa-solid fa-chevron-down faq-icon"></i>
+      </div>
+      <div class="faq-a"><div class="faq-a-inner">行けます。難波・天下茶屋から南海電鉄で和歌山市駅へ、そこから加太線に乗り換えて磯ノ浦駅下車。ビーチまで徒歩すぐです。所要時間は約90〜100分。荷物が少ない日は「トレインサーフィン」がおすすめです。</div></div>
+    </div>
+
+    <div class="faq-item">
+      <div class="faq-q">
+        <span class="faq-q-text">駐車場は混みますか？料金は？</span>
+        <i class="fa-solid fa-chevron-down faq-icon"></i>
+      </div>
+      <div class="faq-a"><div class="faq-a-inner">収容約1,500台と大きな駐車場ですが、夏の休日は午前中に満車になることがあります。早めの到着がおすすめ。料金は1日600円〜（時期により変動）。</div></div>
+    </div>
+
+    <div class="faq-item">
+      <div class="faq-q">
+        <span class="faq-q-text">磯ノ浦で初心者はサーフィンできますか？</span>
+        <i class="fa-solid fa-chevron-down faq-icon"></i>
+      </div>
+      <div class="faq-a"><div class="faq-a-inner">できます。磯ノ浦は「関西でサーフィンを始めるなら磯ノ浦」と言われるほど初心者に人気のポイントです。近隣にサーフスクール・レンタルボードも充実しており、手ぶらでも体験できます。<br><br>なお、海に向かって右側（西磯エリア）はローカル色が強く混雑しているため、初心者は避けた方が無難です。メインポイントでの練習をおすすめします。</div></div>
+    </div>
+
+    <div class="faq-item">
+      <div class="faq-q">
+        <span class="faq-q-text">サーフボードのレンタルはありますか？</span>
+        <i class="fa-solid fa-chevron-down faq-icon"></i>
+      </div>
+      <div class="faq-a"><div class="faq-a-inner">あります。近隣のサーフショップでボード・ウェットスーツのレンタルが可能です。初心者向けのソフトボードも用意されています。</div></div>
+    </div>
+
+    <div class="faq-item">
+      <div class="faq-q">
+        <span class="faq-q-text">波が立つ時期・条件は？</span>
+        <i class="fa-solid fa-chevron-down faq-icon"></i>
+      </div>
+      <div class="faq-a"><div class="faq-a-inner">磯ノ浦は湾奥に位置するためウネリが届きにくく、普段はフラットな日が多いです。台風シーズン（7〜9月）や冬型の気圧配置で南〜南西の強いオンショアが入るとサイズアップします。<a href="isonoura.html">リアルタイム波情報</a>でこまめにチェックを。</div></div>
+    </div>
+
+    <div class="faq-item">
+      <div class="faq-q">
+        <span class="faq-q-text">夏は海水浴客と混在しますか？</span>
+        <i class="fa-solid fa-chevron-down faq-icon"></i>
+      </div>
+      <div class="faq-a"><div class="faq-a-inner">7月1日〜8月31日の8:00〜17:00はエリア規制があります。沖を見て左側がサーフィンエリア、右側が海水浴エリアに区分けされます。ボディボードはサーフィンエリアには入れません。</div></div>
+    </div>
+
+    <div class="faq-item">
+      <div class="faq-q">
+        <span class="faq-q-text">シャワーはありますか？料金は？</span>
+        <i class="fa-solid fa-chevron-down faq-icon"></i>
+      </div>
+      <div class="faq-a"><div class="faq-a-inner">あります。冷水シャワーは無料、温水シャワーは200円。更衣室兼コインロッカーは300円。海水浴場内に完備されています。</div></div>
+    </div>
+
+    <div class="faq-item">
+      <div class="faq-q">
+        <span class="faq-q-text">磯ノ浦のおすすめランチは？</span>
+        <i class="fa-solid fa-chevron-down faq-icon"></i>
+      </div>
+      <div class="faq-a"><div class="faq-a-inner">ビーチ直結の「Café Glück」はタコライスが人気で水着のまま入店OK。車で10分の加太港エリアには「満幸商店」があり、しらす丼・鯛料理が絶品です。売り切れ次第終了なので早めに。</div></div>
+    </div>
+
+    <div class="faq-item">
+      <div class="faq-q">
+        <span class="faq-q-text">磯ノ浦で車中泊できますか？</span>
+        <i class="fa-solid fa-chevron-down faq-icon"></i>
+      </div>
+      <div class="faq-a"><div class="faq-a-inner">駐車場での車中泊は可能ですが、アイドリング禁止です。近隣の<a href="https://www.misakicho-kanko.com/spot/67/" target="_blank" rel="noopener">道の駅みさき 夢灯台</a>（車約25分）も車中泊スポットとして利用できます。農産物・鮮魚直売所やフードコートも充実しています。</div></div>
+    </div>
+
+    <div class="faq-item">
+      <div class="faq-q">
+        <span class="faq-q-text">近くに温泉はありますか？</span>
+        <i class="fa-solid fa-chevron-down faq-icon"></i>
+      </div>
+      <div class="faq-a"><div class="faq-a-inner">車で約10分の加太エリアに「大阪屋 ひいなの湯」があります。日帰り入浴1,200円〜。紀淡海峡を望む露天風呂でサーフィン後のリカバリーに最適です。</div></div>
+    </div>
+
+  </div>
+</section>
+
+<!-- 掲載募集 -->
+<section class="sec">
+  <div class="sec-head">
+    <span class="sec-num">07</span>
+    <h2 class="sec-title"><i class="fa-solid fa-store"></i>掲載募集</h2>
+    <span class="sec-en">ADVERTISE WITH US</span>
+  </div>
+  <div class="pr-box">
+    <div class="pr-title">📣 当サイトへお店・施設を掲載しませんか？</div>
+    <div class="pr-desc">
+      磯ノ浦・加太エリアでサーファーに向けて情報を発信したいお店・宿・施設の方はお気軽にお問い合わせください。料金等の詳細はお問い合わせフォームよりご確認ください。
+    </div>
+    <a href="contact.html" class="pr-btn">
+      <i class="fa-solid fa-envelope"></i> お問い合わせフォームへ
+    </a>
+  </div>
+</section>
+
+<footer>
+  <a href="https://kansai.rss7.net/index.html" class="logo" style="text-decoration:none;justify-content:center;">
+    <img src="https://kansai.rss7.net/img/logo-ks-white.png" alt="KS" style="height:24px;width:auto;margin-right:6px;vertical-align:middle;">
+    <span class="en" style="font-size:0.75rem;">Kansai Surf</span>
+  </a>
+
+  <div class="footer-sns" style="display:flex;align-items:center;justify-content:center;gap:24px;margin:22px 0;padding:8px 0;">
+    <a href="https://www.instagram.com/kansaisurfer.ks/" target="_blank" rel="noopener" aria-label="Instagram" title="Instagram" style="color:var(--cream-soft);font-size:1.7rem;line-height:1;padding:6px;text-decoration:none;"><i class="fa-brands fa-instagram" aria-hidden="true"></i></a>
+    <a href="https://facebook.com/kansaisurfer" target="_blank" rel="noopener" aria-label="Facebook" title="Facebook" style="color:var(--cream-soft);font-size:1.7rem;line-height:1;padding:6px;text-decoration:none;"><i class="fa-brands fa-facebook" aria-hidden="true"></i></a>
+    <a href="https://www.tiktok.com/@ks295223" target="_blank" rel="noopener" aria-label="TikTok" title="TikTok" style="color:var(--cream-soft);font-size:1.7rem;line-height:1;padding:6px;text-decoration:none;"><i class="fa-brands fa-tiktok" aria-hidden="true"></i></a>
+    <a href="https://x.com/kansaisurfer" target="_blank" rel="noopener" aria-label="X" title="X" style="color:var(--cream-soft);font-size:1.7rem;line-height:1;padding:6px;text-decoration:none;"><i class="fa-brands fa-x-twitter" aria-hidden="true"></i></a>
+    <a href="https://www.youtube.com/@kansaisurfes" target="_blank" rel="noopener" aria-label="YouTube" title="YouTube" style="color:var(--cream-soft);font-size:1.7rem;line-height:1;padding:6px;text-decoration:none;"><i class="fa-brands fa-youtube" aria-hidden="true"></i></a>
+  </div>
+
+  <div class="footer-links">
+    <a href="https://kansai.rss7.net/index.html"><i class="fa-solid fa-house" aria-hidden="true"></i> ホーム</a>
+    <a href="https://kansai.rss7.net/blog/index.php"><i class="fa-solid fa-newspaper" aria-hidden="true"></i> ブログ</a>
+    <a href="https://suzuri.jp/kansaisurfer" target="_blank" rel="noopener"><i class="fa-solid fa-shirt" aria-hidden="true"></i> ショップ</a>
+  </div>
+
+  <div class="footer-links">
+    <a href="https://kansai.rss7.net/isonoura.html"><i class="fa-solid fa-water" aria-hidden="true"></i> 磯ノ浦</a>
+    <a href="https://kansai.rss7.net/kounohama.html"><i class="fa-solid fa-water" aria-hidden="true"></i> 伊勢</a>
+    <a href="https://kansai.rss7.net/ikumi.html"><i class="fa-solid fa-water" aria-hidden="true"></i> 生見</a>
+    <a href="https://kansai.rss7.net/komatsu.html"><i class="fa-solid fa-water" aria-hidden="true"></i> 小松</a>
+    <a href="https://kansai.rss7.net/irago.html"><i class="fa-solid fa-water" aria-hidden="true"></i> 伊良湖</a>
+    <a href="https://kansai.rss7.net/shizunami.html"><i class="fa-solid fa-water" aria-hidden="true"></i> 静波</a>
+    <a href="https://kansai.rss7.net/hamadutu.html"><i class="fa-solid fa-water" aria-hidden="true"></i> 浜詰</a>
+    <a href="https://kansai.rss7.net/takahama.html"><i class="fa-solid fa-water" aria-hidden="true"></i> 高浜</a>
+    <a href="https://kansai.rss7.net/hakuto.html"><i class="fa-solid fa-water" aria-hidden="true"></i> 白兎</a>
+  </div>
+
+  <nav data-ks-shimane-footer="1" aria-label="島根エリア" style="display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px 10px;margin:4px auto 14px;padding:0 10px;font-size:0.75rem;line-height:1.5;color:var(--cream-soft,#d3dce3);">
+<span style="color:var(--teal-pale,#7de2f5);font-size:0.68rem;letter-spacing:0.06em;white-space:nowrap;">島根エリア</span><a href="/shimane-koura.html" style="font-size:inherit;color:inherit;line-height:1.5;padding:5px 4px;white-space:nowrap;">古浦</a><a href="/shimane-kumura.html" style="font-size:inherit;color:inherit;line-height:1.5;padding:5px 4px;white-space:nowrap;">久村</a><a href="/shimane-hane.html" style="font-size:inherit;color:inherit;line-height:1.5;padding:5px 4px;white-space:nowrap;">波根</a><a href="/shimane-senjo.html" style="font-size:inherit;color:inherit;line-height:1.5;padding:5px 4px;white-space:nowrap;">千畳</a><a href="/shimane-otsuka.html" style="font-size:inherit;color:inherit;line-height:1.5;padding:5px 4px;white-space:nowrap;">大塚</a>
+</nav>
+<div class="footer-links" style="margin-bottom:16px;">
+    <span style="color:var(--teal-pale);font-family:'JetBrains Mono',monospace;font-size:0.65rem;letter-spacing:0.1em;align-self:center;"><i class="fa-solid fa-book-open" aria-hidden="true"></i> GUIDE</span>
+    <a href="https://kansai.rss7.net/isonoura_guide.html">磯ノ浦ガイド</a>
+    <a href="https://kansai.rss7.net/kounohama_guide.html">国府の浜ガイド</a>
+    <a href="https://kansai.rss7.net/ikumi_guide.html">生見ガイド</a>
+    <a href="https://kansai.rss7.net/komatsu_guide.html">小松ガイド</a>
+    <a href="https://kansai.rss7.net/irago_guide.html">伊良湖ガイド</a>
+    <a href="https://kansai.rss7.net/shizunami_guide.html">静波ガイド</a>
+    <a href="https://kansai.rss7.net/hamadutu_guide.html">浜詰ガイド</a>
+    <a href="https://kansai.rss7.net/takahama_guide.html">高浜ガイド</a>
+    <a href="https://kansai.rss7.net/hakuto_guide.html">白兎ガイド</a>
+  </div>
+
+  <div class="footer-links">
+    <a href="https://kansai.rss7.net/contact.html"><i class="fa-solid fa-envelope" aria-hidden="true"></i> お問い合わせ</a>
+    <a href="https://kansai.rss7.net/about.html"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> 当サイトについて</a>
+    <a href="https://kansai.rss7.net/privacy.html"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> プライバシーポリシー</a>
+  </div>
+
+  <div class="attr"><i class="fa-solid fa-cloud" aria-hidden="true"></i> Weather data by <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo.com</a></div>
+  <div class="attr" style="margin-top:14px;">
+    <a href="https://kiseki.rss7.net/" target="_blank" rel="noopener">映像工房 軌跡</a> ·
+    <a href="https://bitframe.rss7.net/" target="_blank" rel="noopener">AI動画CM制作.bitframe</a> ·
+    <a href="https://rss7.net/" target="_blank" rel="noopener">RSS7 AI Works 総合制作</a> ·
+    <a href="https://sleague.rss7.net/" target="_blank" rel="noopener"><i class="fa-solid fa-trophy" aria-hidden="true"></i> S.LEAGUE NOW</a> ·
+    <a href="https://surfboard.rss7.net/" target="_blank" rel="noopener"><i class="fa-solid fa-person-surfing" aria-hidden="true"></i> Surfboard Finder｜45〜60歳のための次の1本診断</a>
+  </div>
+  <div class="attr">© 2026 関西サーファー.ks · MADE IN OSAKA</div>
+</footer>
+
+<script>
+// FAQアコーディオン
+document.querySelectorAll('.faq-q').forEach(function(q){
+  q.addEventListener('click', function(){
+    var item = this.closest('.faq-item');
+    var isOpen = item.classList.contains('open');
+    document.querySelectorAll('.faq-item.open').forEach(function(el){ el.classList.remove('open'); });
+    if(!isOpen) item.classList.add('open');
+  });
+});
+// ハンバーガーメニュー
+var hamburger = document.getElementById('hamburger');
+var mobileMenu = document.getElementById('mobileMenu');
+if(hamburger && mobileMenu){
+  hamburger.addEventListener('click', function(){
+    hamburger.classList.toggle('active');
+    mobileMenu.classList.toggle('open');
+  });
+  document.addEventListener('click', function(e){
+    if(!hamburger.contains(e.target) && !mobileMenu.contains(e.target)){
+      hamburger.classList.remove('active');
+      mobileMenu.classList.remove('open');
+    }
+  });
+}
+// フッターSNS
+function snsOpen(appUrl, webUrl){ var t=Date.now(); location.href=appUrl; setTimeout(function(){ if(Date.now()-t<2000) location.href=webUrl; },500); }
+document.getElementById('sns-ig').addEventListener('click',function(e){ e.preventDefault(); snsOpen('instagram://user?username=kansaisurfer.ks','https://www.instagram.com/kansaisurfer.ks/'); });
+document.getElementById('sns-fb').addEventListener('click',function(e){ e.preventDefault(); snsOpen('fb://profile/kansaisurfer','https://facebook.com/kansaisurfer'); });
+document.getElementById('sns-tt').addEventListener('click',function(e){ e.preventDefault(); snsOpen('snssdk1233://user/profile?uniqueId=ks295223','https://www.tiktok.com/@ks295223'); });
+document.getElementById('sns-x').addEventListener('click',function(e){ e.preventDefault(); snsOpen('twitter://user?screen_name=kansaisurfer','https://x.com/kansaisurfer'); });
+document.getElementById('sns-yt').addEventListener('click',function(e){ e.preventDefault(); snsOpen('vnd.youtube://www.youtube.com/@kansaisurfers','https://www.youtube.com/@kansaisurfers'); });
+</script>
+<!-- ks-scroll-motion-v1 -->
+<style id="ks-scroll-motion-css">
+/* Kansai Surfer KS scroll motion: independent of layout and existing animations. */
+#ks-scroll-progress {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 3px;
+  z-index: 2147483000;
+  background: var(--coral, #e55234);
+  transform: scaleX(0);
+  transform-origin: left center;
+  pointer-events: none;
+  transition: transform 90ms linear;
+}
+@media (prefers-reduced-motion: reduce) {
+  #ks-scroll-progress { transition: none; }
+}
+
+</style>
+<script id="ks-scroll-motion-js">
+(() => {
+  'use strict';
+  if (window.top !== window.self || document.getElementById('ks-scroll-progress')) return;
+  const bar = document.createElement('div');
+  bar.id = 'ks-scroll-progress';
+  bar.setAttribute('aria-hidden', 'true');
+  document.body.append(bar);
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  let frame = 0;
+  const update = () => {
+    frame = 0;
+    const root = document.scrollingElement || document.documentElement;
+    const max = root.scrollHeight - root.clientHeight;
+    bar.style.transform = 'scaleX(' + (max > 0 ? Math.max(0, Math.min(1, root.scrollTop / max)) : 0) + ')';
+  };
+  const schedule = () => { if (!frame) frame = requestAnimationFrame(update); };
+  addEventListener('scroll', schedule, { passive: true });
+  addEventListener('resize', schedule, { passive: true });
+  addEventListener('pageshow', schedule);
+  if ('ResizeObserver' in window) new ResizeObserver(schedule).observe(document.body);
+  update();
+  if (!('IntersectionObserver' in window) || !Element.prototype.animate) return;
+  const cards = '.forecast-card-wrap,.best-spot-card,.spot-mini,.stats-card,.umitenki-card,.local-tips,.profile-grid > *,.spot-card,.blog-eyecatch-card,.blog-card,.wave-report-card,.cam-link,.card-link,.p-card,.fac-card,.course-card,.route-card,.gear-item,.ln-card,.ln-big,.policy-box,.value-card,.about-card';
+  const sections = '.section,.sec,.about-section,.main-forecast-section,.all-spots-section,.wave-report-section,.article-content,.form-intro,.contact-cta,.seo-intro';
+  const selector = cards + ',' + sections;
+  const excluded = 'header,nav,footer,.mobile-menu,.floating-line,.reveal,.aos-init,[data-aos],.hero,.top-hero,.hero-ks,[role="dialog"],[hidden]';
+  const observed = new WeakSet();
+  const running = new Set();
+  function eligible(el) {
+    if (el.closest(excluded) || el.parentElement?.closest(cards)) return false;
+    if (!el.matches(cards) && el.querySelector(cards)) return false;
+    if (el.querySelector('iframe,canvas,form,[role="dialog"]')) return false;
+    if (el.querySelector('video') && !el.matches('.wave-report-card')) return false;
+    if (el.closest('.spot-hero') && !el.matches('.stats-card')) return false;
+    const s = getComputedStyle(el);
+    return s.display !== 'none' && s.visibility !== 'hidden' && s.opacity === '1' &&
+      s.position !== 'fixed' && s.position !== 'sticky' && s.animationName === 'none' &&
+      s.transform === 'none' && (!s.translate || s.translate === 'none');
+  }
+  const io = new IntersectionObserver(entries => {
+    let stagger = 0;
+    for (const {target: el, isIntersecting} of entries) {
+      if (!isIntersecting) continue;
+      io.unobserve(el);
+      if (motion.matches || !eligible(el) || el.matches(':focus-within')) continue;
+      const supportsTranslate = CSS.supports('translate', '0 15px');
+      const keyframes = supportsTranslate
+        ? [{opacity: 0.2, translate: '0 15px'}, {opacity: 1, translate: '0 0'}]
+        : [{opacity: 0.2, transform: 'translateY(15px)'}, {opacity: 1, transform: 'translateY(0)'}];
+      const animation = el.animate(keyframes,
+        {duration: 500, delay: Math.min(stagger++, 4) * 85, easing: 'cubic-bezier(.22,.61,.36,1)', fill: 'backwards'});
+      running.add(animation);
+      animation.onfinish = animation.oncancel = () => running.delete(animation);
+    }
+  }, {threshold: 0, rootMargin: '0px 0px -12px 0px'});
+  function scan(root) {
+    const list = root.matches?.(selector) ? [root, ...root.querySelectorAll(selector)] : root.querySelectorAll(selector);
+    for (const el of list) {
+      if (observed.has(el) || motion.matches || !eligible(el)) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.height < 1 || rect.bottom <= 0) continue;
+      observed.add(el);
+      if (rect.top < innerHeight * 0.8) continue;
+      io.observe(el);
+    }
+  }
+  scan(document);
+  new MutationObserver(records => {
+    for (const record of records) {
+      for (const node of record.addedNodes) if (node.nodeType === 1) scan(node);
+      const parent = record.target.closest?.(selector);
+      if (parent) scan(parent);
+    }
+    schedule();
+  }).observe(document.body, {childList: true, subtree: true});
+  motion.addEventListener?.('change', () => { if (motion.matches) { io.disconnect(); for (const a of running) a.cancel(); } });
+  document.addEventListener('focusin', e => { for (const a of running) if (a.effect.target.contains(e.target)) a.cancel(); });
+})();
+
+</script>
+<script id="ks-manko-places-ui" data-key="">
+(() => {
+  const key = document.getElementById('ks-manko-places-ui')?.dataset.key;
+  const card = document.getElementById('ks-manko-card');
+  const slot = document.getElementById('ks-manko-places');
+  if (!key || !card || !slot || !('IntersectionObserver' in window)) return;
+  const observer = new IntersectionObserver(async entries => {
+    if (!entries.some(e => e.isIntersecting)) return;
+    observer.disconnect();
+    try {
+      if (!window.google?.maps?.importLibrary) await new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        const url = new URL('https://maps.googleapis.com/maps/api/js');
+        url.search = new URLSearchParams({key, v:'weekly', loading:'async', language:'ja', region:'JP', callback:'ksMankoPlacesReady'});
+        const timer = setTimeout(() => { delete window.ksMankoPlacesReady; reject(new Error('timeout')); }, 15000);
+        window.ksMankoPlacesReady = () => { clearTimeout(timer); delete window.ksMankoPlacesReady; resolve(); };
+        script.onerror = () => { clearTimeout(timer); delete window.ksMankoPlacesReady; reject(new Error('Maps unavailable')); };
+        script.src = url.href; script.async = true; document.head.append(script);
+      });
+      await google.maps.importLibrary('places');
+      const details = document.createElement('gmp-place-details-compact');
+      details.setAttribute('orientation', 'vertical');
+      const request = document.createElement('gmp-place-details-place-request');
+      request.setAttribute('place', card.dataset.placeId);
+      const config = document.createElement('gmp-place-content-config');
+      for (const tag of ['gmp-place-media','gmp-place-rating','gmp-place-price','gmp-place-open-now-status','gmp-place-attribution']) config.append(document.createElement(tag));
+      details.append(request, config);
+      const fail = () => { slot.hidden = true; slot.replaceChildren(); };
+      const timer = setTimeout(fail, 15000);
+      details.addEventListener('gmp-load', () => { clearTimeout(timer); slot.hidden = false; }, {once:true});
+      details.addEventListener('gmp-error', () => { clearTimeout(timer); fail(); }, {once:true});
+      slot.append(details);
+      slot.hidden = false;
+    } catch (_) { slot.hidden = true; slot.replaceChildren(); }
+  }, {rootMargin:'0px', threshold:0.01});
+  observer.observe(card);
+})();
+</script>
+</body>
+</html>
