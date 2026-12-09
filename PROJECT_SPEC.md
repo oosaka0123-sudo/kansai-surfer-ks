@@ -275,6 +275,12 @@ Normal days should remain concise. Major typhoon, earthquake, tsunami, high-wave
 - Existing current-confirmation rule remains unchanged: at least two independent fresh non-BCM search sources must overlap after normalization.
 - Never mix API forecast values into the BCM+KS reference midpoint.
 
+### Daily KS research input (blog-research/)
+- The daily research routine commits `blog-research/YYYY-MM-DD.md` to the `ks-blog-research` branch (not main, not email). Format: see `blog-research/README.md`.
+- `blog-research-publish.yml` validates today's file and uploads `/kansai/data/blog-research.json`; the production morning generator (`auto_wave_today.php`, Claude Haiku 5.5) uses it only when verified, dated today (JST) and at most 12 hours old, and otherwise writes the article as before. Daily articles keep publishing automatically without per-day approval.
+- Research text is supplementary: ranking and per-spot numbers still come from the generator's own data. Sizes marked `目安` are conversions from JMA offshore wave height and the article must say they are estimates, not observations. Source names and URLs stay out of the article.
+- No paid search API is used; this repository calls no Claude or search API for it.
+
 ### Data and generation guardrails
 - Current observations, forecasts, alerts, and news must remain separate fields in source data.
 - Show observation/issue times where relevant.
