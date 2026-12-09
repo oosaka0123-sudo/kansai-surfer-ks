@@ -1,4 +1,4 @@
-name: Guarded KS rider special-page first release
+name: Guarded KS rider common-shell update
 on:
   pull_request:
     paths:
@@ -18,16 +18,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Verify approved page files and run PHP tests
+      - name: Verify approved shell and run PHP tests
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git ls-tree -r --name-only HEAD rider | wc -l)" -eq 5
-          test "$(git rev-parse HEAD:rider/common.php)" = 0bd5f2ad105e310716c5c30b52b00b5c54db0c56
-          test "$(git rev-parse HEAD:rider/index.php)" = f8e52c100c69dba0c1e54281b2beb067388e0ea9
-          test "$(git rev-parse HEAD:rider/profile.php)" = 6c133d4bb96a81570a70d8fde95588a6d75c53e1
-          test "$(git rev-parse HEAD:rider/riders.json)" = bdc8f9f9379bef4b3e69120f2398b079c700a8d3
-          test "$(git rev-parse HEAD:rider/style.css)" = 59918a633454236afd7351b4a1fdf4aa6a5a2d52
+          test "$(git rev-parse HEAD:rider/common.php)" = b3a3981376d078ecccdf15b655c1b14097e03983
+          test "$(git rev-parse HEAD:rider/style.css)" = d9f8d2f2e4b2fd6fecc2ea9b353ee9b1deb8ba4d
           for f in rider/*.php tests/rider_team_test.php; do php -l "$f"; done
           php tests/rider_team_test.php
   publish:
@@ -46,10 +42,10 @@ jobs:
           persist-credentials: false
       - name: Install existing FTPS client
         run: sudo apt-get update -qq && sudo apt-get install -y lftp
-      - name: Publish new rider directory only
+      - name: Back up and publish only the rider common shell
         shell: bash
         run: |
-          set -euo pipefail
+          set -Eeuo pipefail
           set +x
           test "$SITE" = https://kansai.rss7.net
           test "$ROOT" = /kansai
@@ -60,29 +56,47 @@ jobs:
           transfer() {
             { printf '%s\n' 'set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;' "open --env-password ftp://$encoded@ftp.lolipop.jp" "$1" bye; } | lftp
           }
-          stage="$RUNNER_TEMP/rider-release"
-          mkdir -p "$stage"
-          transfer "cls -1 \"$ROOT\"" > "$stage/root-list"
-          if grep -Eq '(^|/)rider/?$' "$stage/root-list"; then
-            echo '::error::Existing rider path detected; refusing overwrite during first release.'
-            exit 1
-          fi
-          curl -4 -fsSL --max-time 25 "$SITE/?preflight=$GITHUB_RUN_ID" -o "$stage/home.html"
-          test -s "$stage/home.html"
-          transfer "mkdir \"$ROOT/rider\""
-          for f in common.php profile.php riders.json style.css index.php; do
-            transfer "put \"rider/$f\" -o \"$ROOT/rider/$f\""
-            transfer "get \"$ROOT/rider/$f\" -o \"$stage/$f\""
-            cmp "rider/$f" "$stage/$f"
+          stage="$RUNNER_TEMP/rider-shell-update"
+          mkdir -p "$stage/backup" "$stage/readback"
+          for f in common.php style.css; do
+            transfer "get \"$ROOT/rider/$f\" -o \"$stage/backup/$f\""
+            actual=$(git hash-object "$stage/backup/$f")
+            case "$f" in
+              common.php) previous=0bd5f2ad105e310716c5c30b52b00b5c54db0c56 ;;
+              style.css) previous=59918a633454236afd7351b4a1fdf4aa6a5a2d52 ;;
+            esac
+            current=$(git rev-parse "HEAD:rider/$f")
+            if [[ "$actual" != "$previous" && "$actual" != "$current" ]]; then
+              echo "::error::Unexpected production baseline for $f; refusing overwrite."
+              exit 1
+            fi
           done
-          echo 'Verified all five files by FTPS readback. No other paths written.'
+          rollback() {
+            trap - ERR
+            set +e
+            echo "::warning::Restoring the two backed-up rider files."
+            for f in style.css common.php; do
+              transfer "put \"$stage/backup/$f\" -o \"$ROOT/rider/$f\""
+              transfer "get \"$ROOT/rider/$f\" -o \"$stage/readback/$f\""
+              cmp "$stage/backup/$f" "$stage/readback/$f" || echo "::error::Rollback readback mismatch for $f"
+            done
+            exit 1
+          }
+          trap rollback ERR
+          for f in style.css common.php; do
+            transfer "put \"rider/$f\" -o \"$ROOT/rider/$f\""
+            transfer "get \"$ROOT/rider/$f\" -o \"$stage/readback/$f\""
+            cmp "rider/$f" "$stage/readback/$f"
+          done
           curl -4 -fsSL --retry 3 --max-time 25 "$SITE/rider/?verify=$GITHUB_RUN_ID" -o "$stage/live.html"
+          grep -q 'class="top-bar"' "$stage/live.html"
+          grep -q 'class="footer-links"' "$stage/live.html"
+          grep -q 'nami_common.css?v=1018' "$stage/live.html"
           grep -q 'KS TEAM' "$stage/live.html"
           curl -4 -fsSL --retry 3 --max-time 25 "$SITE/rider/style.css?verify=$GITHUB_RUN_ID" -o "$stage/live.css"
           cmp rider/style.css "$stage/live.css"
-          curl -4 -fsSL --retry 3 --max-time 25 "$SITE/rider/riders.json?verify=$GITHUB_RUN_ID" -o "$stage/live.json"
-          cmp rider/riders.json "$stage/live.json"
           code=$(curl -4 -sS --max-time 25 -o "$stage/unknown.html" -w '%{http_code}' "$SITE/rider/profile.php?id=not-a-real-rider")
           test "$code" = 404
           curl -4 -fsSL --max-time 25 "$SITE/?verify=$GITHUB_RUN_ID" -o /dev/null
-          echo 'RIDER_FIRST_RELEASE_OK'
+          trap - ERR
+          echo 'RIDER_COMMON_SHELL_UPDATE_OK'
