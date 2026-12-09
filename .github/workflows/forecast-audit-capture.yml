@@ -42,13 +42,19 @@ jobs:
               export WINDOW_STATUS=outside_evening_window
             fi
           fi
-          node -e 'const e=process.env; const report={schema:1,event:e.EVENT_NAME,cron:e.EVENT_CRON||null,run_id:e.GITHUB_RUN_ID,run_attempt:e.GITHUB_RUN_ATTEMPT,observed_utc:e.OBSERVED_UTC,observed_jst:e.OBSERVED_JST,status:e.WINDOW_STATUS}; require("node:fs").writeFileSync("audit-window/report.json",JSON.stringify(report,null,2)+"\n",{flag:"wx"}); console.log(JSON.stringify(report));'
+          node -e 'const e=process.env; const skipped=e.WINDOW_STATUS==="outside_evening_window"; const report={schema:1,event:e.EVENT_NAME,cron:e.EVENT_CRON||null,run_id:e.GITHUB_RUN_ID,run_attempt:e.GITHUB_RUN_ATTEMPT,observed_utc:e.OBSERVED_UTC,observed_jst:e.OBSERVED_JST,status:e.WINDOW_STATUS,audit_performed:!skipped,not_audited_reason:skipped?"github_schedule_delay_outside_window":null}; require("node:fs").writeFileSync("audit-window/report.json",JSON.stringify(report,null,2)+"\n",{flag:"wx"}); console.log(JSON.stringify(report));'
+          # GitHub may start scheduled runs hours late. A late run never captures
+          # (no forecast mislabeled) and ends as "監査未実施" instead of failing.
           if [ "$WINDOW_STATUS" = outside_evening_window ]; then
-            echo "::error::Outside evening issue window ($minute JST); no forecast mislabeled."
-            exit 1
+            echo "::warning::監査未実施 (not audited): started $minute JST, outside 19:30-22:00 JST; no forecast captured."
+            echo "### 監査未実施 (not audited): scheduled run started $minute JST, outside 19:30-22:00 JST. No forecast captured." >> "$GITHUB_STEP_SUMMARY"
+            echo "skipped=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skipped=false" >> "$GITHUB_OUTPUT"
           fi
       - name: Freeze publicly served KS forecast
         id: freeze
+        if: steps.issuance_window.outputs.skipped != 'true'
         run: |
           mkdir -p audit-output
           node scripts/forecast-accuracy-audit.cjs capture audit-output/snapshot.json

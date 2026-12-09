@@ -70,6 +70,15 @@ jobs:
           jq -e '.event == "schedule" and .head_branch == "main" and .status == "completed" and .conclusion == "success" and .path == ".github/workflows/forecast-audit-capture.yml"' "$RUNNER_TEMP/ks-run.json"
           attempt=$(jq -er '.run_attempt' "$RUNNER_TEMP/ks-run.json")
           [[ "$attempt" =~ ^[0-9]+$ ]]
+          # A capture run that started outside the JST window ends successfully as
+          # "監査未実施" with only issuance-window evidence: there is nothing to archive.
+          gh api "repos/$GH_REPO/actions/runs/$RUN_ID/artifacts?per_page=100" > "$RUNNER_TEMP/ks-artifacts.json"
+          if ! jq -e --arg n "ks-forecast-schedule-$RUN_ID-$attempt" '[.artifacts[].name] | index($n) != null' "$RUNNER_TEMP/ks-artifacts.json" > /dev/null; then
+            jq -e --arg n "ks-issuance-window-$RUN_ID-$attempt" '[.artifacts[].name] | index($n) != null' "$RUNNER_TEMP/ks-artifacts.json" > /dev/null
+            echo "::notice::監査未実施 (not audited): capture run $RUN_ID was outside the issuance window; nothing to archive."
+            echo "### 監査未実施 (not audited): capture run $RUN_ID was outside the issuance window; nothing archived." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           gh run download "$RUN_ID" -R "$GH_REPO" -n "ks-forecast-schedule-$RUN_ID-$attempt" -D "$RUNNER_TEMP/ks-archive-input"
           EXPECTED_RUN_ATTEMPT="$attempt" node scripts/forecast-audit-archive.cjs archive "$GH_REPO" "$RUN_ID" "$RUNNER_TEMP/ks-archive-input/snapshot.json"
   health:

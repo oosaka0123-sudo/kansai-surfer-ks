@@ -18,11 +18,22 @@ function archiveRecord(run,snapshot,validate){
 }
 function health(date,forecasts,mornings,archives){
  const prev=new Date(Date.parse(date+"T00:00:00Z")-86400000).toISOString().slice(0,10);
- const pick=(runs,d,from,to,path)=>runs.filter(r=>r.event==="schedule"&&r.head_branch==="main"&&r.path===path&&r.status==="completed"&&r.conclusion==="success"&&Number.isSafeInteger(r.id)&&Number.isInteger(r.run_attempt)&&Number.isFinite(Date.parse(r.run_started_at))).filter(r=>{const t=new Date(Date.parse(r.run_started_at)+32400000).toISOString();return t.slice(0,10)===d&&t.slice(11,16)>=from&&t.slice(11,16)<=to}).sort((a,b)=>Date.parse(a.run_started_at)-Date.parse(b.run_started_at)||a.id-b.id);
- const p=pick(forecasts,prev,"19:30","22:00",".github/workflows/forecast-audit-capture.yml")[0],m=pick(mornings,date,"11:00","15:00",".github/workflows/forecast-audit-wind.yml")[0];
+ const ok=(runs,path)=>runs.filter(r=>r.event==="schedule"&&r.head_branch==="main"&&r.path===path&&r.status==="completed"&&r.conclusion==="success"&&Number.isSafeInteger(r.id)&&Number.isInteger(r.run_attempt)&&Number.isFinite(Date.parse(r.run_started_at)));
+ const jst=r=>new Date(Date.parse(r.run_started_at)+32400000).toISOString();
+ const pick=(runs,d,from,to,path)=>ok(runs,path).filter(r=>{const t=jst(r);return t.slice(0,10)===d&&t.slice(11,16)>=from&&t.slice(11,16)<=to}).sort((a,b)=>Date.parse(a.run_started_at)-Date.parse(b.run_started_at)||a.id-b.id);
+ const fpath=".github/workflows/forecast-audit-capture.yml",mpath=".github/workflows/forecast-audit-wind.yml";
+ const p=pick(forecasts,prev,"19:30","22:00",fpath)[0],m=pick(mornings,date,"11:00","15:00",mpath)[0];
+ // Late scheduled runs (GitHub delay) end successfully without auditing: "監査未実施".
+ const lateForecast=ok(forecasts,fpath).some(r=>{const t=jst(r).slice(0,16).replace("T"," ");return t>prev+" 22:00"&&t<date+" 19:30"});
+ const lateMorning=ok(mornings,mpath).some(r=>jst(r).slice(0,10)===date);
  const key=p?"forecasts/"+date+"/"+p.id+"-"+p.run_attempt+".json":null;
- const status={forecast:p?"success":"missing_or_failed",morning:m?"success":"missing_or_failed",archive:p?(archives.includes(key)?"present":"missing"):"not_applicable"};
- return {schema:1,date_jst:date,forecast_run_id:p?.id??null,morning_run_id:m?.id??null,archive_path:key,status,healthy:Object.values(status).every(x=>x==="success"||x==="present")};
+ const status={forecast:p?"success":lateForecast?"not_audited_schedule_delay":"missing_or_failed",
+  morning:m?(p?"success":"not_audited_no_forecast"):lateMorning?"not_audited_schedule_delay":"missing_or_failed",
+  archive:p?(archives.includes(key)?"present":"missing"):"not_applicable"};
+ const values=Object.values(status);
+ const healthy=values.every(x=>x==="success"||x==="present");
+ const failed=values.some(x=>x==="missing_or_failed"||x==="missing");
+ return {schema:1,date_jst:date,forecast_run_id:p?.id??null,morning_run_id:m?.id??null,archive_path:key,status,healthy,audit_performed:healthy,result:healthy?"audited":failed?"failed":"not_audited"};
 }
 
 const fs=require('node:fs'),assert=require('node:assert/strict');
@@ -56,7 +67,7 @@ async function cli(){
   const [p,m]=await Promise.all([list('forecast-audit-capture.yml'),list('forecast-audit-wind.yml')]);
   const first=health(arg,p,m,[]);const archives=[];
   if(first.archive_path){const a=await api(readPath(first.archive_path),{allow404:true});if(a){const rec=JSON.parse(Buffer.from(a.content,'base64').toString('utf8'));const run=p.find(r=>r.id===first.forecast_run_id);const rebuilt=archiveRecord(run,rec.snapshot,validateSnapshot);assert(rebuilt.path===first.archive_path&&JSON.stringify(rebuilt.record)===JSON.stringify(rec),'archive identity mismatch');archives.push(first.archive_path)}}
-  const report=health(arg,p,m,archives);fs.writeFileSync(input,JSON.stringify(report,null,2)+'\n',{flag:'wx'});console.log(JSON.stringify(report));if(!report.healthy)process.exitCode=2;
+  const report=health(arg,p,m,archives);fs.writeFileSync(input,JSON.stringify(report,null,2)+'\n',{flag:'wx'});console.log(JSON.stringify(report));if(report.result==='failed')process.exitCode=2;else if(report.result==='not_audited')console.log('::warning::監査未実施 (not audited) for '+arg+': '+JSON.stringify(report.status));
  }else throw Error('archive REPO RUN_ID SNAPSHOT | health REPO DATE OUTPUT');
 }
 module.exports={archiveRecord,health};
