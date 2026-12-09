@@ -1,0 +1,94 @@
+name: Connect blog research to production morning generator
+
+# One-time production change that runs after this is merged to main:
+# patches /kansai/admin/auto_wave_today.php so the daily article (Claude Haiku 5.5)
+# also uses /kansai/data/blog-research.json when it is verified and dated today.
+# Fail-closed: exact source hash, PHP lint, readback, automatic rollback.
+# Re-running is a no-op once the marker is present.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'scripts/patch_auto_wave_today_research.py'
+      - '.github/workflows/patch-auto-wave-today-research.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ks-auto-wave-today-research
+  cancel-in-progress: false
+
+jobs:
+  patch:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      FTP_HOST: ftp.lolipop.jp
+      REMOTE_FILE: /kansai/admin/auto_wave_today.php
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install lftp and PHP
+        run: sudo apt-get update -qq && sudo apt-get install -y lftp php-cli
+
+      - name: Self-test patcher
+        run: python3 scripts/patch_auto_wave_today_research.py --self-test
+
+      - name: Patch, deploy, verify, auto-rollback
+        shell: bash
+        env:
+          FTP_USERNAME: ${{ secrets.KS_NAMI_FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          set +x
+          test -n "$FTP_USERNAME"
+          test -n "$FTP_PASSWORD"
+          [[ "$REMOTE_FILE" == "/kansai/admin/auto_wave_today.php" ]]
+          W="$RUNNER_TEMP/ks-research-patch"
+          mkdir -p "$W"
+          ftp_run() {
+            lftp -u "$FTP_USERNAME","$FTP_PASSWORD" "$FTP_HOST" -e "set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ftp:passive-mode true; $1; bye"
+          }
+
+          ftp_run "get \"$REMOTE_FILE\" -o \"$W/original.php\""
+          php -l "$W/original.php"
+
+          set +e
+          python3 scripts/patch_auto_wave_today_research.py --source "$W/original.php" --output "$W/patched.php"
+          rc=$?
+          set -e
+          if [[ $rc -eq 2 ]]; then
+            echo "Production generator already uses blog research; nothing to do."
+            exit 0
+          fi
+          [[ $rc -eq 0 ]]
+          php -l "$W/patched.php"
+
+          rollback() {
+            echo "::warning::Verification failed; restoring the original auto_wave_today.php."
+            ftp_run "put \"$W/original.php\" -o \"$REMOTE_FILE\"" || true
+          }
+          trap rollback ERR
+
+          ftp_run "put \"$W/patched.php\" -o \"$REMOTE_FILE\"; get \"$REMOTE_FILE\" -o \"$W/verify.php\""
+          cmp -s "$W/patched.php" "$W/verify.php"
+          php -l "$W/verify.php"
+          grep -c 'KS_BLOG_RESEARCH_V1' "$W/verify.php" | grep -qx 1
+
+          trap - ERR
+          echo "AUTO_WAVE_TODAY_RESEARCH_PATCH_DEPLOYED"
+
+      - name: Keep the original as a private backup artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: auto-wave-today-original
+          path: ${{ runner.temp }}/ks-research-patch/original.php
+          if-no-files-found: ignore
+          retention-days: 30
