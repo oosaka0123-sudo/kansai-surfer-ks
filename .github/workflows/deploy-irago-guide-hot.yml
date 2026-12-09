@@ -1,0 +1,97 @@
+name: Guarded Irago guide gourmet release
+on:
+  pull_request:
+    paths: [irago_guide.html, .github/workflows/deploy-irago-guide-hot.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: kansai-surfer-production-deploy
+  cancel-in-progress: false
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate source and deployment-only photo widget configuration
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          s = Path('irago_guide.html').read_text(encoding='utf-8')
+          assert 'ChIJITTKnKveBGAR2NzHkpWMH5U' in s
+          assert 'ホット赤羽根' in s and '7ry8tC2MZDGB7kbv7' in s
+          assert s.count('id="ks-hot-card"') == 1
+          assert 'id="ks-hot-places-ui" data-key=""' in s
+          assert 'IntersectionObserver' in s and 'gmp-place-media' in s
+          PY
+  publish:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      SITE: https://kansai.rss7.net
+      ROOT: /kansai
+      FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+      FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+      KS_GUIDE_MAPS_BROWSER_KEY: ${{ secrets.KS_GUIDE_MAPS_BROWSER_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install existing FTPS client
+        run: sudo apt-get update -qq && sudo apt-get install -y lftp
+      - name: Guarded single-file production release
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          test -n "$FTP_USER" && test -n "$FTP_PASS"
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          echo "::add-mask::$encoded"
+          stage="$RUNNER_TEMP/irago-guide-hot"
+          mkdir -p "$stage"
+          f=irago_guide.html
+          transfer() {
+            { printf '%s\n' 'set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;' "open --env-password ftp://$encoded@ftp.lolipop.jp" "$1" bye; } | lftp
+          }
+          transfer "get \"$ROOT/$f\" -o \"$stage/before.html\""
+          curl -4 -fsSL --retry 2 --max-time 25 "$SITE/$f?preflight=$GITHUB_RUN_ID" -o "$stage/http-before.html"
+          cmp "$stage/before.html" "$stage/http-before.html"
+          printf '%s  %s\n' abcf7b0ee4d0ca6665075d13f0ead4c2241457bb0ed9e999bfa5c1d6984ba340 "$stage/before.html" | sha256sum -c -
+          transfer "get \"$ROOT/$f\" -o \"$stage/recheck.html\""
+          cmp "$stage/before.html" "$stage/recheck.html"
+          rollback() {
+            trap - ERR
+            transfer "put \"$stage/before.html\" -o \"$ROOT/$f\""
+            curl -4 -fsSL --retry 2 --max-time 25 "$SITE/$f?rollback=$GITHUB_RUN_ID" -o "$stage/restored.html"
+            cmp "$stage/before.html" "$stage/restored.html"
+            echo 'Verified rollback'
+            exit 1
+          }
+          python - <<'PY'
+          import os, re
+          from pathlib import Path
+          key = os.environ.get("KS_GUIDE_MAPS_BROWSER_KEY", "").strip()
+          assert re.fullmatch(r"AIza[\w-]{20,}", key), "Missing restricted browser key"
+          source = Path("irago_guide.html").read_bytes()
+          marker = b'id="ks-hot-places-ui" data-key=""'
+          assert source.count(marker) == 1
+          result = source.replace(marker, b'id="ks-hot-places-ui" data-key="' + key.encode("ascii") + b'"')
+          Path(os.environ["RUNNER_TEMP"], "irago-guide-hot", "expected.html").write_bytes(result)
+          PY
+          trap rollback ERR
+          transfer "put \"$stage/expected.html\" -o \"$ROOT/$f\""
+          curl -4 -fsSL --retry 3 --max-time 25 "$SITE/$f?verify=$GITHUB_RUN_ID" -o "$stage/after.html"
+          cmp "$stage/expected.html" "$stage/after.html"
+          trap - ERR
+          echo "VERIFIED $f"
+      - name: Preserve prior production guide
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: irago-guide-hot-before
+          path: ${{ runner.temp }}/irago-guide-hot/before.html
+          if-no-files-found: ignore
+          retention-days: 14
