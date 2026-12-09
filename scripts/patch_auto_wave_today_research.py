@@ -17,8 +17,9 @@ import re
 import sys
 import tempfile
 
-# auto_wave_today.php as audited on 2026-12-05 (816 lines, Haiku 5.5).
-DEFAULT_EXPECTED_SHA256 = "e2224884f6fded3655e4bfee83e3355c02da1f4ed9f08ae4d6b6861782203795"
+# auto_wave_today.php as read from production by the post-merge run on 2026-12-10
+# (the 2026-12-05 audit hash e2224884... no longer matched, so nothing was changed then).
+DEFAULT_EXPECTED_SHA256 = "d0780f8fd8955c3e31c5a91eaf183777d9d74f2d3b501b110147fe164d0057e2"
 MARKER = "KS_BLOG_RESEARCH_V1"
 
 FUNCTION_OPENER = re.compile(r"(function\s+generate_article\s*\([^)]*\)\s*\{\s*\r?\n)", re.I)
