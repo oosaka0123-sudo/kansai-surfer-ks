@@ -1,0 +1,53 @@
+name: Kansai homepage blog maintenance notice (manual)
+on:
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: SHA-256 of the reviewed public homepage
+        required: true
+        type: string
+      publish:
+        description: Add only the notice to /kansai/index.html
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+concurrency:
+  group: kansai-surfer-production-deploy
+  cancel-in-progress: false
+
+jobs:
+  homepage:
+    if: github.repository == 'oosaka0123-sudo/kansai-surfer-ks' && github.ref == 'refs/heads/main' && github.actor == 'oosaka0123-sudo'
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    env:
+      EXPECTED_SHA: ${{ inputs.expected_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run notice tests before opening FTPS
+        run: |
+          python3 -m py_compile scripts/publish-home-blog-maintenance-note.py
+          node --test scripts/patch-home-blog-maintenance-note.test.cjs
+          python3 scripts/test_publish_home_blog_maintenance_note.py
+      - name: Prepare the exact homepage patch
+        env:
+          KS_FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+          KS_FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        run: python3 scripts/publish-home-blog-maintenance-note.py prepare
+      - name: Back up the current public homepage
+        uses: actions/upload-artifact@v4
+        with:
+          name: kansai-home-blog-notice-before-${{ github.run_id }}
+          path: ${{ runner.temp }}/ks-home-blog-notice/index.before.html
+          if-no-files-found: error
+          retention-days: 14
+      - name: Apply the notice and verify both public routes
+        if: inputs.publish == true
+        env:
+          KS_FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+          KS_FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        run: python3 scripts/publish-home-blog-maintenance-note.py publish
