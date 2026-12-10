@@ -1,0 +1,37 @@
+name: KS daily research blog tests
+
+on:
+  pull_request:
+    paths:
+      - 'ks-daily-blog/**'
+      - 'scripts/validate_morning_brief.py'
+      - '.github/workflows/ks-daily-blog-tests.yml'
+      - '.github/workflows/ks-daily-blog-draft.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install test dependency (no API key, no paid calls)
+        run: python -m pip install 'pydantic>=2,<3'
+      - name: Run offline tests
+        run: python ks-daily-blog/test_generate.py
+      - name: Empty research sample is refused before any API call
+        run: |
+          set +e
+          python ks-daily-blog/generate.py --check-only --date 2026-12-10 \
+            --research ks-daily-blog/fixtures/research-empty-sample.md --out "$RUNNER_TEMP/none"
+          test "$?" -eq 2
+      - name: Apps Script syntax check
+        run: |
+          cp ks-daily-blog/apps-script/Code.gs "$RUNNER_TEMP/code.js"
+          node --check "$RUNNER_TEMP/code.js"
