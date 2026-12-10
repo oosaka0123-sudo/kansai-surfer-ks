@@ -1,11 +1,11 @@
 # blog-posts/ — 関西サーフ日誌（Claude版）
 
-毎朝の Claude のタスクが、この記事ファイルを直接書きます。Haiku 5.5 などの Claude API や有料の検索 API は使いません。
+Claude版として確認できた原稿だけをここに保存します。この配信処理は執筆APIや有料検索を呼びません。
 沖縄ブログと同じく、記事ファイルを置けば静的ページになり、`https://kansai.rss7.net/daily/` に公開されます。
 
 - 置き場所: `blog-posts/YYYY-MM-DD.md`（ファイル名は記事の日付）
 - 置くブランチ: `ks-blog-research`（main には置かない）
-- 公開: `.github/workflows/daily-blog-publish.yml` が検査し、`/kansai/daily/` へアップロードします
+- 公開: `.github/workflows/daily-blog-publish.yml` が毎時12分・42分を目安に検査し、`/kansai/daily/` へアップロードします。一覧と記事の公開URLまで照合します。片方の版だけでも公開できます
 - GPT版は `blog-posts-gpt/` に同じ形式で置きます。同じ日の2本が並んで公開されます
 
 ## 書き方の4手順
@@ -19,7 +19,7 @@
 
 ```
 ---
-title: 12月11日（木）関西の波：南うねりで太平洋側に小波
+title: 12月11日（金）関西の波：南うねりで太平洋側に小波
 date: 2026-12-11
 place: 関西9地点（磯ノ浦・国府の浜・小松・生見・白兎・浜詰・伊良湖・静波・高浜）
 updated_at: 2026-12-11T06:50:00+09:00
