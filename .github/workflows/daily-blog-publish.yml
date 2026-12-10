@@ -1,0 +1,85 @@
+name: Publish Kansai daily blog (Claude / GPT)
+
+# The daily Claude task writes blog-posts/YYYY-MM-DD.md directly and pushes it
+# to the ks-blog-research branch (never to main). The GPT version is placed in
+# blog-posts-gpt/YYYY-MM-DD.md the same way. This job validates every post,
+# builds static pages and uploads them to /kansai/daily/ (Claude version at
+# /daily/YYYY-MM-DD/, GPT version at /daily/YYYY-MM-DD/gpt/, both listed side by
+# side on /daily/). No Claude API, no Haiku and no search API is called here.
+# Files are only added or replaced under /kansai/daily/; nothing is deleted.
+
+on:
+  push:
+    branches:
+      - ks-blog-research
+    paths:
+      - 'blog-posts/*.md'
+      - 'blog-posts-gpt/*.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ks-daily-blog-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/ks-blog-research'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      FTP_HOST: ftp.lolipop.jp
+      REMOTE_DIR: /kansai/daily
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate and build pages
+        id: build
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/daily"
+          if ! ls blog-posts/2*.md blog-posts-gpt/2*.md >/dev/null 2>&1; then
+            echo "::notice::No posts yet; nothing is uploaded."
+            echo "upload=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          python3 scripts/daily_blog.py build --posts-dir blog-posts --gpt-dir blog-posts-gpt --out "$OUT"
+          # Only index.html files under date folders may be uploaded.
+          if find "$OUT" -type f ! -name index.html | grep -q .; then
+            echo "::error::unexpected file in build output"; exit 1
+          fi
+          echo "upload=true" >> "$GITHUB_OUTPUT"
+
+      - name: Install lftp
+        if: steps.build.outputs.upload == 'true'
+        run: sudo apt-get update -qq && sudo apt-get install -y lftp
+
+      - name: Upload to /kansai/daily and read back
+        if: steps.build.outputs.upload == 'true'
+        shell: bash
+        env:
+          FTP_USERNAME: ${{ secrets.KS_NAMI_FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          set +x
+          test -n "$FTP_USERNAME"
+          test -n "$FTP_PASSWORD"
+          [[ "$REMOTE_DIR" == "/kansai/daily" ]]
+          OUT="$RUNNER_TEMP/daily"
+          lftp <<LFTP_EOF
+          set cmd:fail-exit true
+          set ftp:ssl-force true
+          set ftp:ssl-protect-data true
+          set ftp:passive-mode true
+          open -u "$FTP_USERNAME","$FTP_PASSWORD" "$FTP_HOST"
+          mkdir -p "$REMOTE_DIR"
+          mirror -R --no-perms --verbose=1 "$OUT" "$REMOTE_DIR"
+          get "$REMOTE_DIR/index.html" -o "$RUNNER_TEMP/readback-index.html"
+          bye
+          LFTP_EOF
+          cmp -s "$OUT/index.html" "$RUNNER_TEMP/readback-index.html"
+          echo "DAILY_BLOG_PUBLISHED $(cd "$OUT" && find . -name index.html | sort | tr '\n' ' ')"

@@ -1,0 +1,31 @@
+name: Test daily blog (Claude / GPT)
+
+on:
+  pull_request:
+    paths:
+      - 'scripts/daily_blog.py'
+      - 'scripts/test_daily_blog.py'
+      - 'scripts/fixtures/daily-blog/**'
+      - 'blog-posts/**'
+      - 'blog-posts-gpt/**'
+      - '.github/workflows/test-daily-blog.yml'
+      - '.github/workflows/daily-blog-publish.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run tests
+        run: python3 scripts/test_daily_blog.py
+      - name: Validate committed posts
+        shell: bash
+        run: |
+          set -euo pipefail
+          files=$(ls blog-posts/2*.md blog-posts-gpt/2*.md 2>/dev/null || true)
+          if [[ -n "$files" ]]; then python3 scripts/daily_blog.py validate $files; else echo "no posts"; fi
