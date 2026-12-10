@@ -1,0 +1,54 @@
+# 自動公開ブログの週次チェック（読むだけ）。docs/weekly-blog-check.md
+# 本番の公開ページを GET で読み、記事・配信設定・本番ファイルには一切書き込まない。
+# 有料API・AIのAPIは使わない。結果はジョブの要約と、このリポジトリのIssue 1件。
+name: Weekly blog check (read-only)
+
+on:
+  schedule:
+    - cron: '30 22 * * 0'   # 毎週月曜 7:30 JST
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'scripts/weekly_blog_check.py'
+      - 'scripts/test_weekly_blog_check.py'
+      - '.github/workflows/weekly-blog-check.yml'
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: weekly-blog-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Offline tests
+        run: python3 -I scripts/test_weekly_blog_check.py
+
+      - name: Read the blog and write the report
+        run: python3 -I scripts/weekly_blog_check.py --site kansai  --out "$RUNNER_TEMP/report.md"
+
+      - name: Job summary
+        run: tee -a "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/report.md"
+
+      - name: Post the report as one issue (closes last week's report)
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          count=$(cat "$RUNNER_TEMP/report.md.count")
+          title="週次ブログチェック $(TZ=Asia/Tokyo date +%Y-%m-%d)（要確認 ${count} 件）"
+          gh api "repos/$GITHUB_REPOSITORY/issues?state=open&creator=github-actions%5Bbot%5D&per_page=50" \
+            --jq '.[] | select(.title | startswith("週次ブログチェック")) | .number' |
+          while read -r n; do
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$n" -f state=closed > /dev/null
+          done
+          gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$title" -F body=@"$RUNNER_TEMP/report.md" --jq .html_url
