@@ -108,6 +108,8 @@ class PageParser(HTMLParser):
         self.images: list[tuple[str, str]] = []
         self.svg_count = 0
         self.title = ""
+        self.h1 = ""
+        self._in_h1 = False
         self.og_image = ""
         self._stack: list[str] = []
         self._skip = 0
@@ -132,6 +134,8 @@ class PageParser(HTMLParser):
             self.saw_main = True
         if tag == "title":
             self._in_title = True
+        if tag == "h1" and not self.h1:
+            self._in_h1 = True
         if tag == "meta" and a.get("property") == "og:image":
             self.og_image = a.get("content") or ""
         where = "main" if self._main and not self._chrome else "page"
@@ -158,6 +162,8 @@ class PageParser(HTMLParser):
             self._main -= 1
         if tag == "title":
             self._in_title = False
+        if tag == "h1":
+            self._in_h1 = False
         if tag == "a" and self._a_href is not None:
             self.anchors.append((self._a_href, "".join(self._a_text).strip()))
             self._a_href = None
@@ -172,6 +178,8 @@ class PageParser(HTMLParser):
     def handle_data(self, data):
         if self._in_title:
             self.title += data
+        if self._in_h1:
+            self.h1 += data
         if self._skip:
             return
         if self._a_href is not None:
@@ -459,6 +467,10 @@ def run_kansai(args, fetcher: Fetcher, now: dt.datetime) -> Report:
             table.append(f"| {name} | 開けない（{st}） | | | |")
             continue
         p = parse(body)
+        page_title = re.sub(r"\s+", " ", p.h1 or p.title.split("|")[0]).strip()
+        if page_title:
+            e["title"] = page_title
+            name = short(page_title, 40)
         text = p.text()
         texts[e["url"]] = text
         lengths.append((len(text), e))
