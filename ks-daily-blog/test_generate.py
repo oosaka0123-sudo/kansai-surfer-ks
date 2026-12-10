@@ -92,7 +92,10 @@ class Generation(unittest.TestCase):
         self.assertIn("<research>", client.kwargs["messages"][0]["content"])
         draft = json.loads((out / "draft.json").read_text(encoding="utf-8"))
         self.assertEqual(draft["status"], "draft")
-        self.assertEqual(draft["slug"], "2026-12-10-ks-daily-20261210")
+        self.assertEqual(draft["slug"], "2026-12-10-surf-brief")
+        self.assertEqual(draft["category"], "サーフニュース")
+        self.assertTrue(draft["title"].startswith("関西サーフ朝刊｜"))
+        self.assertEqual(draft["thumb"], "/blog/img/surf-brief/2026-12-10.svg")
         self.assertEqual(draft["date"], "2026.12.10")
         self.assertIn("<h2>関西の天気</h2>", draft["htmlBody"])
         self.assertNotIn("javascript:", draft["htmlBody"])
@@ -100,6 +103,12 @@ class Generation(unittest.TestCase):
         meta = json.loads((out / "meta.json").read_text(encoding="utf-8"))
         self.assertAlmostEqual(meta["estimated_usd"], 0.0021)
         self.assertTrue((out / "preview.html").read_text(encoding="utf-8").startswith("<!doctype html>"))
+
+    def test_second_blog_never_uses_the_other_daily_slots(self):
+        # PR 268 の毎朝記事（wave-today）と GPT版（gpt-wave-brief）の欄に入らないこと。
+        draft = generate.build_draft(sample_article(), DAY)[0]
+        self.assertNotRegex(draft["slug"], r"wave-today|gpt-wave-brief")
+        self.assertNotEqual(draft["category"], "波情報")
 
     def test_first_person_field_claim_is_refused(self):
         bad = sample_article(sections=[{"heading": "今日の傾向",

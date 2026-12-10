@@ -33,7 +33,14 @@ MODEL = "claude-haiku-5-5"
 PRICE_IN_PER_M = 0.10
 PRICE_OUT_PER_M = 0.50
 MAX_RESEARCH_CHARS = 60_000
-CATEGORY = "波情報"
+# 2本目のブログ（PR 268 の毎朝の波情報記事 "YYYY-MM-DD-wave-today…" とは別の記事）。
+# スラッグ・カテゴリ・画像の置き場所を分けて、トップの「今日の波情報」欄や
+# GPT版の欄（"YYYY-MM-DD-gpt-wave-brief"）に入り込まないようにする。
+CATEGORY = "サーフニュース"
+TITLE_PREFIX = "関西サーフ朝刊｜"
+SLUG_SUFFIX = "surf-brief"
+THUMB_DIR = "/blog/img/surf-brief"
+OTHER_DAILY_SLUGS = re.compile(r"wave-today|gpt-wave-brief|wave-forecast|wave-tomorrow")
 REGION = "関西"
 SPOTS = ("磯ノ浦", "国府の浜", "生見", "小松海岸", "伊良湖", "静波", "浜詰", "高浜", "白兎")
 WEEKDAYS = "月火水木金土日"
@@ -79,9 +86,10 @@ SYSTEM = f"""あなたは関西のサーフ情報サイト「関西サーファ�
 - 安全に関わること（警報・高波・強風・離岸流）は必ず書く。
 
 記事の形:
-- title: 35文字前後。日付（例: 12月10日（木））と、その日の一番の見どころを入れる。
+- title: 30文字前後。日付（例: 12月10日（木））と、その日の一番のニュースを入れる。「関西サーフ朝刊」の名前は入れない（自動で付く）。
 - excerpt: 80〜120文字の要約。
-- sections: 次の順に4〜6個。「今日の傾向」「関西の波（地点ごと）」「関西の天気」「国内のプロ大会」「WSLの最新ニュース」、最後に「まとめ」。資料が「不明」だけの章は省く。各段落は120〜250文字。
+- この記事は、毎朝の波情報記事とは別の「関西サーフ朝刊」。波の細かい解説は波情報記事に任せ、ニュースと天気を中心にする。
+- sections: 次の順に4〜6個。「今日の要点」「国内のプロ大会」「WSLの最新ニュース」「関西の天気」「関西の波（ひとことずつ）」、最後に「まとめ」。資料が「不明」だけの章は省く。各段落は120〜250文字。
 
 art（記事のアイキャッチの抽象画の指示）:
 - 資料6番の「画像の雰囲気」の言葉と、波と天気から決める。
@@ -183,18 +191,23 @@ def render_body(article: DailyArticle, sources):
 def build_draft(article: DailyArticle, target: date):
     sources = [{"name": s.name.strip()[:80], "url": clean_url(s.url)} for s in article.sources if s.name.strip()]
     body, html_body = render_body(article, sources)
-    slug = f"{target.isoformat()}-ks-daily-{target:%Y%m%d}"
+    slug = f"{target.isoformat()}-{SLUG_SUFFIX}"
+    if OTHER_DAILY_SLUGS.search(slug):
+        raise ValueError("slug would collide with another daily article")
+    title = article.title.strip()
+    if not title.startswith(TITLE_PREFIX):
+        title = TITLE_PREFIX + title
     draft = {
         "slug": slug,
         "date": target.strftime("%Y.%m.%d"),
         "status": "draft",
-        "title": article.title.strip(),
+        "title": title,
         "excerpt": article.excerpt.strip(),
         "body": body,
         "htmlBody": html_body,
         "category": CATEGORY,
         "region": REGION,
-        "thumb": f"/blog/img/daily/{target.isoformat()}.svg",
+        "thumb": f"{THUMB_DIR}/{target.isoformat()}.svg",
     }
     art = svg_art.normalise(article.art.model_dump())
     svg = svg_art.render(art, target.isoformat())
