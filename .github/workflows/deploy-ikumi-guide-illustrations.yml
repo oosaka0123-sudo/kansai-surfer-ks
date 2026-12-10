@@ -1,0 +1,117 @@
+name: Deploy Ikumi guide illustrations only
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/deploy-ikumi-guide-illustrations.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: kansai-surfer-production-deploy
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SITE: https://kansai.rss7.net
+      ROOT: /kansai
+      FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+      FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install FTPS client
+        run: sudo apt-get update -qq && sudo apt-get install -y lftp
+      - name: Patch live guide and verify four images
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          test -n "$FTP_USER" && test -n "$FTP_PASS"
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          echo "::add-mask::$encoded"
+          stage="$RUNNER_TEMP/ikumi-illustrations"
+          mkdir -p "$stage"
+          export stage
+          f=ikumi_guide.html
+          transfer() {
+            { printf '%s\n' 'set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;' "open --env-password ftp://$encoded@ftp.lolipop.jp" "$1" bye; } | lftp
+          }
+          transfer "get \"$ROOT/$f\" -o \"$stage/before.html\""
+          curl -4 -fsSL --retry 2 --max-time 25 "$SITE/$f?preflight=$GITHUB_RUN_ID" -o "$stage/http-before.html"
+          cmp "$stage/before.html" "$stage/http-before.html"
+          python - <<'PY'
+          import os,re
+          from pathlib import Path
+          stage=Path(os.environ['stage'])
+          before=(stage/'before.html').read_bytes().decode('utf-8')
+          source=Path('ikumi_guide.html').read_bytes().decode('utf-8')
+          names=['道の駅 東洋町','アント・ダイナ','ホテルリビエラししくい','竹ヶ島マリンジャム']
+          slugs=['toyo','aunt-dinah','riviera','marine-jam']
+          css=re.search(r'/\* ikumi: local guide illustrations \*/[\s\S]*?(?=</style>)',source).group()
+          pattern=r'<a\b[^>]*class="card-link(?:\s[^"]*)?"[^>]*>[\s\S]*?</a>'
+          fragments={}
+          for card in re.findall(pattern,source):
+              for name in names:
+                  if f'<div class="name">{name}<span' in card:
+                      assert name not in fragments
+                      fragments[name]=re.search(r'<div class="ks-ikumi-visual">[\s\S]*?</div>',card).group()
+          assert len(fragments)==4
+          if 'ks-ikumi-visual' in before:
+              assert all(fragment in before for fragment in fragments.values()) and css in before
+              result=before
+          else:
+              counts=dict.fromkeys(names,0)
+              def patch(m):
+                  card=m.group()
+                  for name in names:
+                      if f'<div class="name">{name}<span' in card:
+                          assert card.count('<div class="head-row">')==1
+                          counts[name]+=1
+                          return card.replace('<div class="head-row">',fragments[name]+'\n      <div class="head-row">',1)
+                  return card
+              result=re.sub(pattern,patch,before)
+              assert all(n==1 for n in counts.values()),counts
+              assert '</style>' in result
+              # Insert exactly the same CSS as the reviewed repository version.
+              result=result.replace('</style>',css+'</style>',1)
+              restored=result.replace(css,'',1)
+              for fragment in fragments.values():
+                  restored=restored.replace(fragment+'\n      ','',1)
+              assert restored==before
+          assert result.count('class="ks-ikumi-visual"')==4
+          assert 'id="ks-hikosen-card"' in result
+          for slug in slugs:
+              p=Path('assets/ikumi-guide')/(slug+'.webp')
+              data=p.read_bytes()
+              assert data[:4]==b'RIFF' and data[8:12]==b'WEBP'
+              assert f'assets/ikumi-guide/{slug}.webp' in result
+          (stage/'expected.html').write_bytes(result.encode('utf-8'))
+          PY
+          transfer "mkdir -p \"$ROOT/assets/ikumi-guide\""
+          for slug in toyo aunt-dinah riviera marine-jam; do
+            path="assets/ikumi-guide/$slug.webp"
+            transfer "put \"$path\" -o \"$ROOT/$path\""
+            curl -4 -fsSL --retry 2 --max-time 25 "$SITE/$path?verify=$GITHUB_RUN_ID" -o "$stage/$slug.webp"
+            cmp "$path" "$stage/$slug.webp"
+          done
+          transfer "get \"$ROOT/$f\" -o \"$stage/recheck.html\""
+          cmp "$stage/before.html" "$stage/recheck.html"
+          rollback() {
+            trap - ERR
+            transfer "put \"$stage/before.html\" -o \"$ROOT/$f\""
+            curl -4 -fsSL --retry 2 --max-time 25 "$SITE/$f?rollback=$GITHUB_RUN_ID" -o "$stage/restored.html"
+            cmp "$stage/before.html" "$stage/restored.html"
+            echo 'Verified HTML rollback'
+            exit 1
+          }
+          trap rollback ERR
+          transfer "put \"$stage/expected.html\" -o \"$ROOT/$f\""
+          curl -4 -fsSL --retry 3 --max-time 25 "$SITE/$f?verify=$GITHUB_RUN_ID" -o "$stage/after.html"
+          cmp "$stage/expected.html" "$stage/after.html"
+          trap - ERR
+          echo 'VERIFIED production Ikumi guide and all four WebP images'
