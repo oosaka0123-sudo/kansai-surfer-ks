@@ -129,6 +129,14 @@ footer{padding:40px 24px;background:var(--ink-deep);text-align:center;}
   .top-bar{padding:14px 18px;}
   #ikumiGuideBlogGrid{grid-template-columns:repeat(2,1fr) !important;}
 }
+
+/* ikumi: local guide illustrations */
+.card-link .ks-ikumi-visual{position:relative;display:block;margin:0 0 16px;overflow:hidden;aspect-ratio:16/9;background:#0b1d2a;}
+.card-link .ks-ikumi-visual img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .45s ease;}
+.card-link .ks-ikumi-visual::after{content:"";position:absolute;inset:50% 0 0;background:linear-gradient(transparent,rgba(8,19,29,.38));pointer-events:none;}
+.card-link .ks-ikumi-visual span{position:absolute;right:8px;bottom:7px;z-index:1;padding:3px 7px;background:rgba(8,19,29,.76);color:#fff;font-size:10px;letter-spacing:.03em;}
+@media (hover:hover){.card-link:hover .ks-ikumi-visual img{transform:scale(1.035);}}
+@media (prefers-reduced-motion:reduce){.card-link .ks-ikumi-visual img{transition:none;transform:none!important;}}
 </style>
 <script type="application/ld+json">
 {
@@ -382,6 +390,7 @@ footer{padding:40px 24px;background:var(--ink-deep);text-align:center;}
   <div class="card-grid">
 
     <a href="https://michinoeki-toyocho.jp/food" target="_blank" rel="noopener" class="card-link featured">
+      <div class="ks-ikumi-visual"><img src="assets/ikumi-guide/toyo.webp" alt="道の駅 東洋町のイメージイラスト" loading="lazy" decoding="async" width="833" height="467"><span>AI生成イメージ</span></div>
       <div class="head-row">
         <div class="ico-box"><i class="fa-solid fa-fire"></i></div>
         <span class="go-arr">→</span>
@@ -392,6 +401,7 @@ footer{padding:40px 24px;background:var(--ink-deep);text-align:center;}
     </a>
 
     <a href="http://www.town.toyo.kochi.jp/contents/info0167.php" target="_blank" rel="noopener" class="card-link">
+      <div class="ks-ikumi-visual"><img src="assets/ikumi-guide/aunt-dinah.webp" alt="アント・ダイナのイメージイラスト" loading="lazy" decoding="async" width="833" height="467"><span>AI生成イメージ</span></div>
       <div class="head-row">
         <div class="ico-box"><i class="fa-solid fa-drumstick-bite"></i></div>
         <span class="go-arr">→</span>
@@ -423,6 +433,7 @@ footer{padding:40px 24px;background:var(--ink-deep);text-align:center;}
   <div class="card-grid">
 
     <a href="https://hotel-riviera.co.jp/" target="_blank" rel="noopener" class="card-link featured">
+      <div class="ks-ikumi-visual"><img src="assets/ikumi-guide/riviera.webp" alt="ホテルリビエラししくいのイメージイラスト" loading="lazy" decoding="async" width="833" height="468"><span>AI生成イメージ</span></div>
       <div class="head-row">
         <div class="ico-box"><i class="fa-solid fa-hot-tub-person"></i></div>
         <span class="go-arr">→</span>
@@ -456,6 +467,7 @@ footer{padding:40px 24px;background:var(--ink-deep);text-align:center;}
   <div class="card-grid">
 
     <a href="https://www.kaiyo-kankou.jp/spots/spots-1234/" target="_blank" rel="noopener" class="card-link featured">
+      <div class="ks-ikumi-visual"><img src="assets/ikumi-guide/marine-jam.webp" alt="竹ヶ島マリンジャムのイメージイラスト" loading="lazy" decoding="async" width="833" height="468"><span>AI生成イメージ</span></div>
       <div class="head-row">
         <div class="ico-box"><i class="fa-solid fa-water"></i></div>
         <span class="go-arr">→</span>
