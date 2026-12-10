@@ -1,0 +1,50 @@
+name: Audit production article saver (read-only)
+
+# 2本目のブログ「関西サーフ朝刊」を本番に載せる前に、本番が記事をどう保存しているか
+# （articles.json と posts/ の書き方）の「形」だけを確かめる。本番には何も書かない。
+# ソースは出力しない（文字列は伏せ、認証まわりの行は出さない）。このリポジトリは公開なので。
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ks-article-saver-audit
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install lftp
+        run: sudo apt-get update -qq && sudo apt-get install -y lftp
+
+      - name: Download production article saver read-only and print its shape
+        shell: bash
+        env:
+          FTP_USERNAME: ${{ secrets.KS_NAMI_FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          set +x
+          test -n "$FTP_USERNAME"
+          test -n "$FTP_PASSWORD"
+          TMP="$RUNNER_TEMP/ks-article-saver-audit"
+          mkdir -p "$TMP"
+          lftp <<LFTP_EOF
+          set cmd:fail-exit true
+          set ftp:ssl-force true
+          set ftp:ssl-protect-data true
+          set ftp:passive-mode true
+          open -u "$FTP_USERNAME","$FTP_PASSWORD" ftp.lolipop.jp
+          get /kansai/admin/auto_wave_today.php -o "$TMP/auto_wave_today.php"
+          get /kansai/admin/save_post.php -o "$TMP/save_post.php"
+          bye
+          LFTP_EOF
+          python3 -I scripts/audit_article_saver.py "$TMP"
+          rm -rf "$TMP"
