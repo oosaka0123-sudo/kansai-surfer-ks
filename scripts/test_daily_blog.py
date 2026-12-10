@@ -77,6 +77,22 @@ class BuildTest(unittest.TestCase):
         self.assertEqual(written, ["2026-12-11/index.html", "index.html"])
         self.assertNotIn("/gpt/", (out / "2026-12-11/index.html").read_text(encoding="utf-8"))
 
+    def test_gpt_only_has_no_dead_claude_link(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = pathlib.Path(directory)
+            written = db.build(out / "no-claude", FIX / "gpt", out)
+            self.assertEqual(written, ["2026-12-11/gpt/index.html", "index.html"])
+            page = (out / "2026-12-11/gpt/index.html").read_text(encoding="utf-8")
+            self.assertNotIn("同じ日のClaude版を読む", page)
+            self.assertIn("GPT版", page)
+
+    def test_both_missing_refuses_to_generate_public_index(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = pathlib.Path(directory)
+            with self.assertRaisesRegex(db.PostError, "no posts to publish"):
+                db.build(out / "no-claude", out / "no-gpt", out)
+            self.assertFalse((out / "index.html").exists())
+
     def test_bad_gpt_post_blocks_build(self):
         bad = pathlib.Path(tempfile.mkdtemp())
         (bad / "2026-12-11.md").write_text(GOOD.replace("place: ", "spot: "), encoding="utf-8")
