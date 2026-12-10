@@ -37,7 +37,7 @@ jobs:
         run: python3 -I scripts/weekly_blog_check.py --site kansai  --out "$RUNNER_TEMP/report.md"
 
       - name: Job summary
-        run: cat "$RUNNER_TEMP/report.md" >> "$GITHUB_STEP_SUMMARY"
+        run: tee -a "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/report.md"
 
       - name: Post the report as one issue (closes last week's report)
         if: github.event_name != 'pull_request'
