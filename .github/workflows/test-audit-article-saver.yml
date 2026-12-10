@@ -1,0 +1,20 @@
+name: Test article saver audit
+
+on:
+  pull_request:
+    paths:
+      - 'scripts/audit_article_saver.py'
+      - 'scripts/test_audit_article_saver.py'
+      - '.github/workflows/audit-production-article-saver.yml'
+      - '.github/workflows/test-audit-article-saver.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/test_audit_article_saver.py
