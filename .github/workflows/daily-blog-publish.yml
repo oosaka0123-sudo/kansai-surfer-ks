@@ -1,0 +1,143 @@
+name: Publish Kansai daily blog (Claude / GPT)
+
+# The daily Claude task writes blog-posts/YYYY-MM-DD.md directly and pushes it
+# to the ks-blog-research branch (never to main). The GPT version is placed in
+# blog-posts-gpt/YYYY-MM-DD.md the same way. Only the main workflow can publish;
+# this job reads that branch as inputs, validates every post,
+# builds static pages and uploads them to /kansai/daily/ (Claude version at
+# /daily/YYYY-MM-DD/, GPT version at /daily/YYYY-MM-DD/gpt/, both listed side by
+# side on /daily/). No Claude API, no Haiku and no search API is called here.
+# Files are only added or replaced under /kansai/daily/; nothing is deleted.
+
+on:
+  schedule:
+    - cron: '12,42 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ks-daily-blog-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      FTP_HOST: ftp.lolipop.jp
+      REMOTE_DIR: /kansai/daily
+    steps:
+      - name: Checkout trusted publisher
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Checkout article inputs only
+        uses: actions/checkout@v4
+        with:
+          ref: ks-blog-research
+          path: article-inputs
+          persist-credentials: false
+          sparse-checkout: |
+            /blog-posts/
+            /blog-posts-gpt/
+          sparse-checkout-cone-mode: false
+
+      - name: Validate and build pages
+        id: build
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/daily"
+          CLAUDE_DIR=article-inputs/blog-posts
+          GPT_DIR=article-inputs/blog-posts-gpt
+          for dir in "$CLAUDE_DIR" "$GPT_DIR"; do
+            if [[ -L "$dir" ]] || { [[ -d "$dir" ]] && find "$dir" -type l -print | grep -q .; }; then
+              echo "::error::Article inputs cannot contain symlinks."
+              exit 1
+            fi
+          done
+          shopt -s nullglob
+          posts=("$CLAUDE_DIR"/2*.md "$GPT_DIR"/2*.md)
+          if (( ${#posts[@]} == 0 )); then
+            echo "::notice::No posts yet; nothing is uploaded."
+            echo "upload=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          python3 scripts/daily_blog.py build --posts-dir "$CLAUDE_DIR" --gpt-dir "$GPT_DIR" --out "$OUT"
+          test -f "$OUT/index.html"
+          while IFS= read -r -d '' full; do
+            rel="${full#"$OUT"/}"
+            if [[ ! -f "$full" || -L "$full" ]] || [[ "$rel" != index.html && ! "$rel" =~ ^20[0-9]{2}-[0-9]{2}-[0-9]{2}/(gpt/)?index\.html$ ]]; then
+              echo "::error::Unexpected output path or file type."
+              exit 1
+            fi
+          done < <(find "$OUT" ! -type d -print0)
+          echo "upload=true" >> "$GITHUB_OUTPUT"
+
+      - name: Install lftp
+        if: steps.build.outputs.upload == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if command -v lftp >/dev/null; then exit 0; fi
+          for delay in 0 5 15; do
+            sleep "$delay"
+            if sudo apt-get -o Acquire::Retries=2 update -qq &&
+               sudo apt-get -o Acquire::Retries=2 install -y lftp; then
+              command -v lftp >/dev/null
+              exit 0
+            fi
+          done
+          echo "::error::lftp could not be installed after three attempts; no files were deployed."
+          exit 1
+
+      - name: Upload to /kansai/daily and read back
+        if: steps.build.outputs.upload == 'true'
+        shell: bash
+        env:
+          FTP_USERNAME: ${{ secrets.KS_NAMI_FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          set +x
+          test -n "$FTP_USERNAME"
+          test -n "$FTP_PASSWORD"
+          [[ "$REMOTE_DIR" == "/kansai/daily" ]]
+          OUT="$RUNNER_TEMP/daily"
+          lftp <<LFTP_EOF
+          set cmd:fail-exit true
+          set ftp:ssl-force true
+          set ftp:ssl-protect-data true
+          set ftp:passive-mode true
+          open -u "$FTP_USERNAME","$FTP_PASSWORD" "$FTP_HOST"
+          mkdir -p "$REMOTE_DIR"
+          mirror -R --no-perms --verbose=1 "$OUT" "$REMOTE_DIR"
+          get "$REMOTE_DIR/index.html" -o "$RUNNER_TEMP/readback-index.html"
+          bye
+          LFTP_EOF
+          cmp -s "$OUT/index.html" "$RUNNER_TEMP/readback-index.html"
+      - name: Verify every public page
+        if: steps.build.outputs.upload == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/daily"
+          cd "$OUT"
+          while IFS= read -r -d '' file; do
+            rel="${file#./}"
+            route="${rel%index.html}"
+            curl --fail --silent --show-error --connect-timeout 5 --max-time 10 \
+              --retry 1 --retry-max-time 18 -H 'Cache-Control: no-cache' \
+              "https://kansai.rss7.net/daily/$route" -o "$RUNNER_TEMP/readback-public.html"
+            if ! cmp -s "$file" "$RUNNER_TEMP/readback-public.html"; then
+              echo "::error::Public page does not match the deployed article: /daily/$route"
+              exit 1
+            fi
+          done < <(find . -type f -name index.html -print0)
+          echo "DAILY_BLOG_PUBLISHED: listing and all article URLs matched"
+

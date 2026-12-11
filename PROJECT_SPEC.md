@@ -312,3 +312,10 @@ Existing server paths, relative paths, require/include relationships, and CLI cr
 
 ## Baseline
 After the production source has been safely audited and imported, record a baseline representing the known production-equivalent state.
+
+## Kansai daily blog, Claude and GPT side by side (blog-posts/, blog-posts-gpt/)
+
+- The daily Claude task writes `blog-posts/YYYY-MM-DD.md` directly (no Claude API, no Haiku, no paid search). The GPT version goes in `blog-posts-gpt/YYYY-MM-DD.md` in the same format.
+- Posts are saved on `ks-blog-research`; scheduled `daily-blog-publish.yml` runs from `main`, validates available editions independently with `scripts/daily_blog.py` and uploads static pages to `/kansai/daily/` (`/daily/DATE/` Claude, `/daily/DATE/gpt/` GPT, list at `/daily/`). Nothing is deleted on the server.
+- Four steps: confirmed wave info only (unknown = 「後日更新」); publish once title/date/place are fixed; update the same file when info is complete; weekly review of 「後日更新」.
+- Either edition may be published before the other. A run only reports success after checking the listing and every generated article at its public URL. Existing morning and evening PHP jobs are unchanged.
