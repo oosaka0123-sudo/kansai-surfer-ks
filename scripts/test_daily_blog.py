@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Tests for scripts/daily_blog.py (Claude/GPT daily blog side by side)."""
+import json
 import pathlib
 import sys
 import tempfile
@@ -55,7 +56,7 @@ class BuildTest(unittest.TestCase):
 
     def test_side_by_side_pages_and_links(self):
         out, written = self.build()
-        self.assertEqual(written, ["2026-12-11/gpt/index.html", "2026-12-11/index.html", "index.html"])
+        self.assertEqual(written, ["2026-12-11/gpt/index.html", "2026-12-11/index.html", "index.html", "ks-daily-links.js"])
         claude = (out / "2026-12-11/index.html").read_text(encoding="utf-8")
         gpt = (out / "2026-12-11/gpt/index.html").read_text(encoding="utf-8")
         index = (out / "index.html").read_text(encoding="utf-8")
@@ -74,14 +75,14 @@ class BuildTest(unittest.TestCase):
 
     def test_claude_only_has_no_dead_link(self):
         out, written = self.build(gpt=False)
-        self.assertEqual(written, ["2026-12-11/index.html", "index.html"])
+        self.assertEqual(written, ["2026-12-11/index.html", "index.html", "ks-daily-links.js"])
         self.assertNotIn("/gpt/", (out / "2026-12-11/index.html").read_text(encoding="utf-8"))
 
     def test_gpt_only_has_no_dead_claude_link(self):
         with tempfile.TemporaryDirectory() as directory:
             out = pathlib.Path(directory)
             written = db.build(out / "no-claude", FIX / "gpt", out)
-            self.assertEqual(written, ["2026-12-11/gpt/index.html", "index.html"])
+            self.assertEqual(written, ["2026-12-11/gpt/index.html", "index.html", "ks-daily-links.js"])
             page = (out / "2026-12-11/gpt/index.html").read_text(encoding="utf-8")
             self.assertNotIn("同じ日のClaude版を読む", page)
             self.assertIn("GPT版", page)
@@ -118,6 +119,81 @@ class BuildTest(unittest.TestCase):
         html_out = db.render_body("## A&B\n- x & y\n段落 & 文")
         self.assertIn("A&amp;B", html_out)
         self.assertIn("<li>x &amp; y</li>", html_out)
+
+
+class IndexTest(unittest.TestCase):
+    def post(self, body_extra="", spots=None):
+        text = GOOD
+        if spots is not None:
+            text = text.replace("updated_at:", f"spots: {spots}\nupdated_at:", 1)
+        text = text.replace("## 一言", body_extra + "## 一言")
+        return db.parse(text, "2026-12-11.md")
+
+    def test_ranking_of_all_spots_does_not_count(self):
+        # The fixture lists four spots under 地点ごとの目安 (not the first section).
+        self.assertEqual(db.post_spots(self.post()), [])
+
+    def test_first_section_pick_counts(self):
+        text = GOOD.replace("和歌山県南部の沖合", "1位は磯ノ浦。和歌山県南部の沖合")
+        self.assertEqual(db.post_spots(db.parse(text, "2026-12-11.md")), ["isonoura"])
+
+    def test_first_section_with_many_spots_is_a_ranking(self):
+        many = "磯ノ浦・国府の浜・生見・小松海岸・伊良湖の順。"
+        text = GOOD.replace("和歌山県南部の沖合", many + "和歌山県南部の沖合")
+        self.assertEqual(db.post_spots(db.parse(text, "2026-12-11.md")), [])
+
+    def test_heading_counts(self):
+        self.assertEqual(db.post_spots(self.post("## 白兎は午後から\n日本海側の話。\n\n")), ["hakuto"])
+
+    def test_front_matter_wins_and_is_validated(self):
+        post = self.post(spots="hakuto, isonoura")
+        self.assertEqual(db.post_spots(post), ["isonoura", "hakuto"])
+        self.assertEqual(db.validate(post, "2026-12-11.md"), [])
+        # An unknown ID never blocks the article; the index just ignores it.
+        bad = self.post(spots="isonoura nowhere")
+        self.assertEqual(db.validate(bad, "2026-12-11.md"), [])
+        self.assertEqual(db.post_spots(bad), ["isonoura"])
+
+    def test_build_writes_widget_and_index_is_separate(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = pathlib.Path(directory)
+            written = db.build(FIX / "claude", FIX / "gpt", out)
+            self.assertIn("ks-daily-links.js", written)
+            self.assertNotIn("index.json", written)
+            target = out.parent / (out.name + "-index") / "index.json"
+            self.addCleanup(lambda: target.unlink(missing_ok=True))
+            self.assertEqual(db.build_index(FIX / "claude", FIX / "gpt", out, target), 2)
+            data = json.loads(target.read_text(encoding="utf-8"))
+            self.assertEqual(data["schema"], "ks-daily-index-v1")
+            self.assertEqual(data["list_url"], "/daily/")
+            day = data["days"][0]
+            self.assertEqual(day["date"], "2026-12-11")
+            self.assertEqual([e["version"] for e in day["entries"]], ["claude", "gpt"])
+            self.assertEqual(day["entries"][0]["url"], "/daily/2026-12-11/")
+            self.assertEqual(day["entries"][1]["url"], "/daily/2026-12-11/gpt/")
+            for e in day["entries"]:
+                self.assertTrue(e["title"] and e["summary"])
+                self.assertIsInstance(e["spots"], list)
+                self.assertTrue((out / e["url"][len("/daily/"):] / "index.html").exists())
+
+    def test_index_lists_only_built_pages(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = pathlib.Path(directory)
+            db.build(FIX / "claude", out / "no-gpt", out / "pages")
+            db.build_index(FIX / "claude", FIX / "gpt", out / "pages", out / "index.json")
+            data = json.loads((out / "index.json").read_text(encoding="utf-8"))
+            self.assertEqual([e["version"] for e in data["days"][0]["entries"]], ["claude"])
+            with self.assertRaises(db.PostError):
+                db.build_index(FIX / "claude", FIX / "gpt", out / "empty", out / "none.json")
+            self.assertFalse((out / "none.json").exists())
+
+    def test_gpt_only_day_is_listed_with_gpt_url(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = pathlib.Path(directory)
+            db.build(out / "no-claude", FIX / "gpt", out)
+            db.build_index(out / "no-claude", FIX / "gpt", out, out / "i.json")
+            data = json.loads((out / "i.json").read_text(encoding="utf-8"))
+            self.assertEqual([e["url"] for e in data["days"][0]["entries"]], ["/daily/2026-12-11/gpt/"])
 
 
 if __name__ == "__main__":
