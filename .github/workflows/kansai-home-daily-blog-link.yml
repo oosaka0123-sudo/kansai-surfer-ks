@@ -1,9 +1,12 @@
 name: Kansai homepage daily blog link
 
-# Runs once when the patch is merged to main (and on manual dispatch): replaces
+# Runs once when the patch is merged to main (and on manual dispatch). It first
+# checks that https://kansai.rss7.net/daily/ is live with the site shell, then
+# replaces
 # the homepage "ブログ記事のシステムメンテナンス中" notice with a link to /daily/.
 # Only that paragraph of /kansai/index.html changes; the original is kept as an
-# artifact and restored automatically if the live page does not verify.
+# artifact before any write, and is restored automatically (and the restore
+# checked over FTPS and HTTPS) if the live page does not verify.
 
 on:
   push:
