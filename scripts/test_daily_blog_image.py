@@ -122,7 +122,9 @@ class BuildTest(unittest.TestCase):
         db.build(FIX / "claude", FIX / "gpt", out)
         page = (out / "2026-12-11/index.html").read_text(encoding="utf-8")
         self.assertIn("<svg class=\"hero-svg\"", page)
-        self.assertNotIn("<script", page)
+        figure = page.split("<figure class=\"hero\">", 1)[1].split("</figure>", 1)[0]
+        self.assertNotIn("<script", figure)
+        self.assertIn("class=\"top-bar\"", page)  # site shell from #285 stays
         self.assertNotIn("og:image", page)
 
     def test_new_image_is_copied_and_shown_on_both_versions(self):
