@@ -6,6 +6,11 @@ on:
         description: SHA-256 of the reviewed, currently public index.html
         required: true
         type: string
+      variant:
+        description: Card patch (dual-morning requires both CMS posts already live)
+        type: choice
+        options: [maintenance, dual-morning]
+        default: maintenance
       publish:
         description: Publish only /kansai/index.html after all checks and backup
         default: false
@@ -22,6 +27,7 @@ jobs:
     timeout-minutes: 9
     env:
       EXPECTED_SHA: ${{ inputs.expected_sha }}
+      KS_HOME_VARIANT: ${{ inputs.variant || 'maintenance' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,7 +35,9 @@ jobs:
       - name: Check tools and patch tests
         run: |
           python3 -m py_compile scripts/publish-home-forecast-slots.py
+          python3 scripts/test_publish_home_forecast_slots.py
           node scripts/patch-home-forecast-article-slots.cjs
+          node --check scripts/patch-home-dual-morning.cjs
       - name: Read, verify, and prepare the one-file candidate
         env:
           KS_FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
