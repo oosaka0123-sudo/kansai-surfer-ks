@@ -8,6 +8,9 @@ name: Publish Kansai daily blog (Claude / GPT)
 # /daily/YYYY-MM-DD/, GPT version at /daily/YYYY-MM-DD/gpt/, both listed side by
 # side on /daily/). No Claude API, no Haiku and no search API is called here.
 # Files are only added or replaced under /kansai/daily/; nothing is deleted.
+# /daily/index.json (the shared diary index read by the blog list and the spot
+# pages through /daily/ks-daily-links.js) is uploaded last, only after every
+# article URL has been verified, so it never points at an unpublished page.
 
 on:
   schedule:
@@ -70,9 +73,12 @@ jobs:
           fi
           python3 scripts/daily_blog.py build --posts-dir "$CLAUDE_DIR" --gpt-dir "$GPT_DIR" --out "$OUT"
           test -f "$OUT/index.html"
+          test -f "$OUT/index.json"
+          test -f "$OUT/ks-daily-links.js"
+          python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["schema"]=="ks-daily-index-v1" and d["days"]' "$OUT/index.json"
           while IFS= read -r -d '' full; do
             rel="${full#"$OUT"/}"
-            if [[ ! -f "$full" || -L "$full" ]] || [[ "$rel" != index.html && ! "$rel" =~ ^20[0-9]{2}-[0-9]{2}-[0-9]{2}/(gpt/)?index\.html$ ]]; then
+            if [[ ! -f "$full" || -L "$full" ]] || [[ "$rel" != index.html && "$rel" != index.json && "$rel" != ks-daily-links.js && ! "$rel" =~ ^20[0-9]{2}-[0-9]{2}-[0-9]{2}/(gpt/)?index\.html$ ]]; then
               echo "::error::Unexpected output path or file type."
               exit 1
             fi
@@ -116,7 +122,7 @@ jobs:
           set ftp:passive-mode true
           open -u "$FTP_USERNAME","$FTP_PASSWORD" "$FTP_HOST"
           mkdir -p "$REMOTE_DIR"
-          mirror -R --no-perms --verbose=1 "$OUT" "$REMOTE_DIR"
+          mirror -R --no-perms --verbose=1 --exclude-glob index.json "$OUT" "$REMOTE_DIR"
           get "$REMOTE_DIR/index.html" -o "$RUNNER_TEMP/readback-index.html"
           bye
           LFTP_EOF
@@ -139,5 +145,37 @@ jobs:
               exit 1
             fi
           done < <(find . -type f -name index.html -print0)
+          curl --fail --silent --show-error --connect-timeout 5 --max-time 10 \
+            --retry 1 --retry-max-time 18 -H 'Cache-Control: no-cache' \
+            "https://kansai.rss7.net/daily/ks-daily-links.js" -o "$RUNNER_TEMP/readback-widget.js"
+          cmp -s "$OUT/ks-daily-links.js" "$RUNNER_TEMP/readback-widget.js"
           echo "DAILY_BLOG_PUBLISHED: listing and all article URLs matched"
+
+      - name: Update the shared diary index after the pages are verified
+        if: steps.build.outputs.upload == 'true'
+        shell: bash
+        env:
+          FTP_USERNAME: ${{ secrets.KS_NAMI_FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          set +x
+          [[ "$REMOTE_DIR" == "/kansai/daily" ]]
+          OUT="$RUNNER_TEMP/daily"
+          lftp <<LFTP_EOF
+          set cmd:fail-exit true
+          set ftp:ssl-force true
+          set ftp:ssl-protect-data true
+          set ftp:passive-mode true
+          open -u "$FTP_USERNAME","$FTP_PASSWORD" "$FTP_HOST"
+          put "$OUT/index.json" -o "$REMOTE_DIR/index.json"
+          get "$REMOTE_DIR/index.json" -o "$RUNNER_TEMP/readback-index.json"
+          bye
+          LFTP_EOF
+          cmp -s "$OUT/index.json" "$RUNNER_TEMP/readback-index.json"
+          curl --fail --silent --show-error --connect-timeout 5 --max-time 10 \
+            --retry 1 --retry-max-time 18 -H 'Cache-Control: no-cache' \
+            "https://kansai.rss7.net/daily/index.json?v=$GITHUB_RUN_ID" -o "$RUNNER_TEMP/readback-public.json"
+          cmp -s "$OUT/index.json" "$RUNNER_TEMP/readback-public.json"
+          echo "DAILY_INDEX_PUBLISHED"
 

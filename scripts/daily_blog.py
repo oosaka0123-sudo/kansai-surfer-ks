@@ -9,6 +9,10 @@ picks one.
 Output: <out>/index.html, <out>/YYYY-MM-DD/index.html (Claude) and
 <out>/YYYY-MM-DD/gpt/index.html (GPT), uploaded to
 /kansai/daily/ by .github/workflows/daily-blog-publish.yml.
+Also <out>/index.json (shared index: date, URL, title, summary and the spot IDs
+each post covers) and <out>/ks-daily-links.js (the widget that reads it on the
+blog list and the spot pages). index.json is uploaded only after every page URL
+has been verified, so it never points at an unpublished page.
 
 Post format:
     ---
@@ -16,6 +20,7 @@ Post format:
     date: 2026-12-11
     place: 関西9地点（磯ノ浦・国府の浜・…）
     updated_at: 2026-12-11T06:50:00+09:00
+    spots: isonoura, hakuto   （任意。本文で個別に取り上げた地点のID）
     ---
     本文。「## 見出し」「- 箇条書き」と段落だけ。未確認の値は「後日更新」。
     ---sources---
@@ -26,6 +31,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import html
+import json
 import pathlib
 import re
 import sys
@@ -38,6 +44,22 @@ REQUIRED = ("title", "date", "place", "updated_at")
 FABRICATED = ("見てきました", "見てきた", "行ってきました", "入ってきました", "仲間から聞いた", "友人から聞いた", "今朝海に")
 NOTE = ("この記事は公開されている予報や発表をもとに書いています。波のサイズは予報からの目安で、実測ではありません。"
         "まだ確かめられていない項目は「後日更新」とし、分かりしだい書き足します。")
+
+# Spot IDs are the site's own keys (scripts/build_morning_official_context.py SPOT_CONFIGS).
+SPOTS = {
+    "isonoura": ("磯ノ浦",),
+    "kounohama": ("国府の浜", "国府ノ浜"),
+    "ikumi": ("生見",),
+    "komatsu": ("小松",),
+    "irago": ("伊良湖",),
+    "shizunami": ("静波",),
+    "hamadutu": ("浜詰",),
+    "takahama": ("高浜",),
+    "hakuto": ("白兎",),
+}
+# A first section naming more spots than this is a ranking, not a pick.
+MAX_DERIVED_SPOTS = 4
+INDEX_DAYS = 90
 
 
 class PostError(ValueError):
@@ -97,7 +119,46 @@ def validate(post: dict, name: str) -> list[str]:
             problems.append(f"{name}: invented first-hand experience: {phrase}")
     if not post["sources"]:
         problems.append(f"{name}: ---sources--- section is empty")
+    if post.get("spots"):
+        unknown = [x for x in split_spots(post["spots"]) if x not in SPOTS]
+        if unknown:
+            problems.append(f"{name}: unknown spot IDs: {', '.join(unknown)} (use {', '.join(SPOTS)})")
     return problems
+
+
+def split_spots(value: str) -> list[str]:
+    return [x for x in re.split(r"[\s,、]+", value.strip()) if x]
+
+
+def named_spots(text: str) -> list[str]:
+    return [key for key, names in SPOTS.items() if any(n in text for n in names)]
+
+
+def post_spots(post: dict) -> list[str]:
+    """Spots the post covers individually, as spot IDs.
+
+    The front matter "spots:" wins. Without it, a spot counts when a "## " heading
+    names it, or when the first section (今朝のまとめ) names it and that section
+    picks out at most MAX_DERIVED_SPOTS spots. A ranking of all nine never counts,
+    so the same diary does not appear on every spot page.
+    """
+    if post.get("spots"):
+        return [x for x in SPOTS if x in split_spots(post["spots"])]
+    lines = post["body"].splitlines()
+    headings = "\n".join(x for x in lines if x.strip().startswith("## "))
+    found = set(named_spots(headings))
+    first, seen = [], 0
+    for line in lines:
+        if line.strip().startswith("## "):
+            seen += 1
+            if seen > 1:
+                break
+            continue
+        first.append(line)
+    picked = named_spots("\n".join(first))
+    if len(picked) <= MAX_DERIVED_SPOTS:
+        found.update(picked)
+    return [x for x in SPOTS if x in found]
 
 
 def render_body(body: str) -> str:
@@ -180,7 +241,8 @@ def page(title: str, description: str, canonical: str, inner: str) -> str:
 
 
 def summary(post: dict) -> str:
-    text = re.sub(r"^(## |- )", "", post["body"], flags=re.M)
+    text = re.sub(r"^## .*$", "", post["body"], flags=re.M)
+    text = re.sub(r"^- ", "", text, flags=re.M)
     text = " ".join(text.split())
     return text[:110] + ("…" if len(text) > 110 else "")
 
@@ -238,6 +300,28 @@ def render_index(days: dict[str, dict[str, dict]]) -> str:
                 f"{SITE}{BASE_PATH}", inner)
 
 
+WIDGET = pathlib.Path(__file__).resolve().parent / "daily_links.js"
+
+
+def render_json(days: dict[str, dict[str, dict]]) -> str:
+    """Shared index for the blog list and the spot pages: one row per day, Claude first."""
+    rows = []
+    for day in sorted(days, reverse=True)[:INDEX_DAYS]:
+        entries = [{
+            "version": v,
+            "label": VERSIONS[v],
+            "url": post_path(day, v),
+            "title": days[day][v]["title"],
+            "summary": summary(days[day][v]),
+            "spots": post_spots(days[day][v]),
+        } for v in VERSIONS if v in days[day]]
+        d = dt.date.fromisoformat(day)
+        rows.append({"date": day, "date_label": f"{d.month}月{d.day}日（{'月火水木金土日'[d.weekday()]}）",
+                     "entries": entries})
+    data = {"schema": "ks-daily-index-v1", "name": BLOG_NAME, "list_url": BASE_PATH, "days": rows}
+    return json.dumps(data, ensure_ascii=False, indent=1) + "\n"
+
+
 def load_all(posts_dir: pathlib.Path) -> list[dict]:
     posts, problems = [], []
     if not posts_dir.is_dir():
@@ -284,6 +368,10 @@ def build(posts_dir: pathlib.Path, gpt_dir: pathlib.Path, out: pathlib.Path) -> 
             written.append(rel)
     (out / "index.html").write_text(render_index(days), encoding="utf-8")
     written.append("index.html")
+    (out / "index.json").write_text(render_json(days), encoding="utf-8")
+    written.append("index.json")
+    (out / "ks-daily-links.js").write_bytes(WIDGET.read_bytes())
+    written.append("ks-daily-links.js")
     return sorted(written)
 
 

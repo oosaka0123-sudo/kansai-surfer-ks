@@ -4,6 +4,11 @@ on:
   pull_request:
     paths:
       - 'scripts/daily_blog.py'
+      - 'scripts/daily_links.js'
+      - 'scripts/daily_links_tag.py'
+      - 'scripts/test_daily_links_tag.py'
+      - '.github/workflows/kansai-daily-links-tag.yml'
+      - '*.html'
       - 'scripts/test_daily_blog.py'
       - 'scripts/ks_shell/**'
       - 'scripts/daily_wave_snapshot.py'
@@ -33,6 +38,7 @@ jobs:
       - name: Run tests
         run: |
           python3 scripts/test_daily_blog.py
+          python3 scripts/test_daily_links_tag.py
           python3 scripts/test_daily_wave_snapshot.py
           node --test scripts/patch-home-daily-blog-link.test.cjs scripts/patch-home-blog-maintenance-note.test.cjs
           python3 scripts/test_publish_home_daily_blog_link.py

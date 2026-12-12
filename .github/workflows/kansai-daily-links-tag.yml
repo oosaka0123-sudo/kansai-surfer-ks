@@ -1,0 +1,50 @@
+name: Kansai daily diary links (blog list and spot pages)
+
+# Runs once when the tag script is merged to main (and on manual dispatch): adds
+# one <script defer src="/daily/ks-daily-links.js"> line before </body> of
+# /kansai/blog/index.php and the nine spot pages. The widget reads
+# /daily/index.json (published by daily-blog-publish.yml) and shows the
+# 関西サーフ日誌 box; if the index cannot be read, the page stays as it is.
+# Each original is kept as an artifact and put back if its live page does not verify.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'scripts/daily_links_tag.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: kansai-surfer-production-deploy
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    if: github.repository == 'oosaka0123-sudo/kansai-surfer-ks' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run tests before opening FTPS
+        run: |
+          php --version
+          python3 scripts/test_daily_links_tag.py
+          python3 scripts/test_daily_blog.py
+      - name: Tag the blog list and spot pages and verify them
+        env:
+          KS_FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+          KS_FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        run: python3 scripts/daily_links_tag.py publish
+      - name: Keep the originals
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kansai-daily-links-before-${{ github.run_id }}
+          path: ${{ runner.temp }}/ks-daily-tag-backup
+          if-no-files-found: ignore
+          retention-days: 14
