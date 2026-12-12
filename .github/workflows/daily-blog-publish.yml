@@ -10,6 +10,12 @@ name: Publish Kansai daily blog (Claude / GPT)
 # Files are only added or replaced under /kansai/daily/; nothing is deleted.
 
 on:
+  # GitHub runs scheduled jobs here only a few times a day, so the main trigger
+  # is a push to ks-blog-research: that branch's tiny signal workflow finishes
+  # and this trusted main workflow runs. The schedule stays as a backup.
+  workflow_run:
+    workflows: ["KS article branch push signal"]
+    types: [completed]
   schedule:
     - cron: '12,42 * * * *'
   workflow_dispatch:
@@ -23,7 +29,9 @@ concurrency:
 
 jobs:
   publish:
-    if: github.ref == 'refs/heads/main'
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.head_branch == 'ks-blog-research')
     runs-on: ubuntu-latest
     timeout-minutes: 8
     env:
@@ -115,7 +123,9 @@ jobs:
           set ftp:ssl-protect-data true
           set ftp:passive-mode true
           open -u "$FTP_USERNAME","$FTP_PASSWORD" "$FTP_HOST"
+          set cmd:fail-exit false
           mkdir -p "$REMOTE_DIR"
+          set cmd:fail-exit true
           mirror -R --no-perms --verbose=1 "$OUT" "$REMOTE_DIR"
           get "$REMOTE_DIR/index.html" -o "$RUNNER_TEMP/readback-index.html"
           bye
