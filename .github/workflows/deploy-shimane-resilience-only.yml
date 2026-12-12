@@ -33,7 +33,7 @@ jobs:
           import pathlib, sys, subprocess, hashlib, urllib.request
           w=pathlib.Path(sys.argv[1])
           approved='d0e5ba59b686e085f81b5e3068c119951153bb55'
-          assert subprocess.check_output(['git','rev-parse','HEAD^'],text=True).strip()==approved
+          subprocess.check_call(['git','merge-base','--is-ancestor',approved,'HEAD'])
           assert subprocess.check_output(['git','diff','--name-only',approved,'HEAD'],text=True).strip()=='.github/workflows/deploy-shimane-resilience-only.yml'
           hashes={
               'shimane/unified.js':'ae45591781c0d0afe15be15634bf2913fc0e6a99e79136ca8205b7f2ef451a13',
@@ -42,7 +42,7 @@ jobs:
               'shimane/hourly/koura.html':'4bebb88b8f6a22e501e2d129f09c0cffefc0d47bcaa8e35791ed30d2bb96a53b',
               'shimane/hourly/kumura.html':'8e6edf29381148275e12bcc71af623f710974a3ab0ae67fa17ae692738f13fcf',
               'shimane/hourly/otsuka.html':'9aba2867f8ee4577f4849bb3733e1e0d8a38b1c422e80f7805547dd4ec8de3c8',
-              'shimane/hourly/senjo.html':'08d787ca3a62ffa0fc2f1d1ec4b29d8fc3c84cc8c8950820c9fbfff16672f',
+              'shimane/hourly/senjo.html':'08d787ca3a62ffa0fc2f1d1ec4b29d8bd9fc3c84cc8c8950820c9fbfff16672f',
               'shimane-hane.html':'48e1170c8024e221a7e966fdd5275e28cf6bbcaf996d505054ea325755d0c9d1',
               'shimane-koura.html':'6d6a3c26b72529862be17f8e71b8dcba3fe1b13c16ffde73e79d3cf226379785',
               'shimane-kumura.html':'2402f6c84a78f14cec5373d99d412033d87dbc896a05d84a607c25810d580ae5',
