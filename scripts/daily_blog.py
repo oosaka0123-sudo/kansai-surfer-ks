@@ -9,10 +9,11 @@ picks one.
 Output: <out>/index.html, <out>/YYYY-MM-DD/index.html (Claude) and
 <out>/YYYY-MM-DD/gpt/index.html (GPT), uploaded to
 /kansai/daily/ by .github/workflows/daily-blog-publish.yml.
-Also <out>/index.json (shared index: date, URL, title, summary and the spot IDs
-each post covers) and <out>/ks-daily-links.js (the widget that reads it on the
-blog list and the spot pages). index.json is uploaded only after every page URL
-has been verified, so it never points at an unpublished page.
+Also <out>/ks-daily-links.js (the widget for the blog list and the spot pages).
+The shared index (date, URL, title, summary and the spot IDs each post covers)
+is a separate step, `index`, so that a problem with it never stops the articles:
+the workflow publishes and verifies the pages first, then swaps index.json in
+from a temporary name, and keeps the previous index if anything fails.
 
 Post format:
     ---
@@ -119,10 +120,6 @@ def validate(post: dict, name: str) -> list[str]:
             problems.append(f"{name}: invented first-hand experience: {phrase}")
     if not post["sources"]:
         problems.append(f"{name}: ---sources--- section is empty")
-    if post.get("spots"):
-        unknown = [x for x in split_spots(post["spots"]) if x not in SPOTS]
-        if unknown:
-            problems.append(f"{name}: unknown spot IDs: {', '.join(unknown)} (use {', '.join(SPOTS)})")
     return problems
 
 
@@ -343,6 +340,42 @@ def load_all(posts_dir: pathlib.Path) -> list[dict]:
     return posts
 
 
+def unknown_spots(post: dict) -> list[str]:
+    return [x for x in split_spots(post.get("spots", "")) if x not in SPOTS]
+
+
+def build_index(posts_dir: pathlib.Path, gpt_dir: pathlib.Path, pages: pathlib.Path, target: pathlib.Path) -> int:
+    """Write the shared index, listing only posts whose page exists in `pages`."""
+    days: dict[str, dict[str, dict]] = {}
+    for version, folder in (("claude", posts_dir), ("gpt", gpt_dir)):
+        if not folder.is_dir():
+            continue
+        for path in sorted(folder.glob("2*.md")):
+            try:
+                post = parse(path.read_text(encoding="utf-8"), path.name)
+            except PostError as exc:
+                print(f"WARNING: index skips {exc}", file=sys.stderr)
+                continue
+            if validate(post, path.name):
+                print(f"WARNING: index skips {folder.name}/{path.name}", file=sys.stderr)
+                continue
+            rel = post_path(post["date"], version)[len(BASE_PATH):] + "index.html"
+            if not (pages / rel).is_file():
+                print(f"WARNING: index skips {folder.name}/{path.name}: page not built", file=sys.stderr)
+                continue
+            bad = unknown_spots(post)
+            if bad:
+                print(f"WARNING: {folder.name}/{path.name}: unknown spot IDs ignored: {', '.join(bad)}", file=sys.stderr)
+            days.setdefault(post["date"], {})[version] = {**post, "version": version}
+    if not days:
+        raise PostError("no published posts for the index")
+    text = render_json(days)
+    json.loads(text)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(text, encoding="utf-8")
+    return sum(len(v) for v in days.values())
+
+
 def build(posts_dir: pathlib.Path, gpt_dir: pathlib.Path, out: pathlib.Path) -> list[str]:
     days: dict[str, dict[str, dict]] = {}
     errors = []
@@ -368,8 +401,6 @@ def build(posts_dir: pathlib.Path, gpt_dir: pathlib.Path, out: pathlib.Path) -> 
             written.append(rel)
     (out / "index.html").write_text(render_index(days), encoding="utf-8")
     written.append("index.html")
-    (out / "index.json").write_text(render_json(days), encoding="utf-8")
-    written.append("index.json")
     (out / "ks-daily-links.js").write_bytes(WIDGET.read_bytes())
     written.append("ks-daily-links.js")
     return sorted(written)
@@ -384,6 +415,11 @@ def main(argv=None) -> int:
     b.add_argument("--posts-dir", type=pathlib.Path, default=pathlib.Path("blog-posts"))
     b.add_argument("--gpt-dir", type=pathlib.Path, default=pathlib.Path("blog-posts-gpt"))
     b.add_argument("--out", type=pathlib.Path, required=True)
+    i = sub.add_parser("index")
+    i.add_argument("--posts-dir", type=pathlib.Path, default=pathlib.Path("blog-posts"))
+    i.add_argument("--gpt-dir", type=pathlib.Path, default=pathlib.Path("blog-posts-gpt"))
+    i.add_argument("--pages", type=pathlib.Path, required=True, help="the built /daily/ folder")
+    i.add_argument("--out", type=pathlib.Path, required=True, help="index.json to write")
     args = ap.parse_args(argv)
     try:
         if args.cmd == "validate":
@@ -396,6 +432,9 @@ def main(argv=None) -> int:
             if problems:
                 raise PostError("\n".join(problems))
             print("DAILY_POST_OK", " ".join(f.name for f in args.files))
+        elif args.cmd == "index":
+            count = build_index(args.posts_dir, args.gpt_dir, args.pages, args.out)
+            print("INDEX_BUILT", count, "posts")
         else:
             for name in build(args.posts_dir, args.gpt_dir, args.out):
                 print("BUILT", name)

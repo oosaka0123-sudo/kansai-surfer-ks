@@ -11,13 +11,18 @@ Modes:
            by default: other guarded workflows pin the repository bytes of some
            spot pages, so the tag lives only on production unless a full deploy
            from the repository is planned (then run this first).
-  publish  patch the same files on production over FTPS, one file at a time:
-           back up, stage, compare, rename, verify over FTPS and HTTPS, and put
-           the original back if the live page does not verify.
+  backup   read all ten production files over FTPS and save them (with their
+           SHA-256) before anything is written; the workflow keeps them as an
+           artifact first. Fails if any file cannot be read.
+  publish  patch the same files one at a time, only from those backups: refuse
+           if a file changed since the backup, stage, compare, rename, verify
+           over FTPS and HTTPS, and put the original back if the live page does
+           not verify. A restore is itself verified over FTPS and HTTPS.
 """
 from __future__ import annotations
 
 import ftplib
+import hashlib
 import io
 import os
 import pathlib
@@ -155,10 +160,53 @@ def php_ok(content: bytes) -> bool:
     return run.returncode == 0
 
 
-def publish_one(name: str, backup: pathlib.Path) -> str:
+def backup_path(backup: pathlib.Path, name: str) -> pathlib.Path:
+    return backup / name.replace("/", "__")
+
+
+def take_backup(backup: pathlib.Path) -> None:
+    backup.mkdir(parents=True, exist_ok=True)
+    sums = []
     with connect() as ftp:
-        original = read_file(ftp, name)
-    backup.joinpath(name.replace("/", "__")).write_bytes(original)
+        for name in TARGETS:
+            data = read_file(ftp, name)
+            need(data, f"{name}: empty on the server")
+            backup_path(backup, name).write_bytes(data)
+            sums.append(f"{hashlib.sha256(data).hexdigest()}  {name}")
+    (backup / "SHA256SUMS").write_text("\n".join(sums) + "\n", encoding="utf-8")
+    print("BACKED_UP", len(sums), "files")
+
+
+def live_is_original(name: str, original: bytes) -> bool:
+    live = public(PUBLIC[name])
+    if name.endswith(".php"):
+        return SRC.encode() not in live
+    return live == original
+
+
+def restore(name: str, original: bytes, updated: bytes, stage: str) -> None:
+    with connect() as rescue:
+        current = read_file(rescue, name)
+        if current == updated:
+            replace(rescue, name, updated, original, stage + ".rollback")
+        elif current != original:
+            print(f"{name}: changed independently; no blind rollback", flush=True)
+            return
+        need(read_file(rescue, name) == original, f"{name}: rollback verification failed (FTPS)")
+    for _ in range(5):
+        if live_is_original(name, original):
+            print(f"RESTORED {name} (FTPS and HTTPS)", flush=True)
+            return
+        time.sleep(3)
+    raise TagError(f"{name}: restored over FTPS but HTTPS still differs")
+
+
+def publish_one(name: str, backup: pathlib.Path) -> str:
+    saved = backup_path(backup, name)
+    need(saved.is_file(), f"{name}: no backup; run backup first")
+    original = saved.read_bytes()
+    with connect() as ftp:
+        need(read_file(ftp, name) == original, f"{name}: changed since the backup")
     text = original.decode("utf-8")
     updated = patch(text, name).encode("utf-8")
     if updated == original:
@@ -185,19 +233,12 @@ def publish_one(name: str, backup: pathlib.Path) -> str:
                 time.sleep(3)
             raise TagError(f"{name}: live page did not match")
         except Exception:
-            with connect() as rescue:
-                current = read_file(rescue, name)
-                if current == updated:
-                    replace(rescue, name, updated, original, stage + ".rollback")
-                    need(read_file(rescue, name) == original, f"{name}: rollback verification failed")
-                    print(f"RESTORED {name}", flush=True)
-                elif current != original:
-                    print(f"{name}: changed independently; no blind rollback", flush=True)
+            restore(name, original, updated, stage)
             raise
 
 
 def publish(backup: pathlib.Path) -> int:
-    backup.mkdir(parents=True, exist_ok=True)
+    need(all(backup_path(backup, n).is_file() for n in TARGETS), "Backups are missing; nothing was changed")
     failed = []
     for name in TARGETS:
         try:
@@ -217,9 +258,12 @@ def main(argv: list[str]) -> int:
         repo = pathlib.Path(__file__).resolve().parent.parent
         print("CHANGED", " ".join(local(repo)) or "(none)")
         return 0
+    if argv[:1] == ["backup"]:
+        take_backup(pathlib.Path(os.environ["RUNNER_TEMP"]) / "ks-daily-tag-backup")
+        return 0
     if argv[:1] == ["publish"]:
         return publish(pathlib.Path(os.environ["RUNNER_TEMP"]) / "ks-daily-tag-backup")
-    print("usage: daily_links_tag.py local|publish", file=sys.stderr)
+    print("usage: daily_links_tag.py local|backup|publish", file=sys.stderr)
     return 2
 
 

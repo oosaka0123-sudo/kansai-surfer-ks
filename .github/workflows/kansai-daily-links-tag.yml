@@ -5,7 +5,9 @@ name: Kansai daily diary links (blog list and spot pages)
 # /kansai/blog/index.php and the nine spot pages. The widget reads
 # /daily/index.json (published by daily-blog-publish.yml) and shows the
 # 関西サーフ日誌 box; if the index cannot be read, the page stays as it is.
-# Each original is kept as an artifact and put back if its live page does not verify.
+# All ten originals are read and kept as an artifact before any write. Each page
+# is put back if its live page does not verify, and the restore is checked over
+# FTPS and HTTPS.
 
 on:
   push:
@@ -35,16 +37,20 @@ jobs:
           php --version
           python3 scripts/test_daily_links_tag.py
           python3 scripts/test_daily_blog.py
+      - name: Back up all ten production files before any write
+        env:
+          KS_FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+          KS_FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        run: python3 scripts/daily_links_tag.py backup
+      - name: Keep the originals as an artifact (before anything changes)
+        uses: actions/upload-artifact@v4
+        with:
+          name: kansai-daily-links-before-${{ github.run_id }}
+          path: ${{ runner.temp }}/ks-daily-tag-backup
+          if-no-files-found: error
+          retention-days: 30
       - name: Tag the blog list and spot pages and verify them
         env:
           KS_FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
           KS_FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
         run: python3 scripts/daily_links_tag.py publish
-      - name: Keep the originals
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: kansai-daily-links-before-${{ github.run_id }}
-          path: ${{ runner.temp }}/ks-daily-tag-backup
-          if-no-files-found: ignore
-          retention-days: 14

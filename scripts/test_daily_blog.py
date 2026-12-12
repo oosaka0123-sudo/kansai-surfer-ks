@@ -56,7 +56,7 @@ class BuildTest(unittest.TestCase):
 
     def test_side_by_side_pages_and_links(self):
         out, written = self.build()
-        self.assertEqual(written, ["2026-12-11/gpt/index.html", "2026-12-11/index.html", "index.html", "index.json", "ks-daily-links.js"])
+        self.assertEqual(written, ["2026-12-11/gpt/index.html", "2026-12-11/index.html", "index.html", "ks-daily-links.js"])
         claude = (out / "2026-12-11/index.html").read_text(encoding="utf-8")
         gpt = (out / "2026-12-11/gpt/index.html").read_text(encoding="utf-8")
         index = (out / "index.html").read_text(encoding="utf-8")
@@ -75,14 +75,14 @@ class BuildTest(unittest.TestCase):
 
     def test_claude_only_has_no_dead_link(self):
         out, written = self.build(gpt=False)
-        self.assertEqual(written, ["2026-12-11/index.html", "index.html", "index.json", "ks-daily-links.js"])
+        self.assertEqual(written, ["2026-12-11/index.html", "index.html", "ks-daily-links.js"])
         self.assertNotIn("/gpt/", (out / "2026-12-11/index.html").read_text(encoding="utf-8"))
 
     def test_gpt_only_has_no_dead_claude_link(self):
         with tempfile.TemporaryDirectory() as directory:
             out = pathlib.Path(directory)
             written = db.build(out / "no-claude", FIX / "gpt", out)
-            self.assertEqual(written, ["2026-12-11/gpt/index.html", "index.html", "index.json", "ks-daily-links.js"])
+            self.assertEqual(written, ["2026-12-11/gpt/index.html", "index.html", "ks-daily-links.js"])
             page = (out / "2026-12-11/gpt/index.html").read_text(encoding="utf-8")
             self.assertNotIn("同じ日のClaude版を読む", page)
             self.assertIn("GPT版", page)
@@ -93,7 +93,6 @@ class BuildTest(unittest.TestCase):
             with self.assertRaisesRegex(db.PostError, "no posts to publish"):
                 db.build(out / "no-claude", out / "no-gpt", out)
             self.assertFalse((out / "index.html").exists())
-            self.assertFalse((out / "index.json").exists())
 
     def test_bad_gpt_post_blocks_build(self):
         bad = pathlib.Path(tempfile.mkdtemp())
@@ -150,16 +149,21 @@ class IndexTest(unittest.TestCase):
         post = self.post(spots="hakuto, isonoura")
         self.assertEqual(db.post_spots(post), ["isonoura", "hakuto"])
         self.assertEqual(db.validate(post, "2026-12-11.md"), [])
+        # An unknown ID never blocks the article; the index just ignores it.
         bad = self.post(spots="isonoura nowhere")
-        self.assertTrue(any("unknown spot" in x for x in db.validate(bad, "2026-12-11.md")))
+        self.assertEqual(db.validate(bad, "2026-12-11.md"), [])
+        self.assertEqual(db.post_spots(bad), ["isonoura"])
 
-    def test_build_writes_index_and_widget(self):
+    def test_build_writes_widget_and_index_is_separate(self):
         with tempfile.TemporaryDirectory() as directory:
             out = pathlib.Path(directory)
             written = db.build(FIX / "claude", FIX / "gpt", out)
-            self.assertIn("index.json", written)
             self.assertIn("ks-daily-links.js", written)
-            data = json.loads((out / "index.json").read_text(encoding="utf-8"))
+            self.assertNotIn("index.json", written)
+            target = out.parent / (out.name + "-index") / "index.json"
+            self.addCleanup(lambda: target.unlink(missing_ok=True))
+            self.assertEqual(db.build_index(FIX / "claude", FIX / "gpt", out, target), 2)
+            data = json.loads(target.read_text(encoding="utf-8"))
             self.assertEqual(data["schema"], "ks-daily-index-v1")
             self.assertEqual(data["list_url"], "/daily/")
             day = data["days"][0]
@@ -172,11 +176,23 @@ class IndexTest(unittest.TestCase):
                 self.assertIsInstance(e["spots"], list)
                 self.assertTrue((out / e["url"][len("/daily/"):] / "index.html").exists())
 
+    def test_index_lists_only_built_pages(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = pathlib.Path(directory)
+            db.build(FIX / "claude", out / "no-gpt", out / "pages")
+            db.build_index(FIX / "claude", FIX / "gpt", out / "pages", out / "index.json")
+            data = json.loads((out / "index.json").read_text(encoding="utf-8"))
+            self.assertEqual([e["version"] for e in data["days"][0]["entries"]], ["claude"])
+            with self.assertRaises(db.PostError):
+                db.build_index(FIX / "claude", FIX / "gpt", out / "empty", out / "none.json")
+            self.assertFalse((out / "none.json").exists())
+
     def test_gpt_only_day_is_listed_with_gpt_url(self):
         with tempfile.TemporaryDirectory() as directory:
             out = pathlib.Path(directory)
             db.build(out / "no-claude", FIX / "gpt", out)
-            data = json.loads((out / "index.json").read_text(encoding="utf-8"))
+            db.build_index(out / "no-claude", FIX / "gpt", out, out / "i.json")
+            data = json.loads((out / "i.json").read_text(encoding="utf-8"))
             self.assertEqual([e["url"] for e in data["days"][0]["entries"]], ["/daily/2026-12-11/gpt/"])
 
 

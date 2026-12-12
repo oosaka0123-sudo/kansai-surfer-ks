@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Tests for scripts/daily_links_tag.py (widget tag on the blog list and spot pages)."""
+import io
 import os
+from contextlib import redirect_stdout
 import pathlib
 import runpy
 import shutil
@@ -86,30 +88,83 @@ class PublishTest(unittest.TestCase):
                  replace=replace, php_ok=lambda b: True)
         g["time"] = MagicMock()
         self.original = dict(self.files)
+        self.take_backup = self.main["take_backup"]
         self.publish = self.main["publish"]
 
+    def backup_and_publish(self):
+        self.take_backup(self.backup)
+        return self.publish(self.backup)
+
     def test_tags_everything_then_nothing(self):
-        self.assertEqual(self.publish(self.backup), 0)
+        self.assertEqual(self.backup_and_publish(), 0)
         self.assertEqual(len(self.uploads), 10)
         for name, body in self.files.items():
             self.assertEqual(body.count(b"/daily/ks-daily-links.js"), 1, name)
-        self.assertTrue((self.backup / "blog__index.php").exists())
+        self.assertEqual((self.backup / "blog__index.php").read_bytes(), self.original["blog/index.php"])
+        self.assertEqual(len((self.backup / "SHA256SUMS").read_text().splitlines()), 10)
         self.uploads.clear()
-        self.assertEqual(self.publish(self.backup), 0)
+        self.assertEqual(self.backup_and_publish(), 0)
         self.assertEqual(self.uploads, [])
 
     def test_live_mismatch_restores_only_that_page(self):
         self.stale.add("hakuto.html")
-        self.assertEqual(self.publish(self.backup), 1)
+        self.assertEqual(self.backup_and_publish(), 1)
         self.assertEqual(self.files["hakuto.html"], self.original["hakuto.html"])
         self.assertIn(b"ks-daily-links.js", self.files["isonoura.html"])
         self.assertIn(b"ks-daily-links.js", self.files["blog/index.php"])
 
     def test_bad_page_is_left_alone(self):
         self.files["ikumi.html"] = self.original["ikumi.html"] = b"<html>no body end</html>"
-        self.assertEqual(self.publish(self.backup), 1)
+        self.assertEqual(self.backup_and_publish(), 1)
         self.assertEqual(self.files["ikumi.html"], b"<html>no body end</html>")
         self.assertEqual(len(self.uploads), 9)
+
+    def test_no_backup_changes_nothing(self):
+        with self.assertRaises(self.main["TagError"]):
+            self.publish(self.backup)
+        self.assertEqual(self.uploads, [])
+
+    def test_backup_fails_before_any_write(self):
+        g = self.publish.__globals__
+        def broken(conn, name):
+            if name == "takahama.html":
+                raise OSError("read failed")
+            return self.files[name]
+        g["read_file"] = broken
+        with self.assertRaises(OSError):
+            self.take_backup(self.backup)
+        self.assertEqual(self.uploads, [])
+        with self.assertRaises(self.main["TagError"]):
+            self.publish(self.backup)
+        self.assertEqual(self.uploads, [])
+
+    def test_page_changed_after_backup_is_skipped(self):
+        self.take_backup(self.backup)
+        self.files["irago.html"] = self.original["irago.html"] = b"<html><body>edited\n</body></html>"
+        self.assertEqual(self.publish(self.backup), 1)
+        self.assertEqual(self.files["irago.html"], b"<html><body>edited\n</body></html>")
+        self.assertEqual(len(self.uploads), 9)
+
+    def test_restore_is_checked_over_https(self):
+        g = self.publish.__globals__
+        # komatsu: HTTPS keeps serving a stale copy, even after the restore.
+        self.take_backup(self.backup)
+        first = {"done": False}
+        def public(path):
+            name = path[1:]
+            if name == "komatsu.html":
+                if not first["done"]:
+                    first["done"] = True
+                    return self.original[name]
+                return b"stale cdn copy"
+            body = self.files[name]
+            return body.replace(b"<?php $posts = []; ?>", b"") if name.endswith(".php") else body
+        g["public"] = public
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(self.publish(self.backup), 1)
+        self.assertEqual(self.files["komatsu.html"], self.original["komatsu.html"])
+        self.assertIn("HTTPS still differs", out.getvalue())
 
 
 class WidgetTest(unittest.TestCase):

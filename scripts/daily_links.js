@@ -15,7 +15,8 @@
     isonoura: '磯ノ浦', kounohama: '国府の浜', ikumi: '生見', komatsu: '小松海岸', irago: '伊良湖',
     shizunami: '静波', hamadutu: '浜詰', takahama: '高浜', hakuto: '白兎'
   };
-  // Where the diary goes on each spot page: before its related-blog grid, or (no grid) before the footer.
+  // The diary box sits at the bottom: on a spot page right after its related-blog grid,
+  // on the blog list just above the site footer; with neither, nothing is shown.
   var GRIDS = {
     isonoura: 'isonouraBlogGrid', kounohama: 'kounohamaBlogGrid', komatsu: 'komatsuSpotBlogGrid',
     ikumi: 'ikumiBlogGrid', hakuto: 'hakutoSpotBlogGrid', irago: 'iragoSpotBlogGrid',
@@ -83,7 +84,8 @@
 
   function renderBlog(index) {
     var grid = document.getElementById('postGrid');
-    if (!grid || !grid.parentNode) return;
+    var footer = document.querySelector('body > footer');
+    if (!footer && !(grid && grid.parentNode)) return;
     var picked = [];
     index.days.forEach(function (day) {
       var list = entries(day);
@@ -92,7 +94,19 @@
     if (!picked.length) return;
     var b = box('関西サーフ日誌', '日誌をもっと見る →');
     picked.forEach(function (p) { b.list.appendChild(item(p[0], p[1], true)); });
-    grid.parentNode.insertBefore(b.root, grid);
+    if (footer) {
+      atBottom(b.root, footer);
+    } else {
+      grid.parentNode.insertBefore(b.root, grid.nextSibling);
+    }
+  }
+
+  function atBottom(root, footer) {
+    var section = el('section', 'section');
+    section.setAttribute('data-ks-daily-bottom', '1');
+    section.style.cssText = 'padding-top:36px;padding-bottom:12px;max-width:1100px;margin:0 auto;';
+    section.appendChild(root);
+    footer.parentNode.insertBefore(section, footer);
   }
 
   function renderSpot(index, spot) {
@@ -109,15 +123,12 @@
     b.list.appendChild(item(found[0], found[1], true));
     var grid = GRIDS[spot] && document.getElementById(GRIDS[spot]);
     if (grid && grid.parentNode) {
-      grid.parentNode.insertBefore(b.root, grid);
+      b.root.style.marginTop = '28px';
+      grid.parentNode.insertBefore(b.root, grid.nextSibling);
       return;
     }
     var footer = document.querySelector('body > footer');
-    if (!footer) return;
-    var section = el('section', 'section');
-    section.style.cssText = 'padding-top:36px;padding-bottom:12px;';
-    section.appendChild(b.root);
-    footer.parentNode.insertBefore(section, footer);
+    if (footer) atBottom(b.root, footer);
   }
 
   var spot = null;

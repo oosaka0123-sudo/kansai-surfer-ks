@@ -9,8 +9,10 @@ name: Publish Kansai daily blog (Claude / GPT)
 # side on /daily/). No Claude API, no Haiku and no search API is called here.
 # Files are only added or replaced under /kansai/daily/; nothing is deleted.
 # /daily/index.json (the shared diary index read by the blog list and the spot
-# pages through /daily/ks-daily-links.js) is uploaded last, only after every
-# article URL has been verified, so it never points at an unpublished page.
+# pages through /daily/ks-daily-links.js) is built in its own step and uploaded
+# last, only after every article URL has been verified: it goes up under a
+# temporary name, is read back, and only then replaces index.json. Any index
+# problem leaves the previous index.json in place and never stops the articles.
 
 on:
   schedule:
@@ -73,17 +75,38 @@ jobs:
           fi
           python3 scripts/daily_blog.py build --posts-dir "$CLAUDE_DIR" --gpt-dir "$GPT_DIR" --out "$OUT"
           test -f "$OUT/index.html"
-          test -f "$OUT/index.json"
           test -f "$OUT/ks-daily-links.js"
-          python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["schema"]=="ks-daily-index-v1" and d["days"]' "$OUT/index.json"
           while IFS= read -r -d '' full; do
             rel="${full#"$OUT"/}"
-            if [[ ! -f "$full" || -L "$full" ]] || [[ "$rel" != index.html && "$rel" != index.json && "$rel" != ks-daily-links.js && ! "$rel" =~ ^20[0-9]{2}-[0-9]{2}-[0-9]{2}/(gpt/)?index\.html$ ]]; then
+            if [[ ! -f "$full" || -L "$full" ]] || [[ "$rel" != index.html && "$rel" != ks-daily-links.js && ! "$rel" =~ ^20[0-9]{2}-[0-9]{2}-[0-9]{2}/(gpt/)?index\.html$ ]]; then
               echo "::error::Unexpected output path or file type."
               exit 1
             fi
           done < <(find "$OUT" ! -type d -print0)
           echo "upload=true" >> "$GITHUB_OUTPUT"
+
+      # Separate from the pages: a failure here only skips the index update.
+      - name: Build the shared diary index
+        id: index
+        if: steps.build.outputs.upload == 'true'
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          INDEX="$RUNNER_TEMP/daily-index/index.json"
+          python3 scripts/daily_blog.py index --posts-dir article-inputs/blog-posts \
+            --gpt-dir article-inputs/blog-posts-gpt --pages "$RUNNER_TEMP/daily" --out "$INDEX"
+          python3 - "$INDEX" "$RUNNER_TEMP/daily" <<'PY'
+          import json, pathlib, re, sys
+          data = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
+          pages = pathlib.Path(sys.argv[2])
+          assert data["schema"] == "ks-daily-index-v1" and data["days"]
+          for day in data["days"]:
+              for e in day["entries"]:
+                  assert re.fullmatch(r"/daily/20\d\d-\d\d-\d\d/(gpt/)?", e["url"]), e["url"]
+                  assert (pages / e["url"][len("/daily/"):] / "index.html").is_file(), e["url"]
+          PY
+          echo "ready=true" >> "$GITHUB_OUTPUT"
 
       - name: Install lftp
         if: steps.build.outputs.upload == 'true'
@@ -151,8 +174,9 @@ jobs:
           cmp -s "$OUT/ks-daily-links.js" "$RUNNER_TEMP/readback-widget.js"
           echo "DAILY_BLOG_PUBLISHED: listing and all article URLs matched"
 
-      - name: Update the shared diary index after the pages are verified
-        if: steps.build.outputs.upload == 'true'
+      - name: Swap in the shared diary index after the pages are verified
+        if: steps.build.outputs.upload == 'true' && steps.index.outputs.ready == 'true'
+        continue-on-error: true
         shell: bash
         env:
           FTP_USERNAME: ${{ secrets.KS_NAMI_FTP_USER }}
@@ -161,21 +185,46 @@ jobs:
           set -euo pipefail
           set +x
           [[ "$REMOTE_DIR" == "/kansai/daily" ]]
-          OUT="$RUNNER_TEMP/daily"
-          lftp <<LFTP_EOF
+          [[ "$GITHUB_RUN_ID" =~ ^[0-9]+$ && "$GITHUB_RUN_ATTEMPT" =~ ^[0-9]+$ ]]
+          INDEX="$RUNNER_TEMP/daily-index/index.json"
+          TMP="$REMOTE_DIR/.index-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.json.tmp"
+          lftp_run() {
+            lftp <<LFTP_EOF
           set cmd:fail-exit true
           set ftp:ssl-force true
           set ftp:ssl-protect-data true
           set ftp:passive-mode true
           open -u "$FTP_USERNAME","$FTP_PASSWORD" "$FTP_HOST"
-          put "$OUT/index.json" -o "$REMOTE_DIR/index.json"
-          get "$REMOTE_DIR/index.json" -o "$RUNNER_TEMP/readback-index.json"
+          $1
           bye
           LFTP_EOF
-          cmp -s "$OUT/index.json" "$RUNNER_TEMP/readback-index.json"
-          curl --fail --silent --show-error --connect-timeout 5 --max-time 10 \
-            --retry 1 --retry-max-time 18 -H 'Cache-Control: no-cache' \
-            "https://kansai.rss7.net/daily/index.json?v=$GITHUB_RUN_ID" -o "$RUNNER_TEMP/readback-public.json"
-          cmp -s "$OUT/index.json" "$RUNNER_TEMP/readback-public.json"
+          }
+          # 1) upload under a temporary name and read it back
+          lftp_run "put \"$INDEX\" -o \"$TMP\"; get \"$TMP\" -o \"$RUNNER_TEMP/readback-tmp.json\""
+          if ! cmp -s "$INDEX" "$RUNNER_TEMP/readback-tmp.json"; then
+            lftp_run "rm \"$TMP\"" || true
+            echo "::warning::Index upload did not read back; the previous index.json is kept."
+            exit 1
+          fi
+          # 2) replace index.json in one rename, then verify over FTPS and HTTPS
+          if ! lftp_run "mv \"$TMP\" \"$REMOTE_DIR/index.json\""; then
+            lftp_run "rm \"$TMP\"" || true
+            echo "::warning::Could not swap in the new index; the previous index.json is kept."
+            exit 1
+          fi
+          lftp_run "get \"$REMOTE_DIR/index.json\" -o \"$RUNNER_TEMP/readback-index.json\""
+          cmp -s "$INDEX" "$RUNNER_TEMP/readback-index.json"
+          ok=false
+          for delay in 0 3 6; do
+            sleep "$delay"
+            curl --fail --silent --show-error --connect-timeout 5 --max-time 10 \
+              -H 'Cache-Control: no-cache' \
+              "https://kansai.rss7.net/daily/index.json?v=$GITHUB_RUN_ID-$delay" -o "$RUNNER_TEMP/readback-public.json" || continue
+            if cmp -s "$INDEX" "$RUNNER_TEMP/readback-public.json"; then ok=true; break; fi
+          done
+          if [[ "$ok" != true ]]; then
+            echo "::warning::index.json was replaced but HTTPS did not show it yet."
+            exit 1
+          fi
           echo "DAILY_INDEX_PUBLISHED"
 
