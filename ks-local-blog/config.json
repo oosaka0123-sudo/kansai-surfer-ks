@@ -1,0 +1,35 @@
+{
+  "schema_version": "kansai-local-blog-config-v1",
+  "enabled": true,
+  "site": "https://kansai.rss7.net",
+  "path": "local-blog",
+  "content_branch": "kansai-local-blog",
+  "posts_path": "content/local-blog/posts",
+  "images_path": "content/local-blog/images",
+  "publish_hour_jst": 12,
+  "blocked_slugs": [],
+  "areas": {
+    "isonoura": {"name": "磯ノ浦", "region": "和歌山・三重", "towns": "和歌山市（磯ノ浦・加太・和歌浦・和歌山城周辺）", "spots": ["isonoura"], "art": "island"},
+    "kounohama": {"name": "国府の浜", "region": "和歌山・三重", "towns": "志摩市・伊勢市・鳥羽市（伊勢志摩）", "spots": ["kounohama"], "art": "rocks"},
+    "ikumi": {"name": "生見", "region": "四国", "towns": "東洋町・室戸市・海陽町（高知県東部・徳島県南部）", "spots": ["ikumi"], "art": "hills"},
+    "komatsu": {"name": "小松海岸", "region": "四国", "towns": "徳島市・鳴門市・松茂町", "spots": ["komatsu"], "art": "pines"},
+    "irago": {"name": "伊良湖", "region": "東海", "towns": "田原市（伊良湖岬・渥美半島）", "spots": ["irago"], "art": "lighthouse"},
+    "shizunami": {"name": "静波", "region": "東海", "towns": "牧之原市・御前崎市・吉田町", "spots": ["shizunami"], "art": "harbor"},
+    "hamadutu": {"name": "浜詰", "region": "日本海", "towns": "京丹後市（浜詰・夕日ヶ浦・網野・久美浜）", "spots": ["hamadutu"], "art": "sunsetbeach"},
+    "takahama": {"name": "高浜", "region": "日本海", "towns": "高浜町・おおい町・小浜市（若狭）", "spots": ["takahama"], "art": "pillar"},
+    "hakuto": {"name": "白兎", "region": "日本海", "towns": "鳥取市（白兎海岸・鳥取砂丘・賀露）", "spots": ["hakuto"], "art": "dunes"},
+    "kansai": {"name": "関西の海", "region": "関西", "towns": "関西と周辺の海沿い全域", "spots": [], "art": "coast"}
+  },
+  "regions": {"和歌山・三重": "wakayama-mie", "四国": "shikoku", "東海": "tokai", "日本海": "japan-sea", "関西": "kansai"},
+  "rotation": ["isonoura", "hamadutu", "komatsu", "irago", "kounohama", "takahama", "ikumi", "shizunami", "hakuto"],
+  "categories": {
+    "event": "イベント",
+    "gourmet": "グルメ",
+    "town": "街のニュース",
+    "season": "季節・自然",
+    "culture": "歴史・文化",
+    "ocean": "海と環境"
+  },
+  "weekday_categories": {"1": "gourmet", "2": "town", "3": "event", "4": "culture", "5": "event", "6": "season", "7": "ocean"},
+  "category_fallback_order": ["event", "season", "gourmet", "culture", "town", "ocean"]
+}
