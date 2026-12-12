@@ -1,5 +1,10 @@
 name: Kansai homepage Instagram only (manual)
 on:
+  pull_request:
+    paths:
+      - scripts/patch-home-instagram.cjs
+      - scripts/publish-home-instagram.py
+      - .github/workflows/kansai-home-instagram-only.yml
   workflow_dispatch:
     inputs:
       expected_sha:
@@ -16,8 +21,18 @@ concurrency:
   group: kansai-surfer-production-deploy
   cancel-in-progress: false
 jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          node scripts/patch-home-instagram.cjs --self-test
+          python3 -m py_compile scripts/publish-home-instagram.py
   homepage:
-    if: github.repository == 'oosaka0123-sudo/kansai-surfer-ks' && github.ref == 'refs/heads/main' && github.actor == 'oosaka0123-sudo'
+    needs: regression
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'oosaka0123-sudo/kansai-surfer-ks' && github.ref == 'refs/heads/main' && github.actor == 'oosaka0123-sudo'
     runs-on: ubuntu-latest
     timeout-minutes: 9
     env:
