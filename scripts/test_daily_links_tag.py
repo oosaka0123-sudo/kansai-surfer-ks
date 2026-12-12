@@ -38,11 +38,13 @@ class PatchTest(unittest.TestCase):
         with self.assertRaises(TAG["TagError"]):
             TAG["patch"]('<script src="/daily/ks-daily-links.js" data-ks-daily="blog"></script></body>', "ikumi.html")
 
-    def test_repository_spot_pages_are_tagged(self):
+    def test_repository_spot_pages_accept_the_tag(self):
+        # The repository copies stay untouched (other guarded workflows pin their bytes);
+        # production is tagged by `publish`. This checks the patch fits each page.
         for key in TAG["SPOT_PAGES"]:
             text = (REPO / f"{key}.html").read_text(encoding="utf-8")
-            self.assertEqual(text.count(TAG["tag"](f"spot:{key}")), 1, key)
-            self.assertEqual(TAG["patch"](text, f"{key}.html"), text)
+            out = TAG["patch"](text, f"{key}.html")
+            self.assertEqual(out.count(TAG["tag"](f"spot:{key}")), 1, key)
 
     @unittest.skipUnless(shutil.which("php"), "php not installed")
     def test_php_lint(self):

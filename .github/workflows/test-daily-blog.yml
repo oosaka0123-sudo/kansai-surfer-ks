@@ -8,7 +8,6 @@ on:
       - 'scripts/daily_links_tag.py'
       - 'scripts/test_daily_links_tag.py'
       - '.github/workflows/kansai-daily-links-tag.yml'
-      - '*.html'
       - 'scripts/test_daily_blog.py'
       - 'scripts/ks_shell/**'
       - 'scripts/daily_wave_snapshot.py'

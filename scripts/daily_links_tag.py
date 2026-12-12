@@ -7,7 +7,10 @@ The widget (built into /daily/ by scripts/daily_blog.py) reads /daily/index.json
 and shows the diary box; if it cannot, the page stays as it is.
 
 Modes:
-  local    patch the nine spot pages in this repository (idempotent)
+  local    patch the nine spot pages in this repository (idempotent). Not applied
+           by default: other guarded workflows pin the repository bytes of some
+           spot pages, so the tag lives only on production unless a full deploy
+           from the repository is planned (then run this first).
   publish  patch the same files on production over FTPS, one file at a time:
            back up, stage, compare, rename, verify over FTPS and HTTPS, and put
            the original back if the live page does not verify.
