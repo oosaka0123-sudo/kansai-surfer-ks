@@ -1,0 +1,53 @@
+name: Kansai homepage daily blog link
+
+# Runs once when the patch is merged to main (and on manual dispatch): replaces
+# the homepage "ブログ記事のシステムメンテナンス中" notice with a link to /daily/.
+# Only that paragraph of /kansai/index.html changes; the original is kept as an
+# artifact and restored automatically if the live page does not verify.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'scripts/patch-home-daily-blog-link.cjs'
+      - 'scripts/publish-home-daily-blog-link.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: kansai-surfer-production-deploy
+  cancel-in-progress: false
+
+jobs:
+  homepage:
+    if: github.repository == 'oosaka0123-sudo/kansai-surfer-ks' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run tests before opening FTPS
+        run: |
+          python3 -m py_compile scripts/publish-home-daily-blog-link.py
+          node --test scripts/patch-home-daily-blog-link.test.cjs
+          python3 scripts/test_publish_home_daily_blog_link.py
+      - name: Prepare the exact homepage patch
+        env:
+          KS_FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+          KS_FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        run: python3 scripts/publish-home-daily-blog-link.py prepare
+      - name: Back up the current public homepage
+        uses: actions/upload-artifact@v4
+        with:
+          name: kansai-home-daily-link-before-${{ github.run_id }}
+          path: ${{ runner.temp }}/ks-home-daily-link/index.before.html
+          if-no-files-found: error
+          retention-days: 14
+      - name: Swap the notice for the link and verify both public routes
+        env:
+          KS_FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+          KS_FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        run: python3 scripts/publish-home-daily-blog-link.py publish
