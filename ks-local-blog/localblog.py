@@ -512,7 +512,7 @@ def _page(cfg: dict, title: str, description: str, canonical: str, body: str, ve
             '<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@400;600;800&family=Noto+Sans+JP:wght@300;400;500;700;900'
             '&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">'
             '<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">'
-            '<link rel="icon" href="/favicon.ico" type="image/x-icon"><link rel="stylesheet" href="/nami_common.css?v=1018">'
+            '<link rel="stylesheet" href="/nami_common.css?v=1018">'
             f'<link rel="stylesheet" href="/local-blog/local-blog.css?v={version}"><script src="/local-blog/local-blog.js?v={version}" defer></script>'
             '</head><body class="klb-body"><a class="skip" href="#main">本文へ</a>\n' + header + body + "\n" + footer + "</body></html>\n")
 

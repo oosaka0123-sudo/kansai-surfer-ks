@@ -204,7 +204,7 @@ def test_publish_flow():
             (out / rel).parent.mkdir(parents=True, exist_ok=True)
             (out / rel).write_bytes(data)
         refs = publish.site_refs(files)
-        ok({"nami_common.css", "img/logo-ks-white.png", "favicon.ico", "isonoura.html", "isonoura_guide.html", "blog/index.php"} <= refs,
+        ok({"nami_common.css", "img/logo-ks-white.png", "isonoura.html", "isonoura_guide.html", "blog/index.php"} <= refs,
            "the check covers the shared stylesheet, logo and linked pages: " + ", ".join(sorted(refs)[:8]))
         ok(not any(r.startswith("local-blog/") for r in refs), "blog files come with the upload")
         live = {p: b"x" for p in refs}
