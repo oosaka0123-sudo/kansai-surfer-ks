@@ -8,7 +8,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/ops/shimane-286-release-20261212'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Test and prepare exact thirteen-file patch
+      - name: Test and prepare exact twelve-file patch
         shell: bash
         run: |
           set -euo pipefail
@@ -30,20 +30,47 @@ jobs:
           W="$RUNNER_TEMP/shimane-resilience"; echo "W=$W" >> "$GITHUB_ENV"
           mkdir -p "$W"/{before,expected,after,verify}
           python3 - "$W" <<'PY'
-          import pathlib, sys, subprocess
+          import pathlib, sys, subprocess, hashlib, urllib.request
           w=pathlib.Path(sys.argv[1])
-          spots=['koura','kumura','hane','senjo','otsuka']
-          files=['shimane/unified.js','shimane/hourly/adapter.js','shimane/hourly/app.js']+['shimane/hourly/'+s+'.html' for s in spots]+['shimane-'+s+'.html' for s in spots]
-          assert len(files)==13 and len(set(files))==13
-          for p in files:
-              old=subprocess.check_output(['git','show','30842a097dba63bd1b94231020adeec18b10ea1a:'+p])
-              new=subprocess.check_output(['git','show','38a82aa7ac77671ca76c0b426430417a0c45cd28:'+p])
-              assert new==pathlib.Path(p).read_bytes() and old!=new,p
+          approved='d0e5ba59b686e085f81b5e3068c119951153bb55'
+          assert subprocess.check_output(['git','rev-parse','HEAD^'],text=True).strip()==approved
+          assert subprocess.check_output(['git','diff','--name-only',approved,'HEAD'],text=True).strip()=='.github/workflows/deploy-shimane-resilience-only.yml'
+          hashes={
+              'shimane/unified.js':'ae45591781c0d0afe15be15634bf2913fc0e6a99e79136ca8205b7f2ef451a13',
+              'shimane/hourly/adapter.js':'7dfdbe94e8e96c7e1e9981e833ca1c04024c6f5fcdf61e82eceea30ef172b713',
+              'shimane/hourly/hane.html':'57f4a1a5f9e6db4b9750c8afc3890ab2bea06bb2a485b62195d9d1c2aea5e0d1',
+              'shimane/hourly/koura.html':'4bebb88b8f6a22e501e2d129f09c0cffefc0d47bcaa8e35791ed30d2bb96a53b',
+              'shimane/hourly/kumura.html':'8e6edf29381148275e12bcc71af623f710974a3ab0ae67fa17ae692738f13fcf',
+              'shimane/hourly/otsuka.html':'9aba2867f8ee4577f4849bb3733e1e0d8a38b1c422e80f7805547dd4ec8de3c8',
+              'shimane/hourly/senjo.html':'08d787ca3a62ffa0fc2f1d1ec4b29d8fc3c84cc8c8950820c9fbfff16672f',
+              'shimane-hane.html':'48e1170c8024e221a7e966fdd5275e28cf6bbcaf996d505054ea325755d0c9d1',
+              'shimane-koura.html':'6d6a3c26b72529862be17f8e71b8dcba3fe1b13c16ffde73e79d3cf226379785',
+              'shimane-kumura.html':'2402f6c84a78f14cec5373d99d412033d87dbc896a05d84a607c25810d580ae5',
+              'shimane-otsuka.html':'8f1e7caa691c481fd431f9b5ca17f92cb36ff9324713f90ff4c7b3af414078be',
+              'shimane-senjo.html':'4aca82f801622cf914b4bba86612a48110e860573fca840c65980cdf89aa44ce',
+          }
+          assert len(hashes)==12
+          for p,digest in hashes.items():
+              req=urllib.request.Request('https://kansai.rss7.net/'+p+'?shimane286=preflight',headers={'Cache-Control':'no-cache'})
+              with urllib.request.urlopen(req,timeout=25) as r:
+                  assert r.url.split('?')[0]=='https://kansai.rss7.net/'+p
+                  old=r.read(2*1024*1024)
+              assert hashlib.sha256(old).hexdigest()==digest,p+' unexpected production baseline'
+              new=subprocess.check_output(['git','show',approved+':'+p])
+              assert new==pathlib.Path(p).read_bytes(),p
+              if p.endswith('.html'):
+                  expected_count=3 if p.startswith('shimane-') else 1
+                  assert old.count(b'20261205-3')==expected_count,p
+                  patched=old.replace(b'20261205-3',b'20261212-1')
+                  assert patched.replace(b'20261212-1',b'20261205-3')==old,p
+                  if p.startswith('shimane/hourly/'): assert patched==new,p
+                  new=patched
+              assert old!=new,p
               for folder in ('before','expected','after','verify'):
                   (w/folder/p).parent.mkdir(parents=True,exist_ok=True)
               (w/'expected'/p).write_bytes(old)
               (w/'after'/p).write_bytes(new)
-          (w/'manifest').write_text(''.join(p+'\n' for p in files))
+          (w/'manifest').write_text(''.join(p+'\n' for p in hashes))
           PY
           sudo apt-get update -qq && sudo apt-get install -y lftp
       - name: Download and validate production baseline
@@ -72,7 +99,7 @@ jobs:
           path: ${{ env.W }}/before
           if-no-files-found: error
           retention-days: 30
-      - name: Recheck, publish thirteen files, verify
+      - name: Recheck, publish twelve files, verify
         env:
           FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
           FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
@@ -89,7 +116,7 @@ jobs:
           while read -r p; do printf 'get "%s/%s" -o "%s/verify/%s"\n' "$ROOT" "$p" "$W" "$p"; done < "$W/manifest" | ftp
           while read -r p; do cmp "$W/before/$p" "$W/verify/$p"; done < "$W/manifest"
           rollback() {
-            echo '::warning::Restoring thirteen preflight files'
+            echo '::warning::Restoring twelve preflight files'
             while read -r p; do printf 'put "%s/before/%s" -o "%s/%s"\n' "$W" "$p" "$ROOT" "$p"; done < "$W/manifest" | ftp
             while read -r p; do curl -4 -fsSL --retry 2 --max-time 25 "$SITE/$p?resilience-rollback=$GITHUB_RUN_ID" -o "$W/http"; cmp "$W/before/$p" "$W/http"; done < "$W/manifest"
           }
