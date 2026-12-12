@@ -27,7 +27,7 @@ jobs:
   homepage:
     if: github.repository == 'oosaka0123-sudo/kansai-surfer-ks' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 9
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,6 +37,21 @@ jobs:
           python3 -m py_compile scripts/publish-home-daily-blog-link.py
           node --test scripts/patch-home-daily-blog-link.test.cjs
           python3 scripts/test_publish_home_daily_blog_link.py
+      - name: Wait until /daily/ is live with the site shell
+        # The daily publisher runs at :12 and :42, so the new design can take
+        # up to about 35 minutes to appear after merge. Nothing is written here.
+        shell: bash
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 24); do
+            if curl --fail --silent --max-time 15 -H 'Cache-Control: no-cache' "https://kansai.rss7.net/daily/?v=$(date +%s)" -o /tmp/daily.html \
+               && grep -q '<header class="top-bar">' /tmp/daily.html && grep -q '関西サーフ日誌' /tmp/daily.html; then
+              echo "DAILY_LIVE"; exit 0
+            fi
+            echo "Waiting for /daily/ ($i/24)"; sleep 100
+          done
+          echo "::error::/daily/ is not live with the site shell; the homepage was not changed."
+          exit 1
       - name: Prepare the exact homepage patch
         env:
           KS_FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
