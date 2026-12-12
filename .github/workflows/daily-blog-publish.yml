@@ -112,10 +112,10 @@ jobs:
           TODAY=$(TZ=Asia/Tokyo date +%F)
           # The server listing is the once-a-day record and says which days
           # already have hero.jpg. If it cannot be read, articles are still
-          # published: each day's hero.jpg is checked over HTTPS instead, no
-          # image is generated this run, and a day whose image state cannot be
-          # confirmed is left as it is on the server (see "Build pages").
-          : > "$RUNNER_TEMP/unknown-image-dates.txt"
+          # published: each day's hero.jpg is checked over HTTPS instead and no
+          # image is generated this run. A day whose image cannot be confirmed
+          # is published with the SVG; its hero.jpg is never deleted, so the
+          # next run with a readable listing shows the image again.
           if ! lftp <<LFTP_EOF > "$RUNNER_TEMP/remote-listing.txt"
           set cmd:fail-exit true
           set ftp:ssl-force true
@@ -132,13 +132,13 @@ jobs:
             for post in article-inputs/blog-posts/2*.md article-inputs/blog-posts-gpt/2*.md; do
               day=$(basename "$post" .md)
               [[ "$day" =~ ^20[0-9]{2}-[0-9]{2}-[0-9]{2}$ ]] || continue
-              grep -qx "$day" "$RUNNER_TEMP/image-dates.txt" "$RUNNER_TEMP/unknown-image-dates.txt" && continue
+              grep -qx "$day" "$RUNNER_TEMP/image-dates.txt" && continue
               code=$(curl --silent --output /dev/null --write-out '%{http_code}' --head --connect-timeout 5 \
                 --max-time 10 -H 'Cache-Control: no-cache' "https://kansai.rss7.net/daily/$day/hero.jpg" || true)
               case "$code" in
                 200) echo "$day" >> "$RUNNER_TEMP/image-dates.txt" ;;
                 404) ;;
-                *) echo "$day" >> "$RUNNER_TEMP/unknown-image-dates.txt" ;;
+                *) echo "::warning::Image of $day could not be confirmed; published with the SVG this run." ;;
               esac
             done
             exit 0
@@ -188,15 +188,6 @@ jobs:
           python3 scripts/daily_blog.py build --posts-dir article-inputs/blog-posts --gpt-dir article-inputs/blog-posts-gpt \
             --out "$OUT" --images-dir "$RUNNER_TEMP/hero-images" --image-dates "$RUNNER_TEMP/image-dates.txt"
           test -f "$OUT/index.html"
-          # Days whose image state could not be confirmed keep the pages already
-          # on the server this run, so an existing image is never replaced by SVG.
-          if [[ -s "$RUNNER_TEMP/unknown-image-dates.txt" ]]; then
-            while IFS= read -r day; do
-              [[ "$day" =~ ^20[0-9]{2}-[0-9]{2}-[0-9]{2}$ ]] || continue
-              echo "::warning::Image state of $day unknown; its pages are not re-uploaded this run."
-              rm -r -- "${OUT:?}/$day"
-            done < "$RUNNER_TEMP/unknown-image-dates.txt"
-          fi
           while IFS= read -r -d '' full; do
             rel="${full#"$OUT"/}"
             if [[ ! -f "$full" || -L "$full" ]] || [[ "$rel" != index.html && ! "$rel" =~ ^20[0-9]{2}-[0-9]{2}-[0-9]{2}/((gpt/)?index\.html|hero\.jpg|hero-attempt\.txt)$ ]]; then
