@@ -1,0 +1,80 @@
+name: Snapshot site wave data for the daily blog
+
+# The Claude writer of the daily blog cannot reach kansai.rss7.net, so this job
+# reads the site's own 9-spot data (the same /data/spot_*.json the site uses),
+# ranks the spots with the existing KS evaluation logic and commits
+# blog-waves/YYYY-MM-DD-HHMM.json to the ks-blog-research branch only.
+# It reads public data and changes nothing on the server. It does not touch the
+# existing wave-data update workflows.
+
+on:
+  schedule:
+    - cron: '15 21 * * *'   # 06:15 JST, ranked for 07:00 (morning article)
+    - cron: '40 2 * * *'    # 11:40 JST, ranked for 12:00 (fill-in run)
+  workflow_dispatch:
+    inputs:
+      rank_hour:
+        description: 'Hour (JST) to rank for, e.g. 7 or 12'
+        required: false
+        default: '7'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ks-daily-wave-snapshot
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Checkout trusted script
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Build snapshot
+        id: snap
+        shell: bash
+        env:
+          INPUT_HOUR: ${{ github.event.inputs.rank_hour }}
+          SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          set -euo pipefail
+          DATE="$(TZ=Asia/Tokyo date +%F)"
+          HOUR="${INPUT_HOUR:-7}"
+          if [[ "$SCHEDULE" == '40 2 * * *' ]]; then HOUR=12; fi
+          [[ "$HOUR" =~ ^[0-9]{1,2}$ ]] && (( HOUR <= 23 ))
+          NAME="$(printf '%s-%02d00.json' "$DATE" "$HOUR")"
+          python3 scripts/daily_wave_snapshot.py --date "$DATE" --rank-hour "$HOUR" --output "$RUNNER_TEMP/$NAME"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "date=$DATE" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout article branch
+        uses: actions/checkout@v4
+        with:
+          ref: ks-blog-research
+          path: article-branch
+
+      - name: Commit snapshot to ks-blog-research
+        shell: bash
+        working-directory: article-branch
+        env:
+          NAME: ${{ steps.snap.outputs.name }}
+        run: |
+          set -euo pipefail
+          mkdir -p blog-waves
+          cp "$RUNNER_TEMP/$NAME" "blog-waves/$NAME"
+          git config user.name "ks-daily-waves"
+          git config user.email "ks-daily-waves@users.noreply.github.com"
+          git add "blog-waves/$NAME"
+          if git diff --cached --quiet; then echo "No change."; exit 0; fi
+          git commit -q -m "サイトの波データ $NAME"
+          for i in 1 2 3; do
+            if git push origin HEAD:ks-blog-research; then echo "DAILY_WAVES_COMMITTED $NAME"; exit 0; fi
+            git pull --rebase -q origin ks-blog-research
+          done
+          exit 1
