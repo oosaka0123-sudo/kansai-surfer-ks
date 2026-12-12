@@ -99,6 +99,21 @@ class BuildTest(unittest.TestCase):
         with self.assertRaises(db.PostError):
             db.build(FIX / "claude", bad, pathlib.Path(tempfile.mkdtemp()))
 
+    def test_site_shell_and_navy_palette(self):
+        out, _ = self.build()
+        for rel in ("index.html", "2026-12-11/index.html", "2026-12-11/gpt/index.html"):
+            page = (out / rel).read_text(encoding="utf-8")
+            self.assertIn('<header class="top-bar">', page)
+            self.assertIn("<footer>", page)
+            self.assertIn('href="/nami_common.css', page)
+            self.assertIn('id="mobileMenu"', page)
+            self.assertNotIn("#f6f4ef", page)
+            self.assertNotIn("background:#fff", page)
+            self.assertNotIn("<?", page)
+        index = (out / "index.html").read_text(encoding="utf-8")
+        self.assertIn("LATEST", index)
+        self.assertIn('href="/daily/2026-12-11/"', index)
+
     def test_escapes_text(self):
         html_out = db.render_body("## A&B\n- x & y\n段落 & 文")
         self.assertIn("A&amp;B", html_out)

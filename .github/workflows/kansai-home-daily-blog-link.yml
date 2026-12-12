@@ -1,0 +1,71 @@
+name: Kansai homepage daily blog link
+
+# Runs once when the patch is merged to main (and on manual dispatch). It first
+# checks that https://kansai.rss7.net/daily/ is live with the site shell, then
+# replaces
+# the homepage "ブログ記事のシステムメンテナンス中" notice with a link to /daily/.
+# Only that paragraph of /kansai/index.html changes; the original is kept as an
+# artifact before any write, and is restored automatically (and the restore
+# checked over FTPS and HTTPS) if the live page does not verify.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'scripts/patch-home-daily-blog-link.cjs'
+      - 'scripts/publish-home-daily-blog-link.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: kansai-surfer-production-deploy
+  cancel-in-progress: false
+
+jobs:
+  homepage:
+    if: github.repository == 'oosaka0123-sudo/kansai-surfer-ks' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run tests before opening FTPS
+        run: |
+          python3 -m py_compile scripts/publish-home-daily-blog-link.py
+          node --test scripts/patch-home-daily-blog-link.test.cjs
+          python3 scripts/test_publish_home_daily_blog_link.py
+      - name: Wait until /daily/ is live with the site shell
+        # The daily publisher runs at :12 and :42, so the new design can take
+        # up to about 35 minutes to appear after merge. Nothing is written here.
+        shell: bash
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 24); do
+            if curl --fail --silent --max-time 15 -H 'Cache-Control: no-cache' "https://kansai.rss7.net/daily/?v=$(date +%s)" -o /tmp/daily.html \
+               && grep -q '<header class="top-bar">' /tmp/daily.html && grep -q '関西サーフ日誌' /tmp/daily.html; then
+              echo "DAILY_LIVE"; exit 0
+            fi
+            echo "Waiting for /daily/ ($i/24)"; sleep 100
+          done
+          echo "::error::/daily/ is not live with the site shell; the homepage was not changed."
+          exit 1
+      - name: Prepare the exact homepage patch
+        env:
+          KS_FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+          KS_FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        run: python3 scripts/publish-home-daily-blog-link.py prepare
+      - name: Back up the current public homepage
+        uses: actions/upload-artifact@v4
+        with:
+          name: kansai-home-daily-link-before-${{ github.run_id }}
+          path: ${{ runner.temp }}/ks-home-daily-link/index.before.html
+          if-no-files-found: error
+          retention-days: 14
+      - name: Swap the notice for the link and verify both public routes
+        env:
+          KS_FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+          KS_FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        run: python3 scripts/publish-home-daily-blog-link.py publish

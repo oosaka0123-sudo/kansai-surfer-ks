@@ -130,15 +130,33 @@ def render_body(body: str) -> str:
     return "\n".join(out)
 
 
+SHELL_DIR = pathlib.Path(__file__).resolve().parent / "ks_shell"
+FONTS = ("https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@400;600;800"
+         "&family=Noto+Sans+JP:wght@300;400;500;700;900&family=JetBrains+Mono:wght@400;500&display=swap")
+# Same values as the site's palette; /nami_common.css (loaded after) wins when it defines them.
+FALLBACK = (":root{--ink:#0b1d2a;--ink-deep:#061220;--cream:#f2ead9;--cream-soft:#e8dcc4;--coral:#e55234;"
+            "--coral-soft:#f28060;--teal:#2d6470;--teal-pale:#88b1b6;--line:rgba(242,234,217,0.13)}"
+            "body{margin:0;background:var(--ink);color:var(--cream);font-family:'Noto Sans JP',sans-serif}")
+# Article body only; header, footer and the navy palette come from the site's /nami_common.css.
 STYLE = (
-    "body{margin:0;background:#f6f4ef;color:#13222f;font-family:system-ui,-apple-system,'Hiragino Sans','Noto Sans JP',sans-serif;line-height:1.85}"
-    "header{background:#0a1520;color:#fff;padding:14px 20px}header a{color:#fff;text-decoration:none;font-weight:700}"
-    "main{max-width:760px;margin:0 auto;padding:24px 20px 48px}h1{font-size:1.6rem;line-height:1.4;margin:.2em 0 .4em}"
-    "h2{font-size:1.15rem;border-left:4px solid #0f6c8c;padding-left:10px;margin-top:2em}.meta{color:#55626d;font-size:.9rem}"
-    "ul{padding-left:1.3em}li{margin:.3em 0}.note{margin-top:2.5em;padding:12px 14px;background:#e8eef1;border-radius:6px;font-size:.88rem}"
-    ".tag{display:inline-block;font-size:.75rem;background:#0f6c8c;color:#fff;border-radius:4px;padding:0 6px;margin-right:4px}"
-    "nav{margin-top:2em;font-size:.95rem}nav a{color:#0f6c8c}.list li{margin:.8em 0}.list a{color:#0f6c8c;font-weight:600}"
+    ".skip{position:absolute;left:-9999px}.skip:focus{left:1rem;top:1rem;z-index:1001;background:var(--cream);color:var(--ink);padding:12px}"
+    ".sns-buttons{display:flex;gap:12px;align-items:center;margin-right:8px}.sns-buttons a{color:#fff;font-size:22px;opacity:.85;text-decoration:none}"
+    "#main{max-width:820px;margin:0 auto;padding:clamp(28px,5vw,56px) clamp(18px,5vw,40px) 64px;color:var(--cream);line-height:1.9}"
+    "#main .eyebrow{font-family:'JetBrains Mono',monospace;font-size:.72rem;letter-spacing:.14em;color:var(--coral-soft);margin:0 0 10px}"
+    "#main h1{font-family:'Shippori Mincho B1',serif;font-size:clamp(1.5rem,4vw,2.2rem);line-height:1.45;margin:.1em 0 .5em}"
+    "#main h2{font-family:'Shippori Mincho B1',serif;font-size:1.25rem;border-left:3px solid var(--coral-soft);padding-left:12px;margin:2.2em 0 .8em}"
+    "#main .meta{color:var(--cream-soft);font-size:.85rem}#main p{margin:0 0 1.1em}#main a{color:var(--teal-pale)}"
+    "#main ul{padding-left:1.3em}#main li{margin:.35em 0}"
+    "#main .note{margin-top:2.6em;padding:14px 16px;border:1px solid var(--line);background:var(--ink-deep);font-size:.85rem;color:var(--cream-soft)}"
+    "#main .tag{display:inline-block;font-size:.7rem;font-weight:700;background:var(--coral-soft);color:var(--ink-deep);padding:1px 7px;margin-right:6px}"
+    "#main nav.post-nav{margin-top:2em;font-size:.92rem;display:flex;flex-wrap:wrap;gap:8px 18px}"
+    "#main .list{list-style:none;padding:0}#main .list li{border-top:1px solid var(--line);padding:12px 0;margin:0}"
 )
+
+
+def shell(name: str) -> str:
+    text = (SHELL_DIR / name).read_text(encoding="utf-8")
+    return text.split("-->\n", 1)[1] if text.startswith("<!--") else text
 
 
 def page(title: str, description: str, canonical: str, inner: str) -> str:
@@ -149,9 +167,15 @@ def page(title: str, description: str, canonical: str, inner: str) -> str:
         f"<title>{t}</title><meta name=\"description\" content=\"{d}\"><link rel=\"canonical\" href=\"{c}\">"
         f"<meta property=\"og:title\" content=\"{t}\"><meta property=\"og:description\" content=\"{d}\">"
         f"<meta property=\"og:url\" content=\"{c}\"><meta property=\"og:type\" content=\"article\">"
-        "<meta name=\"theme-color\" content=\"#0a1520\">"
-        f"<style>{STYLE}</style></head><body>"
-        f"<header><a href=\"{SITE}/\">{SITE_NAME}</a></header><main>{inner}</main></body></html>\n"
+        "<meta name=\"theme-color\" content=\"#0b1d2a\">"
+        "<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\"><link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>"
+        f"<link href=\"{html.escape(FONTS)}\" rel=\"stylesheet\">"
+        "<link rel=\"stylesheet\" href=\"https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css\">"
+        "<link rel=\"icon\" href=\"/favicon.ico\" type=\"image/x-icon\">"
+        f"<style>{FALLBACK}</style>"
+        "<link rel=\"stylesheet\" href=\"/nami_common.css?v=1018\">"
+        f"<style>{STYLE}</style></head><body><a class=\"skip\" href=\"#main\">本文へ</a>\n"
+        f"{shell('header.html')}<main id=\"main\">{inner}</main>\n{shell('footer.html')}</body></html>\n"
     )
 
 
@@ -183,9 +207,9 @@ def render_post(post: dict, version: str, other: dict | None) -> str:
         links.insert(0, f"<a href=\"{post_path(post['date'], other['version'])}\">同じ日の{VERSIONS[other['version']]}を読む</a>")
     links.append(f"<a href=\"{SITE}/\">トップページ</a>")
     inner = (
-        f"<p class=\"meta\">{meta}</p><h1>{html.escape(post['title'])}</h1>"
+        f"<p class=\"eyebrow\">KANSAI SURF DIARY</p><p class=\"meta\">{meta}</p><h1>{html.escape(post['title'])}</h1>"
         f"{render_body(post['body'])}<p class=\"note\">{html.escape(NOTE)}</p>"
-        f"<nav>{'｜'.join(links)}</nav>"
+        f"<nav class=\"post-nav\">{'｜'.join(links)}</nav>"
     )
     return page(f"{post['title']}｜{BLOG_NAME}｜{SITE_NAME}", summary(post),
                 f"{SITE}{post_path(post['date'], version)}", inner)
@@ -199,9 +223,17 @@ def render_index(days: dict[str, dict[str, dict]]) -> str:
             for v in VERSIONS if v in days[day]
         )
         rows.append(f"<section><h2>{jp_date(dt.date.fromisoformat(day))}</h2><ul class=\"list\">{items}</ul></section>")
-    inner = (f"<h1>{BLOG_NAME}</h1><p>関西の波と天気、サーフィンのニュースを毎朝まとめています。"
+    newest = max(days)
+    lead_version = "claude" if "claude" in days[newest] else next(iter(days[newest]))
+    lead = days[newest][lead_version]
+    featured = (
+        f"<div class=\"note\" style=\"margin-top:1.4em\"><p class=\"eyebrow\">LATEST｜{jp_date(dt.date.fromisoformat(newest))}</p>"
+        f"<p style=\"font-size:1.15rem;color:var(--cream);margin:0 0 .4em\"><a href=\"{post_path(newest, lead_version)}\">{html.escape(lead['title'])}</a></p>"
+        f"<p style=\"margin:0\">{html.escape(summary(lead))}</p></div>"
+    )
+    inner = (f"<p class=\"eyebrow\">KANSAI SURF DIARY</p><h1>{BLOG_NAME}</h1><p>関西の波と天気、サーフィンのニュースを毎朝まとめています。"
              "同じ朝の記事を、Claude版とGPT版の2本で書いています。</p>"
-             f"{''.join(rows)}<p class=\"note\">{html.escape(NOTE)}</p>")
+             f"{featured}{''.join(rows)}<p class=\"note\">{html.escape(NOTE)}</p>")
     return page(f"{BLOG_NAME}｜{SITE_NAME}", "関西の波と天気、サーフィンのニュースを毎朝まとめた日誌です。",
                 f"{SITE}{BASE_PATH}", inner)
 
