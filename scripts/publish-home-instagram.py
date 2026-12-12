@@ -90,7 +90,7 @@ def validate(original, updated):
     old_stop = original.index(end, old_start)
     need(original[:old_start] == updated[:start] and original[old_stop:] == updated[stop:], "Unrelated homepage bytes changed")
     need(section.count(b'id="ks-home-instagram"') == 1 and section.count(b"</section>") == 1, "Unexpected section structure")
-    need(b"/data/ks-instagram-latest.json" in section and b"ks-instagram-in-view" in section, "Missing freshness or overlap guard")
+    need(b"/data/ks-instagram-latest.json" in section and b"ks-instagram-in-view" not in section, "Missing freshness guard or unexpected LINE change")
     need(b"<iframe " not in section and b"www.instagram.com/p/Dgqm3JmHwat" not in section, "Static stale embed is forbidden")
     need(b'https://www.instagram.com/kansaisurfer.ks/' in section, "Missing official fallback link")
 
