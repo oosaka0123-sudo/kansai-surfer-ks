@@ -48,7 +48,16 @@ async function main(){
   assert.deepEqual(resilience,{unchanged:true,advanced:true,stale:true,expired:true,recovered:true});console.log('RESILIENCE_OK '+JSON.stringify(resilience));
   const retained=await evalJS("(async()=>{const f=document.querySelector('#shimane-hourly').contentWindow;const before=f.KANTO_FORECAST_DATA.tide.days.length;window.ksTideOutage=true;await f.ksRefreshHourlyForecast();const p=f.KANTO_FORECAST_DATA;window.ksTideOutage=false;return {before,after:p.tide.days.length,status:p.tide.status,clock:document.getElementById('clockTag').textContent}})()");
   assert.ok(retained.before>=365);assert.equal(retained.after,retained.before);assert.equal(retained.status,'ok');assert.match(retained.clock,/^JST \d{2}:\d{2}$/);console.log('TIDE_CACHE_OK '+JSON.stringify(retained));
+  // A fresh page must retain a recent, explicitly stale model during a failed reload.
+  await send('Page.navigate',{url:url+'/'+spots[0].page});
+  let savedReady=false;for(let i=0;i<100;i++){savedReady=await evalJS("document.querySelectorAll('#ks10-body tr').length===10&&document.getElementById('lastUpdate').textContent.includes('取得 ')").catch(()=>false);if(savedReady)break;await pause(150)}
+  assert.ok(savedReady,'seed model cache');
+  await send('Page.navigate',{url:url+'/'+spots[0].page+'?scenario=all-off'});
+  let savedStale=false;for(let i=0;i<100;i++){savedStale=await evalJS("(()=>{const p=document.querySelector('#shimane-hourly')?.contentWindow?.KANTO_FORECAST_DATA;return p?.stale_sources?.length===2&&p.hourly.filter(h=>Number.isFinite(h.wave_height_m)).length===72&&document.getElementById('lastUpdate').textContent.includes('前回データ')})()").catch(()=>false);if(savedStale)break;await pause(150)}
+  assert.ok(savedStale,'reload retains recent model with original timestamp');console.log('RELOAD_STALE_OK');
+  // Independently exercise uncached outages.
   for(const scenario of ['wind-off','all-off','partial','tide-off']){
+   await evalJS("Object.keys(localStorage).filter(k=>k.startsWith('ks-shimane-model-v1:')).forEach(k=>localStorage.removeItem(k))");
    await send('Page.navigate',{url:url+'/'+spots[0].page+'?scenario='+scenario});
    let ready=false;for(let i=0;i<100;i++){ready=await evalJS("(()=>{const f=document.querySelector('#shimane-hourly')?.contentDocument;const p=f?.defaultView?.KANTO_FORECAST_DATA;return document.querySelectorAll('#ks10-body tr').length===10&&!!p?.tide&&!p.pending_sources.length})()").catch(()=>false);if(ready)break;await pause(150)}
    assert.ok(ready,scenario+' readiness');

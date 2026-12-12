@@ -13,6 +13,10 @@ LIVE = subprocess.run(
     input=BASE.encode(), capture_output=True, check=True, cwd=HERE.parent).stdout
 
 
+DAILY = ('<header class="top-bar"></header><main><h1>関西サーフ日誌</h1>'
+         '<a href="/daily/2026-12-12/">x</a></main><footer></footer>').encode()
+
+
 class LinkRelease(unittest.TestCase):
     def setUp(self):
         td = tempfile.TemporaryDirectory()
@@ -24,6 +28,7 @@ class LinkRelease(unittest.TestCase):
         self.main = runpy.run_path(str(HERE / "publish-home-daily-blog-link.py"))["main"]
         scope = self.main.__globals__
         self.state, self.uploads, self.fail_https = LIVE, [], False
+        self.daily = DAILY
         ftp = Mock()
         ftp.__enter__ = Mock(return_value=ftp)
         ftp.__exit__ = Mock(return_value=False)
@@ -33,7 +38,7 @@ class LinkRelease(unittest.TestCase):
             self.uploads.append(stage)
             self.state = new
         scope.update(connect=lambda: ftp, read_file=lambda conn, path: self.state,
-                     public=lambda path: LIVE if self.fail_https else self.state,
+                     public=lambda path: self.daily if path == "/daily/" else (LIVE if self.fail_https else self.state),
                      replace=replace, stage_id=lambda: ".test")
         sleep = patch.object(scope["time"], "sleep")
         sleep.start()
@@ -64,6 +69,33 @@ class LinkRelease(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.main("publish")
         self.assertEqual(self.uploads, [".test", ".test.rollback"])
+        self.assertEqual(self.state, LIVE)
+
+    def test_daily_not_live_blocks_before_upload(self):
+        self.daily = b"<html>old white page</html>"
+        with self.assertRaises(RuntimeError):
+            self.main("prepare")
+        self.assertEqual(self.uploads, [])
+        self.assertEqual(self.state, LIVE)
+
+    def test_publish_refuses_without_confirmed_backup(self):
+        self.main("prepare")
+        (Path(os.environ["RUNNER_TEMP"]) / "ks-home-daily-link" / "backup.ok").unlink()
+        with self.assertRaises(RuntimeError):
+            self.main("publish")
+        self.assertEqual(self.uploads, [])
+
+    def test_rollback_is_checked_over_https(self):
+        self.main("prepare")
+        # After the first upload HTTPS serves something else, before and after the FTPS rollback.
+        def public(path):
+            if path == "/daily/":
+                return self.daily
+            return b"stale" if self.uploads else self.state
+        self.main.__globals__["public"] = public
+        with self.assertRaises(RuntimeError) as ctx:
+            self.main("publish")
+        self.assertIn("HTTPS", str(ctx.exception))
         self.assertEqual(self.state, LIVE)
 
     def test_changed_notice_blocks_before_upload(self):
