@@ -1,6 +1,6 @@
 import datetime as dt
 import unittest
-from scripts.instagram_latest import collect, select, Failure
+from scripts.instagram_latest import collect, select, check_refresh, Failure
 NOW=dt.datetime(2026,12,12,tzinfo=dt.timezone.utc)
 def row(code,time):
     return {"permalink":"https://www.instagram.com/p/"+code+"/","timestamp":time}
@@ -26,4 +26,8 @@ class InstagramTests(unittest.TestCase):
             if path=="me":return {"id":"123","username":"kansaisurfer.ks"}
             return {"data":[OLD],"paging":{"next":"ignored","cursors":{"after":"cursor"}}}
         with self.assertRaises(Failure):collect(get,lambda:NOW)
+    def test_refresh(self):
+        self.assertEqual(check_refresh("tok",{"access_token":"tok","token_type":"bearer","expires_in":5184000}),60)
+        for out in (None,{},{"access_token":"other","expires_in":5184000},{"access_token":"tok","expires_in":10},{"access_token":"tok","expires_in":True},{"access_token":"tok"}):
+            with self.assertRaises(Failure):check_refresh("tok",out)
 if __name__=="__main__":unittest.main()
