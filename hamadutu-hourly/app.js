@@ -233,13 +233,15 @@ function renderFixedWaveWind(slots,selected,compact){
   let axis=wrap.querySelector("[data-fixed-wave-wind-axis]");
   if(!axis){
     axis=add(wrap,"svg",{"data-fixed-wave-wind-axis":"","aria-hidden":"true",preserveAspectRatio:"none"});
-    Object.assign(axis.style,{position:"absolute",top:"0",left:"0",height:"100%",pointerEvents:"none",zIndex:"1",display:"block"});
+    Object.assign(axis.style,{position:"absolute",top:"0",left:"0",pointerEvents:"none",zIndex:"1",display:"block"});
     const original=chart.getAttribute("aria-label")||"波高と風速";
     chart.setAttribute("aria-label",original+"。波高0〜3m、風速0〜15m/s。赤い棒は3m超過");
   }
   axis.replaceChildren();
   axis.setAttribute("viewBox","0 0 "+label+" "+height);
   axis.style.width=label+"px";
+  // Match the SVG drawing surface; the wrapper border can reduce its percentage height.
+  axis.style.height=(chart.getBoundingClientRect().height||height)+"px";
   add(axis,"rect",{width:label,height,fill:"#082331"});
   add(axis,"line",{x1:label-1,x2:label-1,y1:top,y2:bottom,stroke:"#8fb5c4",opacity:".4"});
   const tick=(str,xt,yt,fill,size)=>add(axis,"text",{x:xt,y:yt,"text-anchor":"middle","dominant-baseline":"middle","font-size":size,fill,"font-family":"system-ui,sans-serif"},str);

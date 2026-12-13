@@ -76,6 +76,13 @@ const browserAssertions = "(" + async function () {
     const raw=all("[data-grid] .value").map(x=>x.textContent);
     for(const v of ["3.137","16.271","5.0","--"])ok(raw.includes(v),"readout "+v);
     const fixedLeft=q(a).getBoundingClientRect().left;
+    const screenY=(el,y)=>new DOMPoint(0,Number(y)).matrixTransform(el.getScreenCTM()).y;
+    const gridLines=all('[data-chart] line[stroke-dasharray="3 5"]');
+    for(const tickY of all(a+" text").slice(2)){
+      const val=tickY.getAttribute("y"), plotY=gridLines.find(el=>el.getAttribute("y1")===val);
+      ok(plotY,"missing grid line for "+tickY.textContent);
+      ok(Math.abs(screenY(tickY,val)-screenY(plotY,val))<.1,"axis/grid Y offset "+[screenY(tickY,val),screenY(plotY,val),q(a).getBoundingClientRect().height,q('[data-chart]').getBoundingClientRect().height].join(","));
+    }
     q(sc).scrollLeft=120;
     q(sc).dispatchEvent(new Event("scroll"));
     await delay();
@@ -96,7 +103,12 @@ const browserAssertions = "(" + async function () {
     eq(all("[data-wave-value],[data-wind-value]").length,0);
     eq(tick().slice(-2),["3.0","15"]);
     eq(q(a).getBoundingClientRect().left,fixedLeft);
-    ok(!q("[data-chart-empty]").hidden,"missing state hidden");
+    const empty=q("[data-chart-empty]");
+    ok(!empty.hidden&&getComputedStyle(empty).display!=="none","missing state hidden");
+    const range=document.createRange(); range.selectNodeContents(empty);
+    const er=range.getBoundingClientRect(),ar=q(a).getBoundingClientRect(),wr=empty.getBoundingClientRect();
+    ok(er.width>0&&er.left>=ar.right&&er.right<=wr.right,"empty text overlaps axis or is clipped");
+    ok(Math.abs((er.left+er.right)/2-(wr.left+wr.right)/2)<1,"empty text not centered");
     parent.postMessage("PASS width="+innerWidth,"*");
   } catch (e) { parent.postMessage("FAIL: "+e.stack,"*"); }
 } + ")();";
