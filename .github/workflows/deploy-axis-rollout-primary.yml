@@ -1,0 +1,61 @@
+name: Guarded axis rollout Kansai 8 and Shimanto 5
+on:
+  pull_request:
+    paths:
+      - 'axis-rollout/primary.json'
+      - 'axis-rollout/primary-release.py'
+      - '.github/workflows/deploy-axis-rollout-primary.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('axis-check-{0}', github.event.pull_request.number) || 'kansai-surfer-production-deploy' }}
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          python3 axis-rollout/primary-release.py check
+          python3 -m py_compile axis-rollout/primary-release.py
+          node --check hakuto-hourly/app.js
+          node --check hakuto-hourly/adapter.js
+          node --check hamadutu-hourly/app.js
+          node --check hamadutu-hourly/adapter.js
+          node --check ikumi-hourly/app.js
+          node --check ikumi-hourly/adapter.js
+          node --check irago-hourly/app.js
+          node --check irago-hourly/adapter.js
+          node --check komatsu-hourly/app.js
+          node --check komatsu-hourly/adapter.js
+          node --check kounohama-hourly/app.js
+          node --check kounohama-hourly/adapter.js
+          node --check shizunami-hourly/app.js
+          node --check shizunami-hourly/adapter.js
+          node --check takahama-hourly/app.js
+          node --check takahama-hourly/adapter.js
+          node --check shimanto/hourly/app.js
+          node --check shimanto/hourly/adapter.js
+          node --check shimanto/hourly/irino-shared-adapter-20261205.js
+  publish:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+      FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 axis-rollout/primary-release.py backup
+      - uses: actions/upload-artifact@v4
+        with:
+          name: axis-primary-before
+          path: ${{ runner.temp }}/axis-primary
+          retention-days: 14
+      - run: python3 axis-rollout/primary-release.py publish
