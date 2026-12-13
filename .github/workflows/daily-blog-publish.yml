@@ -123,6 +123,7 @@ jobs:
           set ftp:ssl-protect-data true
           set ftp:passive-mode true
           open -u "$FTP_USERNAME","$FTP_PASSWORD" "$FTP_HOST"
+          # Lolipop answers 550 when the folder already exists; only this line may fail.
           set cmd:fail-exit false
           mkdir -p "$REMOTE_DIR"
           set cmd:fail-exit true
