@@ -6,6 +6,8 @@ on:
       - scripts/publish-home-instagram.py
       - .github/workflows/kansai-home-instagram-only.yml
       - scripts/instagram_latest.py
+      - scripts/publish_instagram_cache.py
+      - .github/workflows/kansai-instagram-cache-only.yml
       - tests/test_instagram_latest.py
   workflow_dispatch:
     inputs:
@@ -28,7 +30,7 @@ jobs:
           persist-credentials: false
       - run: |
           node scripts/patch-home-instagram.cjs --self-test
-          python3 -m py_compile scripts/publish-home-instagram.py
+          python3 -m py_compile scripts/publish-home-instagram.py scripts/publish_instagram_cache.py scripts/instagram_latest.py
           python3 -m unittest discover -s tests -p test_instagram_latest.py
   homepage:
     needs: regression
@@ -46,7 +48,7 @@ jobs:
           persist-credentials: false
       - name: Check tools and patch tests
         run: |
-          python3 -m py_compile scripts/publish-home-instagram.py
+          python3 -m py_compile scripts/publish-home-instagram.py scripts/publish_instagram_cache.py scripts/instagram_latest.py
           node --check scripts/patch-home-instagram.cjs
       - name: Read, verify, and prepare the one-file candidate
         env:
