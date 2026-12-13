@@ -165,9 +165,9 @@ function renderCompactGrid(){
   }
   const rows=[
     {label:"時刻",unit:"",html:s=>escapeHtml(fmtTime(s))},
-    {label:"波高",unit:"m",html:s=>escapeHtml(chartWave(s)?.label??"--")},
+    {label:"波高",unit:"m",html:s=>escapeHtml(chartWave(s)?.value.toFixed(1)??"--")},
     {label:"周期",unit:"秒",html:s=>escapeHtml(period(s).main)},
-    {label:"風速",unit:"m/s",html:s=>escapeHtml(chartWind(s)?.label??"--")},
+    {label:"風速",unit:"m/s",html:s=>escapeHtml(chartWind(s)?.value.toFixed(1)??"--")},
     {label:"風向",unit:"",html:s=>compactArrow(s.wind_direction_label??s.wind?.direction_label)},
 
   ];
@@ -287,7 +287,7 @@ function renderFixedWaveWind(slots,selected,compact){
     const dot=draw("circle",{cx:x(i),cy:y(sample.value,WIND_CAP_MS),r:i===selected?4:2,fill:sample.value>WIND_CAP_MS?OVER_WIND_COLOR:"#f67a3a",stroke:i===selected?"#fff":"none","stroke-width":1.5,"data-wind-value":sample.label});
     add(dot,"title",{},sample.label+"m/s");
     if(compact&&i===selected)
-      draw("text",{x:x(i),y:Math.max(38,y(sample.value,WIND_CAP_MS)-10),"text-anchor":"middle","font-size":11,"font-weight":"bold",fill:sample.value>WIND_CAP_MS?OVER_WIND_COLOR:"#fcebcf","pointer-events":"none"},sample.label+"m/s");
+      draw("text",{x:x(i),y:Math.max(38,y(sample.value,WIND_CAP_MS)-10),"text-anchor":"middle","font-size":11,"font-weight":"bold",fill:sample.value>WIND_CAP_MS?OVER_WIND_COLOR:"#fcebcf","pointer-events":"none"},sample.value.toFixed(1)+"m/s");
   });
 }
 
