@@ -9,6 +9,7 @@ on:
       - scripts/publish_instagram_cache.py
       - .github/workflows/kansai-instagram-cache-only.yml
       - tests/test_instagram_latest.py
+      - tests/test_instagram_cache.py
   workflow_dispatch:
     inputs:
       expected_sha:
@@ -31,7 +32,7 @@ jobs:
       - run: |
           node scripts/patch-home-instagram.cjs --self-test
           python3 -m py_compile scripts/publish-home-instagram.py scripts/publish_instagram_cache.py scripts/instagram_latest.py
-          python3 -m unittest discover -s tests -p test_instagram_latest.py
+          python3 -m unittest discover -s tests -p 'test_instagram*.py'
   homepage:
     needs: regression
     concurrency:
