@@ -85,16 +85,15 @@ def validate(original, updated):
     start = updated.index(marker)
     stop = updated.index(end, start)
     section = updated[start:stop]
-    if marker in original:
-        old = "src=\"https://www.instagram.com/kansaisurfer.ks/embed/\" title=\"関西サーファー公式Instagramの最新投稿\"\n      width=\"540\" height=\"440\" loading=\"lazy\" style=\"display:block;width:100%;height:clamp(400px,calc(75vw + 150px),600px);".encode("utf-8")
-        new = "src=\"https://www.instagram.com/p/Dgqm3JmHwat/embed/\" title=\"関西サーファー公式Instagramの投稿\"\n      width=\"540\" height=\"660\" loading=\"lazy\" style=\"display:block;width:100%;height:clamp(580px,calc(112.5vw + 220px),900px);".encode("utf-8")
-        need(original.count(old) == 1 and section.count(new) == 1, "Unexpected single post edit")
-        need(original.replace(old, new, 1) == updated, "Unrelated homepage bytes changed")
-    else:
-        need(updated[:start] + updated[stop:] == original, "Unrelated homepage bytes changed")
-    need(section.count(b"<iframe ") == 1 and section.count(b"</section>") == 1, "Unexpected section structure")
-    need(b'https://www.instagram.com/p/Dgqm3JmHwat/embed/' in section and b'loading="lazy"' in section, "Missing verified single post embed or lazy loading")
-    need(b'id="ks-home-instagram"' in section, "Missing expected Instagram section")
+    need(marker in original, "Existing Instagram block required")
+    old_start = original.index(marker)
+    old_stop = original.index(end, old_start)
+    need(original[:old_start] == updated[:start] and original[old_stop:] == updated[stop:], "Unrelated homepage bytes changed")
+    need(section.count(b'id="ks-home-instagram"') == 1 and section.count(b"</section>") == 1, "Unexpected section structure")
+    need(b"/data/ks-instagram-latest.json" in section and b"ks-instagram-in-view" not in section, "Missing freshness guard or unexpected LINE change")
+    need(b"<iframe " not in section and b"www.instagram.com/p/Dgqm3JmHwat" not in section, "Static stale embed is forbidden")
+    need(b'https://www.instagram.com/kansaisurfer.ks/' in section, "Missing official fallback link")
+
 
 def main(mode):
     expected = os.environ["EXPECTED_SHA"]
