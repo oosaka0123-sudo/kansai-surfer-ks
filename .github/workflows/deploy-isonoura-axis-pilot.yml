@@ -1,0 +1,64 @@
+name: Guarded Isonoura fixed axis pilot
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: kansai-surfer-production-deploy
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+      FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate and install FTPS client
+        run: |
+          node --check isonoura-hourly/app.js
+          sudo apt-get update -qq && sudo apt-get install -y lftp
+      - name: Backup and compare production
+        run: |
+          set -euo pipefail
+          test -n "$FTP_USER" && test -n "$FTP_PASS"
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          echo "::add-mask::$encoded"
+          echo "FTP_ENCODED=$encoded" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/isonoura-axis"
+          cd "$RUNNER_TEMP/isonoura-axis"
+          lftp -c "set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set net:timeout 20; set net:max-retries 2; open --env-password ftp://$encoded@ftp.lolipop.jp; get /kansai/isonoura-hourly/app.js -o before.js"
+          echo '07d9b109b7524502e14029aa7db7dc15342539f2a98c598151ccc0fdf41c38a9  before.js' | sha256sum -c -
+          curl -fsSL --max-time 25 "https://kansai.rss7.net/isonoura-hourly/app.js?before=$GITHUB_RUN_ID" -o http.js
+          cmp before.js http.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: isonoura-axis-before
+          path: ${{ runner.temp }}/isonoura-axis/before.js
+          retention-days: 14
+      - name: Publish exactly one file and verify or restore
+        run: |
+          set -euo pipefail
+          export LFTP_PASSWORD="$FTP_PASS"
+          stage="$RUNNER_TEMP/isonoura-axis"
+          candidate="$GITHUB_WORKSPACE/isonoura-hourly/app.js"
+          ftp() {
+            lftp -c "set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set net:timeout 20; set net:max-retries 2; open --env-password ftp://$FTP_ENCODED@ftp.lolipop.jp; $1"
+          }
+          target=/kansai/isonoura-hourly/app.js
+          ftp "get $target -o $stage/recheck.js"
+          cmp "$stage/before.js" "$stage/recheck.js"
+          if ftp "put $candidate -o $target" && ftp "get $target -o $stage/readback.js" && cmp "$candidate" "$stage/readback.js" && curl -fsSL --retry 2 --max-time 25 "https://kansai.rss7.net/isonoura-hourly/app.js?axis=$GITHUB_RUN_ID" -o "$stage/http.js" && cmp "$candidate" "$stage/http.js"; then
+            echo 'VERIFIED: Isonoura app.js only'
+          else
+            ftp "put $stage/before.js -o $target"
+            ftp "get $target -o $stage/restored.js"
+            cmp "$stage/before.js" "$stage/restored.js"
+            echo 'Restored original file'
+            exit 1
+          fi
