@@ -160,15 +160,14 @@ function renderCompactGrid(){
   });
   if(!slots.length){
     grid.innerHTML='<div class="compact-no-data">この日の時間別予報は未取得です</div>';
-    chart.replaceChildren();chartEmpty.hidden=false;chartEmpty.textContent="この日のデータはありません";
-    if(chartInner)chartInner.style.width="100%";
+    renderCompactChart([],selected);chartEmpty.hidden=false;chartEmpty.textContent="この日のデータはありません";
     state.textContent=connectionLabel();renderCompactExtras([],selected);return;
   }
   const rows=[
     {label:"時刻",unit:"",html:s=>escapeHtml(fmtTime(s))},
-    {label:"波高",unit:"m",html:s=>escapeHtml(wave(s).main)},
+    {label:"波高",unit:"m",html:s=>escapeHtml(chartWave(s)?.label??"--")},
     {label:"周期",unit:"秒",html:s=>escapeHtml(period(s).main)},
-    {label:"風速",unit:"m/s",html:s=>escapeHtml(wind(s).main)},
+    {label:"風速",unit:"m/s",html:s=>escapeHtml(chartWind(s)?.label??"--")},
     {label:"風向",unit:"",html:s=>compactArrow(s.wind_direction_label??s.wind?.direction_label)},
 
   ];
@@ -187,55 +186,99 @@ function renderCompactGrid(){
   const targetLeft=compactPreserveScroll?prevLeft:first ? (compactDay===0 ? Math.max(0,(selected-2)*getColWidth()) : 0) : prevLeft;
   requestAnimationFrame(()=>syncCompactScroll(targetLeft));
 }
-function renderCompactChart(slots,selected){
-  const ns="http://www.w3.org/2000/svg";chart.replaceChildren();
-  const waves=slots.map(s=>numeric(s.wave_height_m??s.model_wave_height_m??s.wave?.height_m));
-  const winds=slots.map(s=>numeric(s.wind_speed_ms??s.wind?.speed_ms));
-  const hasWave=waves.some(Number.isFinite),hasWind=winds.some(Number.isFinite);
-  chartEmpty.hidden=hasWave||hasWind;
-  const col=getColWidth(),label=getLabelWidth(),width=Math.max(label+slots.length*col,(chartScroll?.clientWidth||320)),height=190,top=42,bottom=184,usable=bottom-top;
+// The axis caps constrain geometry only. Keep the original numeric text for readers.
+const WAVE_CAP_M=3,WIND_CAP_MS=15,OVER_WAVE_COLOR="#EF4444";
+function chartMeasure(raw){
+  const label=typeof raw==="string"?raw.trim():typeof raw==="number"?String(raw):"";
+  if(!/^[+]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(label))return null;
+  const value=Number(label);
+  return Number.isFinite(value)&&value>=0?{value,label}:null;
+}
+const chartWave=s=>chartMeasure(s.wave_height_m??s.model_wave_height_m??s.wave?.height_m);
+const chartWind=s=>chartMeasure(s.wind_speed_ms??s.wind?.speed_ms);
+function renderCompactChart(slots,selected){renderFixedWaveWind(slots,selected,true);}
+function renderFixedWaveWind(slots,selected,compact){
+  const ns="http://www.w3.org/2000/svg";
+  const add=(parent,tag,attrs,content)=>{
+    const el=document.createElementNS(ns,tag);
+    for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));
+    if(content!==undefined)el.textContent=content;
+    parent.appendChild(el);return el;
+  };
+  const wave=slots.map(chartWave),wind=slots.map(chartWind);
+  chart.replaceChildren();
+  chartEmpty.hidden=wave.some(Boolean)||wind.some(Boolean);
+  const col=getColWidth(),label=getLabelWidth();
+  const width=Math.max(label+slots.length*col,chartScroll.clientWidth||320);
+  const height=compact?190:240,top=compact?42:28,bottom=compact?184:228,usable=bottom-top;
   chart.setAttribute("viewBox","0 0 "+width+" "+height);
   chart.setAttribute("width",String(width));chart.setAttribute("height",String(height));
   if(chartInner)chartInner.style.width=width+"px";
-  if(!hasWave&&!hasWind)return;
   const x=i=>label+i*col+col/2;
-  const add=(tag,attrs,content)=>{
-    const el=document.createElementNS(ns,tag);
-    for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));
-    if(content!==undefined)el.textContent=content;chart.appendChild(el);return el;
-  };
+  const y=(v,cap)=>bottom-usable*Math.min(v/cap,1);
+  const draw=(tag,attrs,content)=>add(chart,tag,attrs,content);
+
+  const legend=root.querySelector(".forecast-legend");
+  if(legend&&!legend.querySelector("[data-wave-over-legend]")){
+    const badge=document.createElement("span"),swatch=document.createElement("i");
+    badge.setAttribute("data-wave-over-legend","");
+    badge.style.whiteSpace="nowrap";
+    swatch.style.background=OVER_WAVE_COLOR;
+    swatch.setAttribute("aria-hidden","true");
+    badge.append(swatch,document.createTextNode("3m超過"));
+    legend.insertBefore(badge,legend.querySelector("[data-state]"));
+    legend.style.flexWrap="wrap";
+  }
+  const wrap=chartScroll.parentElement;
+  let axis=wrap.querySelector("[data-fixed-wave-wind-axis]");
+  if(!axis){
+    axis=add(wrap,"svg",{"data-fixed-wave-wind-axis":"","aria-hidden":"true",preserveAspectRatio:"none"});
+    Object.assign(axis.style,{position:"absolute",top:"0",left:"0",height:"100%",pointerEvents:"none",zIndex:"1",display:"block"});
+    const original=chart.getAttribute("aria-label")||"波高と風速";
+    chart.setAttribute("aria-label",original+"。波高0〜3m、風速0〜15m/s。赤い棒は3m超過");
+  }
+  axis.replaceChildren();
+  axis.setAttribute("viewBox","0 0 "+label+" "+height);
+  axis.style.width=label+"px";
+  add(axis,"rect",{width:label,height,fill:"#082331"});
+  add(axis,"line",{x1:label-1,x2:label-1,y1:top,y2:bottom,stroke:"#8fb5c4",opacity:".4"});
+  const tick=(str,xt,yt,fill,size)=>add(axis,"text",{x:xt,y:yt,"text-anchor":"middle","dominant-baseline":"middle","font-size":size,fill,"font-family":"system-ui,sans-serif"},str);
+  const waveColumn=label*.24,windColumn=label*.72;
+  tick("m",waveColumn,top-12,"#9aeaff",9);
+  tick("m/s",windColumn,top-12,"#ffc08a",9);
   if(selected>=0){
-    add("rect",{x:label+selected*col,y:0,width:col,height:height,fill:"#f45d43",opacity:".12"});
-    add("line",{x1:x(selected),x2:x(selected),y1:35,y2:bottom,stroke:"#f4efe6","stroke-dasharray":"3 6",opacity:".7"});
+    draw("rect",{x:label+selected*col,y:0,width:col,height,fill:"#f45d43",opacity:".12"});
+    draw("line",{x1:x(selected),x2:x(selected),y1:35,y2:bottom,stroke:"#f4efe6","stroke-dasharray":"3 6",opacity:".7"});
   }
   for(let i=0;i<slots.length;i++){
-    add("line",{x1:x(i),x2:x(i),y1:top,y2:bottom,stroke:"#8fb5c4",opacity:".14"});
-    add("text",{x:x(i),y:24,"text-anchor":"middle","font-size":16},compactWeather(slots[i]));
+    draw("line",{x1:x(i),x2:x(i),y1:top,y2:bottom,stroke:"#8fb5c4",opacity:".14"});
+    if(compact)draw("text",{x:x(i),y:24,"text-anchor":"middle","font-size":16},compactWeather(slots[i]));
   }
-  for(let j=1;j<=3;j++)add("line",{x1:label,x2:width,y1:top+usable*j/4,y2:top+usable*j/4,stroke:"#8fb5c4",opacity:".16","stroke-dasharray":"3 5"});
-  const days = new Set([0, 1, 2].map(day => dateKey(new Date(Date.now() + day * 86400000))));
-  const heights = getSlots().filter(slot => {
-    const time = slotDate(slot);
-    if (!time || !days.has(dateKey(time))) return false;
-    const hour = Number(getJst(time).hour);
-    return hour >= 4 && hour <= 20;
-  }).map(slot => numeric(slot.wave_height_m));
-  const maxWave = Math.max(1, ...heights.filter(Number.isFinite));
-  const maxWind = Math.max(6, ...winds.filter(Number.isFinite));
-  waves.forEach((v,i)=>{
-    if(!Number.isFinite(v))return;const barW=Math.min(col-6,29);
-    const h=Math.max(v===0?0:2,Math.max(0,v)*usable/maxWave);
-    const past=compactDay===0&&slotDate(slots[i])?.getTime()<Date.now();
-    add("rect",{x:x(i)-barW/2,y:bottom-h,width:barW,height:h,rx:2,fill:i===selected?"#22bddd":"#0b8ca3",opacity:past?".46":".92"});
+  for(let i=0;i<=6;i++){
+    const w=i/2,yt=y(w,WAVE_CAP_M);
+    tick(w.toFixed(1),waveColumn,yt,"#9aeaff",9);
+    if(i%2===0)tick(String(i*2.5),windColumn,yt,"#ffc08a",9);
+    draw("line",{x1:label,x2:width,y1:yt,y2:yt,stroke:"#8fb5c4",opacity:".23","stroke-dasharray":"3 5"});
+  }
+  wave.forEach((sample,i)=>{
+    if(!sample)return;
+    const {value,label:text}=sample,barW=Math.min(col-6,29),yt=y(value,WAVE_CAP_M);
+    const past=compact&&compactDay===0&&slotDate(slots[i])?.getTime()<Date.now();
+    const fill=value>WAVE_CAP_M?OVER_WAVE_COLOR:i===selected?"#22bddd":"#0b8ca3";
+    const bar=draw("rect",{x:x(i)-barW/2,y:yt,width:barW,height:bottom-yt,rx:2,fill,opacity:value>WAVE_CAP_M?"1":past?".46":".92","data-wave-value":text});
+    add(bar,"title",{},text+"m");
   });
   let run=[];
-  const flush=()=>{if(run.length>1)add("polyline",{points:run.join(" "),fill:"none",stroke:"#f67a3a","stroke-width":3,"stroke-linejoin":"round","stroke-linecap":"round"});run=[];};
-  winds.forEach((v,i)=>{if(!Number.isFinite(v)){flush();return;}run.push(x(i)+","+(bottom-usable*v/maxWind));});flush();
-  if(selected>=0&&Number.isFinite(winds[selected])){
-    const y=bottom-usable*winds[selected]/maxWind;
-    add("circle",{cx:x(selected),cy:y,r:4.5,fill:"#f67a3a",stroke:"#fff","stroke-width":1.5});
-    add("text",{x:x(selected),y:Math.max(38,y-10),"text-anchor":"middle","font-size":11,"font-weight":"bold",fill:"#fcebcf"},fmt(winds[selected])+"m/s");
-  }
+  const flush=()=>{if(run.length>1)draw("polyline",{points:run.join(" "),fill:"none",stroke:"#f67a3a","stroke-width":3,"stroke-linejoin":"round","stroke-linecap":"round", "data-wind-line":""});run=[];};
+  wind.forEach((sample,i)=>{if(!sample){flush();return;}run.push(x(i)+","+y(sample.value,WIND_CAP_MS));});
+  flush();
+  wind.forEach((sample,i)=>{
+    if(!sample)return;
+    const dot=draw("circle",{cx:x(i),cy:y(sample.value,WIND_CAP_MS),r:i===selected?4:2,fill:"#f67a3a",stroke:i===selected?"#fff":"none","stroke-width":1.5,"data-wind-value":sample.label});
+    add(dot,"title",{},sample.label+"m/s");
+    if(compact&&i===selected)
+      draw("text",{x:x(i),y:Math.max(38,y(sample.value,WIND_CAP_MS)-10),"text-anchor":"middle","font-size":11,"font-weight":"bold",fill:"#fcebcf","pointer-events":"none"},sample.label+"m/s");
+  });
 }
 
 function compactSvgAdd(svg,tag,attributes,content){
@@ -446,6 +489,7 @@ if(compactTest){
     if(index>=0&&index<compactSlots().length){compactSelected=index;renderGrid();}
   });
   chart.addEventListener("click",event=>{
+    if(event.clientX<chartScroll.getBoundingClientRect().left+getLabelWidth())return;
     const left=event.clientX-chart.getBoundingClientRect().left;
     const index=Math.floor((left-getLabelWidth())/getColWidth());
     if(index>=0&&index<compactSlots().length){compactSelected=index;renderGrid();}
@@ -462,17 +506,7 @@ function renderGrid(){
   requestAnimationFrame(()=>{if(nowIndex>=0){const col=parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--col"))||96;scroll.scrollLeft=Math.max(0,(nowIndex-1)*col)}});
   renderChart(slots);state.textContent=connectionLabel();
 }
-function renderChart(slots){
-  const ns="http://www.w3.org/2000/svg";chart.replaceChildren();
-  const waves=slots.map(s=>numeric(s.wave_height_m??s.model_wave_height_m??s.wave?.height_m)),winds=slots.map(s=>numeric(s.wind_speed_ms??s.wind?.speed_ms));
-  const hasWave=waves.some(Number.isFinite),hasWind=winds.some(Number.isFinite);chartEmpty.hidden=hasWave||hasWind;if(!hasWave&&!hasWind)return;
-  const col=getColWidth(),label=getLabelWidth(),slotCount=Math.max(slots.length,1),width=Math.max(label+slotCount*col,(chartScroll?.clientWidth||scroll?.clientWidth||320)),height=240,top=22,bottom=32,usable=height-top-bottom;
-  chart.setAttribute("viewBox",`0 0 ${width} ${height}`);chart.setAttribute("width",String(width));chart.setAttribute("height",String(height));if(chartInner)chartInner.style.width=`${width}px`;
-  const xAt=i=>label+i*col+col/2,maxWave=Math.max(1,...waves.filter(Number.isFinite)),maxWind=Math.max(6,...winds.filter(Number.isFinite));
-  for(let i=0;i<slotCount;i++){const x=xAt(i),guide=document.createElementNS(ns,"line");guide.setAttribute("x1",String(x));guide.setAttribute("x2",String(x));guide.setAttribute("y1",String(top));guide.setAttribute("y2",String(top+usable));guide.setAttribute("stroke","rgba(255,255,255,.08)");guide.setAttribute("stroke-width","1");chart.appendChild(guide)}
-  if(hasWind)winds.forEach((v,i)=>{if(!Number.isFinite(v))return;const rect=document.createElementNS(ns,"rect"),barW=Math.min(28,Math.max(10,col*.28)),x=xAt(i)-barW/2,y=top+usable*(1-v/maxWind);rect.setAttribute("x",String(x));rect.setAttribute("y",String(y));rect.setAttribute("width",String(barW));rect.setAttribute("height",String(usable*v/maxWind));rect.setAttribute("rx","2");rect.setAttribute("fill","#2d7281");rect.setAttribute("opacity",".75");chart.appendChild(rect)});
-  if(hasWave){const points=waves.map((v,i)=>Number.isFinite(v)?`${xAt(i)},${top+usable*(1-v/maxWave)}`:null).filter(Boolean);if(points.length>1){const poly=document.createElementNS(ns,"polyline");poly.setAttribute("points",points.join(" "));poly.setAttribute("fill","none");poly.setAttribute("stroke","#f45d43");poly.setAttribute("stroke-width","4");poly.setAttribute("vector-effect","non-scaling-stroke");chart.appendChild(poly)}waves.forEach((v,i)=>{if(!Number.isFinite(v))return;const dot=document.createElementNS(ns,"circle");dot.setAttribute("cx",String(xAt(i)));dot.setAttribute("cy",String(top+usable*(1-v/maxWave)));dot.setAttribute("r","3.5");dot.setAttribute("fill","#f45d43");chart.appendChild(dot)})}
-}
+function renderChart(slots){renderFixedWaveWind(slots,-1,false);}
 function renderObservation(){
   const list=Array.isArray(source.verified_observations)?[...source.verified_observations].sort((a,b)=>String(b.observed_at||"").localeCompare(String(a.observed_at||""))):[];
   if(!observationBox||!list.length){if(observationBox)observationBox.hidden=true;return}
