@@ -46,6 +46,35 @@ class ValidateTest(unittest.TestCase):
         self.assertTrue(problems(head + "短い本文\n---sources---\n- x"))
 
 
+class ClaudeSectionsTest(unittest.TestCase):
+    BODY = ("## 今日のおすすめ順位\n1. 伊良湖：モモ〜コシ（目安）\n\n"
+            "## 実測の波\n- 潮岬沖：有義波高1.2m（12/14 6時、国土交通省 港湾局の観測）\n\n"
+            "## サーフィンニュース\n- WSL パイプ・マスターズが再開予定\n")
+
+    def post(self, body):
+        return {"body": body}
+
+    def test_full_sections_pass(self):
+        self.assertEqual(db.claude_sections(self.post(self.BODY), "x.md"), [])
+
+    def test_unconfirmed_sections_may_say_later(self):
+        body = self.BODY.replace("- 潮岬沖：有義波高1.2m（12/14 6時、国土交通省 港湾局の観測）", "後日更新")
+        body = body.replace("- WSL パイプ・マスターズが再開予定", "後日更新")
+        self.assertEqual(db.claude_sections(self.post(body), "x.md"), [])
+
+    def test_missing_or_empty_section_fails(self):
+        self.assertTrue(db.claude_sections(self.post(self.BODY.replace("## サーフィンニュース", "## 話題")), "x.md"))
+        self.assertTrue(db.claude_sections(self.post(self.BODY.replace("- 潮岬沖：有義波高1.2m（12/14 6時、国土交通省 港湾局の観測）", "")), "x.md"))
+
+    def test_estimates_not_allowed_in_observed(self):
+        body = self.BODY.replace("有義波高1.2m", "コシ（目安）")
+        self.assertTrue(db.claude_sections(self.post(body), "x.md"))
+
+    def test_default_validate_unchanged(self):
+        # GPT posts and older posts are not held to the Claude sections.
+        self.assertEqual(problems(GOOD), [])
+
+
 class BuildTest(unittest.TestCase):
     def build(self, gpt=True):
         out = pathlib.Path(tempfile.mkdtemp())

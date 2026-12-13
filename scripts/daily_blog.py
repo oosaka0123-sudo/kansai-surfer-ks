@@ -66,6 +66,40 @@ def parse(text: str, name: str) -> dict:
     return {**meta, "body": body.strip(), "sources": sources.strip()}
 
 
+CLAUDE_SECTIONS = ("今日のおすすめ順位", "実測の波", "サーフィンニュース")
+
+
+def section(body: str, heading: str) -> str | None:
+    lines = body.splitlines()
+    for i, line in enumerate(lines):
+        if line.strip() == f"## {heading}":
+            rest = []
+            for nxt in lines[i + 1:]:
+                if nxt.startswith("## "):
+                    break
+                rest.append(nxt)
+            return "\n".join(rest).strip()
+    return None
+
+
+def claude_sections(post: dict, name: str) -> list[str]:
+    """Extra checks for the Claude morning post (search-based observations and news)."""
+    problems = []
+    for heading in CLAUDE_SECTIONS:
+        text = section(post["body"], heading)
+        if text is None:
+            problems.append(f"{name}: missing section ## {heading}")
+        elif not text:
+            problems.append(f"{name}: section ## {heading} is empty (write 後日更新 if nothing was confirmed)")
+    news = section(post["body"], "サーフィンニュース") or ""
+    if news and "後日更新" not in news and not any(l.startswith("- ") for l in news.splitlines()):
+        problems.append(f"{name}: ## サーフィンニュース needs '- ' items")
+    observed = section(post["body"], "実測の波") or ""
+    if "目安" in observed:
+        problems.append(f"{name}: ## 実測の波 is for observed values only; put estimates in 地点ごとの目安")
+    return problems
+
+
 def validate(post: dict, name: str) -> list[str]:
     problems = []
     stem = pathlib.Path(name).stem
@@ -292,6 +326,8 @@ def main(argv=None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     v = sub.add_parser("validate")
     v.add_argument("files", nargs="+", type=pathlib.Path)
+    v.add_argument("--claude-sections", action="store_true",
+                   help="also require ## 今日のおすすめ順位 / ## 実測の波 / ## サーフィンニュース")
     b = sub.add_parser("build")
     b.add_argument("--posts-dir", type=pathlib.Path, default=pathlib.Path("blog-posts"))
     b.add_argument("--gpt-dir", type=pathlib.Path, default=pathlib.Path("blog-posts-gpt"))
@@ -302,7 +338,10 @@ def main(argv=None) -> int:
             problems = []
             for f in args.files:
                 try:
-                    problems += validate(parse(f.read_text(encoding="utf-8"), f.name), f.name)
+                    post = parse(f.read_text(encoding="utf-8"), f.name)
+                    problems += validate(post, f.name)
+                    if args.claude_sections:
+                        problems += claude_sections(post, f.name)
                 except PostError as exc:
                     problems.append(str(exc))
             if problems:

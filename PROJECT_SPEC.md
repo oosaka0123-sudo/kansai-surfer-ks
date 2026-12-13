@@ -319,3 +319,5 @@ After the production source has been safely audited and imported, record a basel
 - Posts are saved on `ks-blog-research`; scheduled `daily-blog-publish.yml` runs from `main`, validates available editions independently with `scripts/daily_blog.py` and uploads static pages to `/kansai/daily/` (`/daily/DATE/` Claude, `/daily/DATE/gpt/` GPT, list at `/daily/`). Nothing is deleted on the server.
 - Four steps: confirmed wave info only (unknown = 「後日更新」); publish once title/date/place are fixed; update the same file when info is complete; weekly review of 「後日更新」.
 - Either edition may be published before the other. A run only reports success after checking the listing and every generated article at its public URL. Existing morning and evening PHP jobs are unchanged.
+
+- Claude daily post (from 2026-12-14): the morning task also uses Claude's own web search for observed waves (## 実測の波, NOWPHAS/JMA observations with time and source only) and surf news (## サーフィンニュース); unconfirmed = 後日更新. `daily_blog.py validate --claude-sections` checks the three required sections. No metered API.
