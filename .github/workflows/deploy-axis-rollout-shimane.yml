@@ -1,0 +1,44 @@
+name: Guarded axis rollout Shimane 5
+on:
+  pull_request:
+    paths:
+      - 'axis-rollout/shimane.json'
+      - 'axis-rollout/shimane-release.py'
+      - '.github/workflows/deploy-axis-rollout-shimane.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('axis-check-{0}', github.event.pull_request.number) || 'kansai-surfer-production-deploy' }}
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          python3 axis-rollout/shimane-release.py check
+          python3 -m py_compile axis-rollout/shimane-release.py
+          node --check shimane/hourly/app.js
+          node --check shimane/hourly/adapter.js
+  publish:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+      FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 axis-rollout/shimane-release.py backup
+      - uses: actions/upload-artifact@v4
+        with:
+          name: axis-shimane-before
+          path: ${{ runner.temp }}/axis-shimane
+          retention-days: 14
+      - run: python3 axis-rollout/shimane-release.py publish
