@@ -1,0 +1,71 @@
+name: Guarded Isonoura axis cache refresh
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: kansai-surfer-production-deploy
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+      FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y lftp
+      - name: Backup and compare only two files
+        run: |
+          set -euo pipefail
+          node --check isonoura-hourly/adapter.js
+          test -n "$FTP_USER" && test -n "$FTP_PASS"
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          echo "::add-mask::$encoded"
+          echo "FTP_ENCODED=$encoded" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/isonoura-cache"
+          cd "$RUNNER_TEMP/isonoura-cache"
+          ftp() { lftp -c "set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set net:timeout 20; set net:max-retries 2; open --env-password ftp://$encoded@ftp.lolipop.jp; $1"; }
+          for p in adapter.js index.html; do
+            ftp "get /kansai/isonoura-hourly/$p -o $p"
+            curl -fsSL --max-time 25 "https://kansai.rss7.net/isonoura-hourly/$p?before=$GITHUB_RUN_ID" -o http
+            cmp "$p" http
+          done
+          echo 'ca6bd2631f4b3693f9042f74ec63c0938ef81b18e2ff34c6e77c70ccb7d8f812  adapter.js' | sha256sum -c -
+          echo '4340db1307fd42096065d82a627d3ec564d0554e5dfa9086c7f32bb11d9edb81  index.html' | sha256sum -c -
+          python -c 'from pathlib import Path; import os; s=Path(os.environ["GITHUB_WORKSPACE"])/"isonoura-hourly"; pairs=[("adapter.js",b"./app.js?v=20261127-1",b"./app.js?v=20261213-axis298"),("index.html",b"./adapter.js?v=20261127-1",b"./adapter.js?v=20261213-axis298")]; assert all(Path(p).read_bytes().count(a)==1 and Path(p).read_bytes().replace(a,b)==(s/p).read_bytes() for p,a,b in pairs)'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: isonoura-cache-before
+          path: ${{ runner.temp }}/isonoura-cache/
+          retention-days: 14
+      - name: Publish adapter then index and verify
+        run: |
+          set -euo pipefail
+          export LFTP_PASSWORD="$FTP_PASS"
+          stage="$RUNNER_TEMP/isonoura-cache"
+          src="$GITHUB_WORKSPACE/isonoura-hourly"
+          ftp() { lftp -c "set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set net:timeout 20; set net:max-retries 2; open --env-password ftp://$FTP_ENCODED@ftp.lolipop.jp; $1"; }
+          for p in adapter.js index.html; do
+            ftp "get /kansai/isonoura-hourly/$p -o $stage/check"
+            cmp "$stage/$p" "$stage/check"
+          done
+          rollback() {
+            for p in index.html adapter.js; do
+              ftp "put $stage/$p -o /kansai/isonoura-hourly/$p"
+              ftp "get /kansai/isonoura-hourly/$p -o $stage/check"
+              cmp "$stage/$p" "$stage/check"
+            done
+          }
+          for p in adapter.js index.html; do
+            if ! (ftp "put $src/$p -o /kansai/isonoura-hourly/$p" && ftp "get /kansai/isonoura-hourly/$p -o $stage/check" && cmp "$src/$p" "$stage/check" && curl -fsSL --max-time 25 "https://kansai.rss7.net/isonoura-hourly/$p?v=20261213-axis298" -o "$stage/http" && cmp "$src/$p" "$stage/http"); then
+              rollback
+              exit 1
+            fi
+          done
+          echo 'VERIFIED cache refresh for Isonoura only'
