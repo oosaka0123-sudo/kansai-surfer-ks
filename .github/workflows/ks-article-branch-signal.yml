@@ -1,0 +1,20 @@
+name: KS article branch push signal
+
+# Lives on ks-blog-research (copy kept on main for reference). It does nothing
+# but finish, so that trusted workflows on main (daily-blog-publish.yml,
+# daily-wave-snapshot.yml) start through workflow_run with main's own code.
+# No checkout, no secrets, no permissions.
+
+on:
+  push:
+    branches:
+      - ks-blog-research
+
+permissions: {}
+
+jobs:
+  signal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: echo "ks-blog-research updated at ${{ github.sha }}"
