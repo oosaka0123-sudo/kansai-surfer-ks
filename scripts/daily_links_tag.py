@@ -31,6 +31,7 @@ import ssl
 import subprocess
 import sys
 import time
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 SRC = "/daily/ks-daily-links.js"
@@ -126,11 +127,36 @@ def public(path: str) -> bytes:
     raise TagError(f"{path}: could not read the live page")
 
 
-def stage_name(name: str) -> str:
+def stage_name(name: str, kind: str = "stage") -> str:
+    """Temporary name next to the target, in the same public folder.
+
+    A PHP target keeps the .php suffix, so the web server runs a staged copy like
+    the page itself and never sends its source as text (a .tmp name would).
+    replace() also checks over HTTPS that the staged PHP name does not show source.
+    """
     run, attempt = os.environ.get("GITHUB_RUN_ID", ""), os.environ.get("GITHUB_RUN_ATTEMPT", "")
     need(re.fullmatch(r"\d{1,20}", run) and re.fullmatch(r"\d{1,6}", attempt), "Invalid run identity")
+    need(kind in ("stage", "rollback"), "Invalid staging kind")
     folder, _, base = name.rpartition("/")
-    return (folder + "/" if folder else "") + f".ks-daily-tag-{run}-{attempt}-{base}.tmp"
+    stem, dot, ext = base.rpartition(".")
+    suffix = ".php" if ext == "php" else ".tmp"
+    return (folder + "/" if folder else "") + f".ks-daily-tag-{run}-{attempt}-{kind}-{stem}{suffix}"
+
+
+PHP_SOURCE = (b"<?php", b"<?=")
+
+
+def source_exposed(path: str) -> bool:
+    """True unless HTTPS shows that the staged PHP file does not reveal PHP source."""
+    try:
+        with urlopen(Request(HTTPS + "/" + path + "?ks-daily-stage=" + str(time.time_ns()),
+                             headers={"Cache-Control": "no-cache"}), timeout=15, context=SSL) as res:
+            body = res.read(LIMIT + 1)
+    except HTTPError:
+        return False  # 403/404/500: not served as text
+    except (OSError, TimeoutError):
+        return True  # unknown: treat as exposed and remove the staged file at once
+    return any(tag in body for tag in PHP_SOURCE)
 
 
 def listing(ftp, name: str) -> set:
@@ -144,6 +170,8 @@ def replace(ftp, name: str, expected: bytes, content: bytes, stage: str):
     need(stage not in listing(ftp, name), f"{name}: unexpected pre-existing staging file")
     try:
         ftp.storbinary("STOR " + stage, io.BytesIO(content))
+        if name.endswith(".php"):
+            need(not source_exposed(stage), f"{name}: staged PHP could be read over HTTPS; removed")
         need(read_file(ftp, stage) == content, f"{name}: staged upload differs")
         need(read_file(ftp, name) == expected, f"{name}: changed during staging")
         ftp.rename(stage, name)
@@ -184,11 +212,11 @@ def live_is_original(name: str, original: bytes) -> bool:
     return live == original
 
 
-def restore(name: str, original: bytes, updated: bytes, stage: str) -> None:
+def restore(name: str, original: bytes, updated: bytes) -> None:
     with connect() as rescue:
         current = read_file(rescue, name)
         if current == updated:
-            replace(rescue, name, updated, original, stage + ".rollback")
+            replace(rescue, name, updated, original, stage_name(name, "rollback"))
         elif current != original:
             print(f"{name}: changed independently; no blind rollback", flush=True)
             return
@@ -233,7 +261,7 @@ def publish_one(name: str, backup: pathlib.Path) -> str:
                 time.sleep(3)
             raise TagError(f"{name}: live page did not match")
         except Exception:
-            restore(name, original, updated, stage)
+            restore(name, original, updated)
             raise
 
 

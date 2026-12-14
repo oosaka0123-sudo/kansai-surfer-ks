@@ -167,6 +167,72 @@ class PublishTest(unittest.TestCase):
         self.assertIn("HTTPS still differs", out.getvalue())
 
 
+class StagingTest(unittest.TestCase):
+    def setUp(self):
+        env = patch.dict(os.environ, {"GITHUB_RUN_ID": "77", "GITHUB_RUN_ATTEMPT": "2"})
+        env.start()
+        self.addCleanup(env.stop)
+        self.mod = runpy.run_path(str(HERE / "daily_links_tag.py"))
+
+    def test_php_staging_keeps_php_suffix(self):
+        name = self.mod["stage_name"]
+        self.assertEqual(name("blog/index.php"), "blog/.ks-daily-tag-77-2-stage-index.php")
+        self.assertEqual(name("blog/index.php", "rollback"), "blog/.ks-daily-tag-77-2-rollback-index.php")
+        self.assertEqual(name("isonoura.html"), ".ks-daily-tag-77-2-stage-isonoura.tmp")
+        for kind in ("stage", "rollback"):
+            self.assertTrue(name("blog/index.php", kind).endswith(".php"))
+
+    def fake_ftp(self, files):
+        ftp = MagicMock()
+        ftp.storbinary.side_effect = lambda cmd, buf: files.__setitem__(cmd[5:], buf.read())
+        ftp.mlsd.side_effect = lambda folder: [(n.rpartition("/")[2], {}) for n in files
+                                                if n.rpartition("/")[0] == ("" if folder == "." else folder)]
+        ftp.delete.side_effect = lambda n: files.pop(n)
+        ftp.rename.side_effect = lambda a, b: files.__setitem__(b, files.pop(a))
+        return ftp
+
+    def run_replace(self, exposed):
+        g = self.mod["replace"].__globals__
+        files = {"blog/index.php": b"old"}
+        g["read_file"] = lambda conn, n: files[n]
+        g["source_exposed"] = lambda path: exposed
+        ftp = self.fake_ftp(files)
+        stage = self.mod["stage_name"]("blog/index.php")
+        return files, ftp, stage
+
+    def test_exposed_php_stage_is_removed_and_nothing_changes(self):
+        files, ftp, stage = self.run_replace(exposed=True)
+        with self.assertRaises(self.mod["TagError"]):
+            self.mod["replace"](ftp, "blog/index.php", b"old", b"new", stage)
+        self.assertEqual(files, {"blog/index.php": b"old"})
+
+    def test_hidden_php_stage_is_promoted(self):
+        files, ftp, stage = self.run_replace(exposed=False)
+        self.mod["replace"](ftp, "blog/index.php", b"old", b"new", stage)
+        self.assertEqual(files, {"blog/index.php": b"new"})
+
+    def test_source_check_reads_https(self):
+        g = self.mod["source_exposed"].__globals__
+        def fake(body=None, error=None):
+            def opener(req, timeout, context):
+                if error:
+                    raise error
+                res = MagicMock()
+                res.__enter__.return_value = res
+                res.read.return_value = body
+                return res
+            return opener
+        HTTPError = g["HTTPError"]
+        g["urlopen"] = fake(body=b"<?php echo 1;")
+        self.assertTrue(self.mod["source_exposed"]("blog/x.php"))
+        g["urlopen"] = fake(body=b"<html>rendered</html>")
+        self.assertFalse(self.mod["source_exposed"]("blog/x.php"))
+        g["urlopen"] = fake(error=HTTPError("u", 403, "Forbidden", None, None))
+        self.assertFalse(self.mod["source_exposed"]("blog/x.php"))
+        g["urlopen"] = fake(error=TimeoutError())
+        self.assertTrue(self.mod["source_exposed"]("blog/x.php"))
+
+
 class WidgetTest(unittest.TestCase):
     def test_widget_syntax(self):
         if not shutil.which("node"):
