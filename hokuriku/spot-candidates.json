@@ -1,0 +1,74 @@
+{
+  "region": "hokuriku",
+  "status": "preview",
+  "includeInKansaiRanking": false,
+  "showScoreOnHome": false,
+  "showRankingOnHome": false,
+  "spots": [
+    {
+      "id": "mikuni-itsuki",
+      "name": "三国五木",
+      "reading": "みくにいつき",
+      "area": "福井市 鷹巣海岸周辺",
+      "page": "hokuriku-mikuni-itsuki.html",
+      "mapName": "鷹巣五木（参考位置）",
+      "beachReference": {
+        "lat": 36.1366,
+        "lon": 136.0724,
+        "verified": false,
+        "source": "https://michihiki.com/spot/takasu/guide",
+        "secondSource": "https://namichu.com/fukui/takasu",
+        "role": "public map reference, not verified access"
+      },
+      "marineProbe": {
+        "lat": 36.15,
+        "lon": 136.05,
+        "approved": false,
+        "test": {
+          "input": [
+            36.15,
+            136.05
+          ],
+          "returnedGrid": [
+            36.125,
+            136.04167
+          ],
+          "validHours": {
+            "wave_height": 225,
+            "wave_period": 228,
+            "wave_direction": 225
+          },
+          "totalHours": 240
+        }
+      },
+      "weatherProbe": {
+        "lat": 36.1366,
+        "lon": 136.0724,
+        "approved": false,
+        "test": {
+          "input": [
+            36.1366,
+            136.0724
+          ],
+          "returnedGrid": [
+            36.15,
+            136.0625
+          ],
+          "validHours": {
+            "wind_speed_10m": 240,
+            "wind_direction_10m": 240,
+            "weather_code": 240,
+            "temperature_2m": 240,
+            "precipitation": 240,
+            "precipitation_probability": 240
+          },
+          "totalHours": 240
+        }
+      },
+      "tideStationCandidate": "ZG",
+      "tideStationName": "三国",
+      "officialCameraPage": null,
+      "cameraPlaybackVerified": false
+    }
+  ]
+}

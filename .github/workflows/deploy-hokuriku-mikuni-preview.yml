@@ -1,0 +1,84 @@
+name: Deploy Hokuriku Mikuni Itsuki preview only
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/deploy-hokuriku-mikuni-preview.yml'
+permissions:
+  contents: read
+concurrency:
+  group: kansai-surfer-production-deploy
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check scope and browser regression
+        env:
+          BASE: ${{ github.event.before }}
+          HEAD: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git diff --name-status "$BASE" "$HEAD" | python3 -c 'import sys; allowed={"docs/HOKURIKU_MIKUNI_ITSUKI.md","hokuriku-mikuni-itsuki.html","hokuriku/hourly/adapter.js","hokuriku/hourly/app.js","hokuriku/hourly/mikuni-itsuki.html","hokuriku/hourly/styles.css","hokuriku/spot-candidates.json","hokuriku/tide/ZG-2026.json","hokuriku/tide/ZG-2027.json","hokuriku/unified.css","hokuriku/unified.js","hokuriku/validation.json","scripts/hokuriku-browser-smoke.cjs",".github/workflows/deploy-hokuriku-mikuni-preview.yml"}; rows=[l.rstrip("\n").split("\t") for l in sys.stdin]; assert rows and all(len(r)==2 and r[0]=="A" and r[1] in allowed for r in rows),rows; assert {r[1] for r in rows}==allowed,rows; print("SCOPE_OK")'
+          node --check hokuriku/unified.js
+          node --check hokuriku/hourly/adapter.js
+          node --check hokuriku/hourly/app.js
+          node scripts/hokuriku-browser-smoke.cjs
+      - name: Publish only eleven new files using FTPS
+        env:
+          FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+          FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        run: |
+          python3 - <<'PY'
+          import ftplib, ssl, os, pathlib, hashlib, json, urllib.request, time
+          files = [
+            "hokuriku/unified.css", "hokuriku/unified.js", "hokuriku/spot-candidates.json",
+            "hokuriku/hourly/adapter.js", "hokuriku/hourly/app.js", "hokuriku/hourly/styles.css",
+            "hokuriku/tide/ZG-2026.json", "hokuriku/tide/ZG-2027.json",
+            "hokuriku/hourly/mikuni-itsuki.html", "hokuriku/validation.json",
+            "hokuriku-mikuni-itsuki.html"
+          ]
+          payload = {f: pathlib.Path(f).read_bytes() for f in files}
+          assert all(payload.values())
+          for f in files:
+              if f.endswith(".html"): assert b"noindex,follow" in payload[f]
+          c=json.loads(payload["hokuriku/spot-candidates.json"])
+          assert c["status"]=="preview" and c["includeInKansaiRanking"] is False and len(c["spots"])==1
+          assert all(not c["spots"][0][k]["approved"] for k in ("marineProbe","weatherProbe"))
+          assert os.environ["FTP_USER"] and os.environ["FTP_PASS"]
+          with ftplib.FTP_TLS(context=ssl.create_default_context(),timeout=25) as ftp:
+              ftp.connect("ftp.lolipop.jp",21)
+              ftp.login(os.environ["FTP_USER"],os.environ["FTP_PASS"])
+              ftp.prot_p()
+              ftp.cwd("/kansai")
+              names={x.rstrip("/").split("/")[-1] for x in ftp.nlst()}
+              assert {"index.html","isonoura.html"} <= names, "unexpected FTP root"
+              assert not ({"hokuriku","hokuriku-mikuni-itsuki.html"} & names), "destination exists, no upload"
+              print("PREFLIGHT_OK",flush=True)
+              for d in ("hokuriku","hokuriku/hourly","hokuriku/tide"):
+                  ftp.mkd(d)
+              for f in files:
+                  with open(f,"rb") as stream:
+                      ftp.storbinary("STOR "+f,stream)
+                  print("UPLOADED "+f,flush=True)
+          for f in files:
+              for i in range(4):
+                  try:
+                      req=urllib.request.Request("https://kansai.rss7.net/"+f+"?ks="+os.environ["GITHUB_SHA"],headers={"User-Agent":"KS release verifier"})
+                      with urllib.request.urlopen(req,timeout=25) as r: actual=r.read()
+                      assert actual==payload[f], "HTTP byte mismatch "+f
+                      break
+                  except Exception:
+                      if i==3: raise
+                      time.sleep(3)
+              print("VERIFIED "+f,flush=True)
+          print("HOKURIKU_MIKUNI_PREVIEW_PUBLISHED",flush=True)
+          PY
