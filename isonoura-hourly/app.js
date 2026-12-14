@@ -218,21 +218,6 @@ function renderFixedWaveWind(slots,selected,compact){
   const y=(v,cap)=>bottom-usable*Math.min(v/cap,1);
   const draw=(tag,attrs,content)=>add(chart,tag,attrs,content);
 
-  const legend=root.querySelector(".forecast-legend");
-  if(legend&&!legend.querySelector("[data-wave-over-legend]")){
-    const badge=document.createElement("span"),swatch=document.createElement("i");
-    badge.setAttribute("data-wave-over-legend","");
-    badge.style.whiteSpace="nowrap";
-    swatch.style.background=OVER_WAVE_COLOR;
-    swatch.setAttribute("aria-hidden","true");
-    badge.append(swatch,document.createTextNode("3m超過"));
-    legend.insertBefore(badge,legend.querySelector("[data-state]"));
-    legend.style.flexWrap="wrap";
-    const windBadge=document.createElement("span"),windSwatch=document.createElement("i");
-    windBadge.style.whiteSpace="nowrap";windSwatch.style.background=OVER_WIND_COLOR;
-    windSwatch.setAttribute("aria-hidden","true");windBadge.append(windSwatch,document.createTextNode("15m/s超過"));
-    legend.insertBefore(windBadge,legend.querySelector("[data-state]"));
-  }
   const wrap=chartScroll.parentElement;
   let axis=wrap.querySelector("[data-fixed-wave-wind-axis]");
   if(!axis){
@@ -583,7 +568,7 @@ selectMode();
 state.textContent="読み込み中";
 loadSource().then(data=>{
   source=window.KANTO_FORECAST_DATA||data||{};
-  if(waveLabel)waveLabel.textContent=`${source.wave_metric_label||"モデル波高"}(m)`;
+  if(waveLabel)waveLabel.textContent="波高(m)";
   if(notice&&source.model_notice)notice.textContent=source.model_notice;
   renderObservation();
   const spotName=document.querySelector("[data-spot-name]");if(spotName&&source.spot?.name)spotName.textContent=source.spot.name;
@@ -592,7 +577,7 @@ loadSource().then(data=>{
   function applySource(next){
     if(!next||typeof next!=="object"||source===next)return;
     source=next;
-    if(waveLabel)waveLabel.textContent=`${source.wave_metric_label||"モデル波高"}(m)`;
+    if(waveLabel)waveLabel.textContent="波高(m)";
     if(notice&&source.model_notice)notice.textContent=source.model_notice;
     compactPreserveScroll=true;
     try{renderObservation();renderGrid();renderDaily();}finally{compactPreserveScroll=false;}
