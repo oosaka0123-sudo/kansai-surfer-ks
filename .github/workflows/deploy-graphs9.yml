@@ -55,6 +55,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: graphs9-before
-          path: ${{ runner.temp }}/axis-primary
+          path: ${{ runner.temp }}/axis-graphs9
+          if-no-files-found: error
           retention-days: 14
       - run: python3 axis-rollout/graphs9-release.py publish
