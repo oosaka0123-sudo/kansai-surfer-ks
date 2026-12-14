@@ -291,10 +291,10 @@ const dayLabel=s=>{let d=new Date(s+'T00:00:00Z');return (d.getUTCMonth()+1)+'/'
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const valid=x=>typeof x==='number'&&Number.isFinite(x)&&x>=0;
 const records=new Map(); let dates=dateKeys(), chosen=0, mode='day', busy=false;
-function track(value,limit,kind,label){if(!valid(value))return '<span class="empty">—</span>';return '<div class="track"><i class="'+(value>limit?'over':kind)+'" style="width:'+Math.min(100,value/limit*100)+'%"></i><b>'+esc(label)+'</b></div>'}
+function track(value,limit,kind,label){if(!valid(value)||label==='—')return '<span class="empty">—</span>';return '<div class="track"><i class="'+(value>limit?'over':kind)+'" style="width:'+Math.min(100,value/limit*100)+'%"></i><b>'+esc(label)+'</b></div>'}
 function waveText(r){return r&&valid(r.min)&&valid(r.max)?r.min.toFixed(1)+'–'+r.max.toFixed(1):'—'}
 function windText(r){return r&&valid(r.speed)?r.speed.toFixed(1):'—'}
-function judgment(r){let j=r?.judgment;if(!j)return '<span class="empty">—</span>';return '<span class="verdict '+esc(j.result.action)+'">'+esc(j.result.text)+'</span><span class="stars" aria-label="'+j.stars.split('★').length+'">'+esc(j.stars)+'</span>'}
+function judgment(r){let j=r?.judgment;if(!j)return '<span class="empty">—</span>';return '<span class="verdict '+esc(j.result.action)+'">'+esc(j.result.text)+'</span><span class="stars" aria-label="'+(j.stars.match(/★/g)||[]).length+'">'+esc(j.stars)+'</span>'}
 function getRow(spot,date){return records.get(spot.id)?.rows?.find(r=>r.date===date)}
 function spotLink(s){return '<a href="/'+s.id+'.html#ks10-forecast">'+esc(s.name)+'</a>'+(s.id==='isonoura'?'<small class="beach">ビーチ推定</small>':'')}
 function direction(r){let i=valid(r?.dir)?Math.round(r.dir/45)%8:-1;return i<0?'—':arrows[i]+dirs[i]}
