@@ -18,6 +18,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - run: sudo apt-get update -qq && sudo apt-get install -y lftp
       - name: Backup and compare only three files
         run: |
@@ -37,10 +38,10 @@ jobs:
             curl -fsSL --max-time 25 "https://kansai.rss7.net/isonoura-hourly/$p?before=$GITHUB_RUN_ID" -o http
             cmp "$p" http
           done
-          echo '3cd0642dbc6af6caa75d598493b120eb06cbc1779a59e6610a7b568afad3fe89  app.js' | sha256sum -c -
-          echo 'ca6bd2631f4b3693f9042f74ec63c0938ef81b18e2ff34c6e77c70ccb7d8f812  adapter.js' | sha256sum -c -
-          echo '4340db1307fd42096065d82a627d3ec564d0554e5dfa9086c7f32bb11d9edb81  index.html' | sha256sum -c -
-          python -c 'from pathlib import Path; import os; s=Path(os.environ["GITHUB_WORKSPACE"])/"isonoura-hourly"; pairs=[("adapter.js",b"./app.js?v=20261127-1",b"./app.js?v=20261213-axis300"),("index.html",b"./adapter.js?v=20261127-1",b"./adapter.js?v=20261213-axis300")]; assert all(Path(p).read_bytes().count(a)==1 and Path(p).read_bytes().replace(a,b)==(s/p).read_bytes() for p,a,b in pairs)'
+          echo '30c6369f3befb854484c7310639342eb8488c92044aeb8ae636e2b1386a3fa20  app.js' | sha256sum -c -
+          echo '327a849e29e4a0e52967fabe1d08bf4fcdd14e79c7e7c5a1face81525a2166a9  adapter.js' | sha256sum -c -
+          git -C "$GITHUB_WORKSPACE" show d7719ba:isonoura-hourly/index.html | cmp - index.html
+          python -c 'from pathlib import Path; import os; s=Path(os.environ["GITHUB_WORKSPACE"])/"isonoura-hourly"; pairs=[("adapter.js",b"./app.js?v=20261213-axis300",b"./app.js?v=20261214-legend"),("index.html",b"./adapter.js?v=20261213-axis300",b"./adapter.js?v=20261214-legend")]; assert all(Path(p).read_bytes().count(a)==1 and Path(p).read_bytes().replace(a,b).replace("ビーチ波高・推定(m)</span>".encode(),"波高(m)</span>".encode())==(s/p).read_bytes() for p,a,b in pairs)'
       - uses: actions/upload-artifact@v4
         with:
           name: isonoura-cache-before
@@ -65,7 +66,7 @@ jobs:
             done
           }
           for p in app.js adapter.js index.html; do
-            if ! (ftp "put $src/$p -o /kansai/isonoura-hourly/$p" && ftp "get /kansai/isonoura-hourly/$p -o $stage/check" && cmp "$src/$p" "$stage/check" && curl -fsSL --max-time 25 "https://kansai.rss7.net/isonoura-hourly/$p?v=20261213-axis300" -o "$stage/http" && cmp "$src/$p" "$stage/http"); then
+            if ! (ftp "put $src/$p -o /kansai/isonoura-hourly/$p" && ftp "get /kansai/isonoura-hourly/$p -o $stage/check" && cmp "$src/$p" "$stage/check" && curl -fsSL --max-time 25 "https://kansai.rss7.net/isonoura-hourly/$p?v=20261214-legend" -o "$stage/http" && cmp "$src/$p" "$stage/http"); then
               rollback
               exit 1
             fi
