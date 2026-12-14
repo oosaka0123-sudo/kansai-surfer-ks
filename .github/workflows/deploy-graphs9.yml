@@ -1,0 +1,60 @@
+name: Guarded graph rollout Kansai 9
+on:
+  pull_request:
+    paths:
+      - 'axis-rollout/graphs9.json'
+      - 'axis-rollout/graphs9-release.py'
+      - '.github/workflows/deploy-graphs9.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('axis-check-{0}', github.event.pull_request.number) || 'kansai-surfer-production-deploy' }}
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          python3 axis-rollout/graphs9-release.py check
+          python3 -m py_compile axis-rollout/graphs9-release.py
+          node --check isonoura-hourly/app.js
+          node --check isonoura-hourly/adapter.js
+          node --check hakuto-hourly/app.js
+          node --check hakuto-hourly/adapter.js
+          node --check hamadutu-hourly/app.js
+          node --check hamadutu-hourly/adapter.js
+          node --check ikumi-hourly/app.js
+          node --check ikumi-hourly/adapter.js
+          node --check irago-hourly/app.js
+          node --check irago-hourly/adapter.js
+          node --check komatsu-hourly/app.js
+          node --check komatsu-hourly/adapter.js
+          node --check kounohama-hourly/app.js
+          node --check kounohama-hourly/adapter.js
+          node --check shizunami-hourly/app.js
+          node --check shizunami-hourly/adapter.js
+          node --check takahama-hourly/app.js
+          node --check takahama-hourly/adapter.js
+  publish:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+      FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 axis-rollout/graphs9-release.py backup
+      - uses: actions/upload-artifact@v4
+        with:
+          name: graphs9-before
+          path: ${{ runner.temp }}/axis-primary
+          retention-days: 14
+      - run: python3 axis-rollout/graphs9-release.py publish
