@@ -143,7 +143,7 @@
     if(appStarted)return;
     appStarted=true;
     const script=document.createElement("script");
-    script.src="./app.js?v=20261214-graphs9";
+    script.src="./app.js?v=20261215-resilience";
     script.onerror=()=>{if(state)state.textContent="グラフ読み込みに失敗しました";};
     document.body.appendChild(script);
   }

@@ -296,7 +296,7 @@ function renderCompactExtras(slots,selected){
   const target=dateKey(new Date(Date.now()+compactDay*86400000));
   const tide=Array.isArray(source.tide?.days)?source.tide.days.find(item=>item.date===target):null;
   const hours=slots.map(slot=>{const d=slotDate(slot);return d?Number(getJst(d).hour):-1;});
-  const rain=slots.map(slot=>numeric(slot.precipitation_1h_mm));
+  const rain=slots.map(slot=>chartMeasure(slot.precipitation_1h_mm)?.value??NaN);
   const chance=slots.map(slot=>numeric(slot.precipitation_probability_pct));
   const levels=hours.map(h=>h>=0&&h<=23&&Array.isArray(tide?.hourly_cm)?numeric(tide.hourly_cm[h]):NaN);
   const completeDay=Array.isArray(tide?.hourly_cm)&&tide.hourly_cm.length===24&&tide.hourly_cm.every(v=>Number.isFinite(numeric(v)));
@@ -305,7 +305,7 @@ function renderCompactExtras(slots,selected){
   const lows=Array.isArray(tide?.low)?tide.low:[];
   const events=items=>items.map(e=>e.time+" "+e.height_cm+"cm").join("・");
   tideInfo.textContent=(Number(target.slice(5,7))+"月"+Number(target.slice(8,10))+"日")+"　満潮 "+(events(highs)||"—")+"　干潮 "+(events(lows)||"—")+
-    (!completeDay?"　潮位データ未取得":"");
+    (!completeDay?(levels.some(Number.isFinite)||(Array.isArray(tide?.hourly_cm)&&tide.hourly_cm.some(v=>Number.isFinite(numeric(v))))?"　潮位データ一部欠損":"　潮位データ未取得"):"");
   const numericRain=rain.filter(Number.isFinite);
   const availableRain=numericRain.length===slots.length&&slots.length>0;
   const total=numericRain.reduce((a,b)=>a+b,0);
@@ -360,8 +360,8 @@ function renderCompactExtras(slots,selected){
     compactSvgAdd(svg,"line",{x1:x(i),x2:x(i),y1:42,y2:184,stroke:"#8fb5c4",opacity:".11"});
   }
   const bottom=182,top=45,height=bottom-top;
-  const dayLevels=completeDay?tide.hourly_cm.map(numeric):[];
-  const allTideLevels=dayLevels.concat(highs.map(e=>numeric(e.height_cm)),lows.map(e=>numeric(e.height_cm))).filter(Number.isFinite);
+  const dayLevels=Array.isArray(tide?.hourly_cm)?tide.hourly_cm.map(numeric):[];
+  const allTideLevels=dayLevels.concat(levels,highs.map(e=>numeric(e.height_cm)),lows.map(e=>numeric(e.height_cm))).filter(Number.isFinite);
   const minTide=allTideLevels.length?Math.min(...allTideLevels)-8:0;
   const maxTide=allTideLevels.length?Math.max(...allTideLevels)+8:150;
   const range=Math.max(10,maxTide-minTide);
@@ -404,6 +404,17 @@ function renderCompactExtras(slots,selected){
     const bw=Math.min(col-10,28);
     compactSvgAdd(svg,"rect",{x:x(i)-bw/2,y:bottom-bh,width:bw,height:bh,rx:2,fill:"#479be4",opacity:".86"});
   });
+  if(!hasTide){
+    // Draw only known contiguous samples; never bridge a missing hour.
+    let run=[];
+    const flush=()=>{
+      if(run.length>1)compactSvgAdd(svg,"polyline",{points:run.map(i=>x(i)+","+yTide(levels[i])).join(" "),fill:"none",stroke:"#53d0df","stroke-width":3,"stroke-linejoin":"round","stroke-linecap":"round","data-tide-partial":""});
+      else if(run.length===1)compactSvgAdd(svg,"circle",{cx:x(run[0]),cy:yTide(levels[run[0]]),r:2.5,fill:"#53d0df","data-tide-partial":""});
+      run=[];
+    };
+    levels.forEach((v,i)=>{if(Number.isFinite(v))run.push(i);else flush();});
+    flush();
+  }
   if(hasTide){
     const points=levels.map((v,i)=>[x(i),yTide(v)]);
     const now=new Date(),jstNow=getJst(now);
@@ -462,16 +473,18 @@ function renderCompactExtras(slots,selected){
     compactSvgAdd(svg,"text",{x:tx+29,y:21,"text-anchor":"middle","font-size":"11","font-weight":"700",fill:"#062a37"},tideText);
     compactSvgAdd(svg,"rect",{x:tx+62,y:5,width:62,height:24,rx:5,fill:"#77b8f3"});
     compactSvgAdd(svg,"text",{x:tx+93,y:21,"text-anchor":"middle","font-size":"11","font-weight":"700",fill:"#062a37"},rainText);
-    if(hasTide)compactSvgAdd(svg,"circle",{cx:x(selected),cy:yTide(levels[selected]),r:4.3,fill:"#36d0e5",stroke:"#fff","stroke-width":1.6});
+    if(Number.isFinite(levels[selected]))compactSvgAdd(svg,"circle",{cx:x(selected),cy:yTide(levels[selected]),r:4.3,fill:"#36d0e5",stroke:"#fff","stroke-width":1.6});
   }
 }
 
 // Three views share precisely the same hour/column origin: wave, table, and rain.
 const rainScroll=compactTest?root.querySelector("[data-rain-scroll]"):null;
 let compactSyncTarget=0;
+const compactScrollable=el=>el&&el.clientWidth>0&&el.getClientRects().length>0&&el.scrollWidth-el.clientWidth>.5;
 function syncCompactScroll(requested){
   if(!compactTest)return;
-  const views=[scroll,chartScroll,rainScroll].filter(Boolean);
+  const views=[scroll,chartScroll,rainScroll].filter(compactScrollable);
+  if(!views.length)return;
   const maximum=Math.min(...views.map(el=>Math.max(0,el.scrollWidth-el.clientWidth)));
   const safe=Math.max(0,Math.min(Number(requested)||0,maximum));
   compactSyncTarget=safe;
@@ -479,7 +492,7 @@ function syncCompactScroll(requested){
 }
 if(compactTest){
   for(const el of [scroll,chartScroll,rainScroll].filter(Boolean)){
-    el.addEventListener("scroll",()=>{if(Math.abs(el.scrollLeft-compactSyncTarget)>.5)syncCompactScroll(el.scrollLeft);},{passive:true});
+    el.addEventListener("scroll",()=>{if(compactScrollable(el)&&Math.abs(el.scrollLeft-compactSyncTarget)>.5)syncCompactScroll(el.scrollLeft);},{passive:true});
     el.addEventListener("keydown",event=>{
       if(event.target!==el||!["ArrowLeft","ArrowRight","Home","End"].includes(event.key)||event.altKey||event.ctrlKey||event.metaKey)return;
       const slots=compactSlots();if(!slots.length)return;event.preventDefault();

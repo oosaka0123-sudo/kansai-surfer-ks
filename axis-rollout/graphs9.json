@@ -1,110 +1,110 @@
 {
   "isonoura-hourly/app.js": {
-    "before": "5cd2a9091cdf6be52497c40e480c0d03319b652b1766fa545e1b362ba9af5f78",
-    "after": "f2b6591eb0451bb6d5ec0c9948ed07d02be2db0bbc3723f73e70b8450d2d8f53"
+    "before": "f2b6591eb0451bb6d5ec0c9948ed07d02be2db0bbc3723f73e70b8450d2d8f53",
+    "after": "ad81218907da098d6f8f10e9402dfb8eb004cf5993da14b8d787f4746d72947d"
   },
   "isonoura-hourly/adapter.js": {
-    "before": "b533e3218a945c80c0e487c7da3783e98bea6d58e11bac2e173a9256c744dd38",
-    "after": "2dc725f72b783f4ba9b97126a0f5b5c6aae65923c6eba07b16d1a43b7b6ae84d"
+    "before": "2dc725f72b783f4ba9b97126a0f5b5c6aae65923c6eba07b16d1a43b7b6ae84d",
+    "after": "6ed8bf0cf60b0a0c461ce678d155d23f24e072a05d6b1a0a858aec32284d7903"
   },
   "isonoura-hourly/index.html": {
-    "before": "ac713d24644fdf92e9d590daa8d6cc638439cc8e9470fb9e515c3348e2caa042",
-    "after": "2591b2d5c1a14f3c0cd1817c005ebf3c8aa6a398a66ad1fc00a38f5b74dc303d"
+    "before": "2591b2d5c1a14f3c0cd1817c005ebf3c8aa6a398a66ad1fc00a38f5b74dc303d",
+    "after": "9973c20e3c1cf5707d80a007548af6bf8d7ded17e305d8a429a7f0adfcfc9a72"
   },
   "kounohama-hourly/app.js": {
-    "before": "8c445c79260deb1aa79f361a70edc6b576ce070463d97f7ef8bc397aba14defc",
-    "after": "5d075c6638e0068ec530dbf103d5fef08cf17b7432686b6e1360759be3f53002"
+    "before": "5d075c6638e0068ec530dbf103d5fef08cf17b7432686b6e1360759be3f53002",
+    "after": "cd0725a36e071e4196dd70d805bb0640a0d1ba4be90ba2ce1f9e9024c68773b2"
   },
   "kounohama-hourly/adapter.js": {
-    "before": "d1c0d4277e751e94a2e8e78974019d71bb58c9a8b02f0150a4964c5cb057225e",
-    "after": "26014e530ba9c2508cd4f6ae49908e9c90e25eb493b757293f137c4b8ec96584"
+    "before": "26014e530ba9c2508cd4f6ae49908e9c90e25eb493b757293f137c4b8ec96584",
+    "after": "7ea0d29bcb3da06eef72ee17328c20022fb533ebaf4539c38e86648ed1eda822"
   },
   "kounohama-hourly/index.html": {
-    "before": "16c36ef7c7fd07d67efe0019fadb1dbcaf25f86ab38dad69dd248a197503d98c",
-    "after": "8e7e9ee8e22caca644a611ff0863beae12b18294687864444c766a571c6db711"
+    "before": "8e7e9ee8e22caca644a611ff0863beae12b18294687864444c766a571c6db711",
+    "after": "31970c9b684ab95487b7fc2eac7a09c35e707e9b8b069bc8ed878468328ea74d"
   },
   "ikumi-hourly/app.js": {
-    "before": "621f7f1b7d95feeb129c16bad52d55453010793ee0a1105e19683595eac39d28",
-    "after": "b338b922f194914a18fe2645fa01bacf767d45d2e2885d403010c28d53543c3e"
+    "before": "b338b922f194914a18fe2645fa01bacf767d45d2e2885d403010c28d53543c3e",
+    "after": "db17dcabb1477b2a74b3bae77f49eab64fc3eec9077746a38c8c3d4a9566dabe"
   },
   "ikumi-hourly/adapter.js": {
-    "before": "15d80b7b42ecda5236f490dd7ef3c193d3dd607cf1685077cbd6ea4683167390",
-    "after": "c5e2232b76aea707d069fae1b501eb8506861f7847141c10073042befbe48fe1"
+    "before": "c5e2232b76aea707d069fae1b501eb8506861f7847141c10073042befbe48fe1",
+    "after": "4869171e81e94237da282d61ee1968a7ea69d111c3efaf27c55d735e56d4bc97"
   },
   "ikumi-hourly/index.html": {
-    "before": "99b209a0edfb687aab8b10e82537d86318f092ab80f83a30e37cffa3d89ed147",
-    "after": "415225a5a642fcac630d4e2a24738d92148fd8e0ab8cc1da54c6d992d11c426d"
+    "before": "415225a5a642fcac630d4e2a24738d92148fd8e0ab8cc1da54c6d992d11c426d",
+    "after": "72717195a1c4f5f7e77176cfac91a28f405ecb12e705ab42dfddefe46e1ac62d"
   },
   "komatsu-hourly/app.js": {
-    "before": "5446b6013ec72e62e905abaedfe9023f00129d50b6eb9e63dd750c2f5e32ae2f",
-    "after": "8af0f3ddfb35ea23fa84aca99b75a9699a409570f114b54ba37e58937a39886a"
+    "before": "8af0f3ddfb35ea23fa84aca99b75a9699a409570f114b54ba37e58937a39886a",
+    "after": "57e4c0ae965e1342535ac5db26184021faece2d7bfb79996ef97dd582650218f"
   },
   "komatsu-hourly/adapter.js": {
-    "before": "aeddc90ae2c269159a4e2745f5392f1632e23ac6a3922596e17656baa8498335",
-    "after": "fab2628552f85dcf7a72b8e865926810f8c0d211e8ae66bc32f9b279b87eb794"
+    "before": "fab2628552f85dcf7a72b8e865926810f8c0d211e8ae66bc32f9b279b87eb794",
+    "after": "e77a564a71aa7e22f74253326a035742c09a40ac64d15ec0254e63ef45279003"
   },
   "komatsu-hourly/index.html": {
-    "before": "9f98cf6c23946b5a01960b98dbe374e6cef494178c040840de818a554a5e64b6",
-    "after": "2891ff9eef76f47d4e0498340527629709005b213659ea3992319d8ec3b02b91"
+    "before": "2891ff9eef76f47d4e0498340527629709005b213659ea3992319d8ec3b02b91",
+    "after": "c12d0a8ed12b31b0132ebd6d1cb367e7a16c9810aa6f759ec0a114844ddd6d28"
   },
   "irago-hourly/app.js": {
-    "before": "4b6d25b8f573139386c4ed849a5018e1ba61474ccf1959c0bd7cdca292599d2a",
-    "after": "c552e8ea54ce888826773bba0cb32177f2b1f9aaa87d894383798e311e6decac"
+    "before": "c552e8ea54ce888826773bba0cb32177f2b1f9aaa87d894383798e311e6decac",
+    "after": "c7aef6a20b1612ef02ad5fd8fb7c6727ccdcf6e893eb1d04c7d3bf3d3db9b4e9"
   },
   "irago-hourly/adapter.js": {
-    "before": "5d7be9619dbee5589eb698e5ceea723fc1f0ee417b309acf37e16cddd4cb0a55",
-    "after": "ebf4f98baa06a8323e084bf5784c6ce201a6ba46f6176c651fe1e107fb7f9ca1"
+    "before": "ebf4f98baa06a8323e084bf5784c6ce201a6ba46f6176c651fe1e107fb7f9ca1",
+    "after": "ec3b58b3d88fd97030d993c8ae54981c5d6e42c3b1ad8a0cadbc122e46871045"
   },
   "irago-hourly/index.html": {
-    "before": "6c04a8240a405fa3ec94e88ece08dd870e752299509a1eefdb3841b38ef9b5f4",
-    "after": "2b3910dd87e056f21dc81b0261be8a94bb65121387578b2a91641c6d7c407dfc"
+    "before": "2b3910dd87e056f21dc81b0261be8a94bb65121387578b2a91641c6d7c407dfc",
+    "after": "652a10a1b662a36d56b29353bf74c0a65c7409e4291367490282f8d00a28bc74"
   },
   "shizunami-hourly/app.js": {
-    "before": "1b34077fea67a07ad97c9eaa336aab9ba1669fcc96ad07bb82035b8cb9940c51",
-    "after": "c602725e24ec2b2dfce98d4b9b841f62c75a075b17f9ffc831537603cd145efc"
+    "before": "c602725e24ec2b2dfce98d4b9b841f62c75a075b17f9ffc831537603cd145efc",
+    "after": "ac06f46fdb187ec03db669871dea82e03567e705e49b043f0be29ad28e07452f"
   },
   "shizunami-hourly/adapter.js": {
-    "before": "7121be500ec3ec118a66940a957086c2dc71cec1174e35e4d0ff3e1646df1729",
-    "after": "2afa6259191dbf8fef0c459d103363652a87efb91fff9a3bd3e342642ab1e5fe"
+    "before": "2afa6259191dbf8fef0c459d103363652a87efb91fff9a3bd3e342642ab1e5fe",
+    "after": "e61f1331b1d461145fc603591221921919385ce7d9bbd6f89a761955c811822e"
   },
   "shizunami-hourly/index.html": {
-    "before": "57cbe8590afb449df0a2df52456ed9599d7b61734291cb5b0f57b0ed487e9e0d",
-    "after": "7985df9a529cd11922b82f55fb0f5004a344f4a399e01a4f491143549e491afa"
+    "before": "7985df9a529cd11922b82f55fb0f5004a344f4a399e01a4f491143549e491afa",
+    "after": "7c5e88ded054d34a34dd89abba8a9adcd9d78c33caa5809cd538a939c54898e9"
   },
   "hamadutu-hourly/app.js": {
-    "before": "2ce9485196c0a88924a8a5b2dc7826978110ed4c319224a23be15658c3a9256d",
-    "after": "f6ed3f9d8d157c1c817e694ca985ed146cd1a65180120c56bfe4fce85630f17f"
+    "before": "f6ed3f9d8d157c1c817e694ca985ed146cd1a65180120c56bfe4fce85630f17f",
+    "after": "b8c088803557e566c1d27a27ee97cb2249b578071414ee8f6ec5dd1475557489"
   },
   "hamadutu-hourly/adapter.js": {
-    "before": "e5d8077eb4582a1b83af4c4db5bf2132af9a5050ea8eab9d331926ef617d2c30",
-    "after": "e2f5827dea69d76cffda6d438e1681b84eff44c2704cbe226c1618217d6f7353"
+    "before": "e2f5827dea69d76cffda6d438e1681b84eff44c2704cbe226c1618217d6f7353",
+    "after": "1cf9e8119625190af5e93c16663c14bc5e474c40401019f4b26ba3fe20411af4"
   },
   "hamadutu-hourly/index.html": {
-    "before": "a81d301e6abdc5ef2aaaf3d147caf6278ffb1604e9a3f4cd1171df5c888a0e93",
-    "after": "8a4d691af428bcbb8c94f87c5d990c171a2911a6d8a09096047c5b63989336cf"
+    "before": "8a4d691af428bcbb8c94f87c5d990c171a2911a6d8a09096047c5b63989336cf",
+    "after": "f1334cca7b3b84c6d7d71fd84998bb5a5e54e6ce7bcfd19f5ac8dcdff048bba0"
   },
   "takahama-hourly/app.js": {
-    "before": "62aed158f8742189aaa110aab69f22a7df58908f8c556d7632fc633d7f94e42a",
-    "after": "0eee9d2abf0d7247c120ee3b9a870ce4b93e777dace95079834ee51a161c402c"
+    "before": "0eee9d2abf0d7247c120ee3b9a870ce4b93e777dace95079834ee51a161c402c",
+    "after": "e6d8735d5b373f3073f0e1c411346fc3b96f0f51dec15d68f4ec27bb92911511"
   },
   "takahama-hourly/adapter.js": {
-    "before": "6c84035ca3a01809b318c9233b2684b76c67247b756dfb723737a3bf85896001",
-    "after": "6396951dc0e6777f74e13b2a8fcb45aa231614049a8a02baaac4443374e582e7"
+    "before": "6396951dc0e6777f74e13b2a8fcb45aa231614049a8a02baaac4443374e582e7",
+    "after": "f47bdf9dbbb1ce5dc901eaaf03ab405646ee8e85f9e17fa9a1afdf8250e533a8"
   },
   "takahama-hourly/index.html": {
-    "before": "a373c36b08159d30ce7d992bf743ef0ef253a3a90cae558f1931afeb2c537053",
-    "after": "0082c8be70cf541e3eef2e270edb86d0957675a7089414fd90cc96f4c761a23a"
+    "before": "0082c8be70cf541e3eef2e270edb86d0957675a7089414fd90cc96f4c761a23a",
+    "after": "daa6e7363f6abe40438649fee906ff01f31e0be00c666cbeac0b2f1d093486c0"
   },
   "hakuto-hourly/app.js": {
-    "before": "a55e9524e6853e61122549b643a9bb85aa1d2f46ea583b90812deeb16777de97",
-    "after": "b34e41b1485bc665de35d4ad3549dd52350240aef138fea9ee99a84da6d199e4"
+    "before": "b34e41b1485bc665de35d4ad3549dd52350240aef138fea9ee99a84da6d199e4",
+    "after": "0c297293f86b5844f290f4480126a2bf33706881e91897d01c72ff880c635c2b"
   },
   "hakuto-hourly/adapter.js": {
-    "before": "77cabbc940ba0fddf2499d5d69317bca28696b55c68543fee54590c1c33f35a2",
-    "after": "9eb50a4be1089069562fe25305e7670821f8cec72fc7dc7b70d263e057ecd6e3"
+    "before": "9eb50a4be1089069562fe25305e7670821f8cec72fc7dc7b70d263e057ecd6e3",
+    "after": "4f5fc4102b33e9261e02cdec85a14edc1fb6d9a038518308de6176f3b69270ff"
   },
   "hakuto-hourly/index.html": {
-    "before": "80397630c2ec5477fc607df195eb2526db028f262da8f2db83f0ae992b59a513",
-    "after": "18adf8010736eeb9cce3cc25e6e70714eab10d2bf5304ba70e1f3006a4397cd1"
+    "before": "18adf8010736eeb9cce3cc25e6e70714eab10d2bf5304ba70e1f3006a4397cd1",
+    "after": "f2dba097474feb2161e9f03163a55ac5bc1ff15ee5fa09dcf4ecb4cb93fbce54"
   }
 }
