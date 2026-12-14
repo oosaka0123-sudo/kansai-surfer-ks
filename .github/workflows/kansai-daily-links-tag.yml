@@ -1,20 +1,15 @@
 name: Kansai daily diary links (blog list and spot pages)
 
-# Runs once when the tag script is merged to main (and on manual dispatch): adds
+# Manual dispatch after verifying the diary widget and private backup key: adds
 # one <script defer src="/daily/ks-daily-links.js"> line before </body> of
 # /kansai/blog/index.php and the nine spot pages. The widget reads
 # /daily/index.json (published by daily-blog-publish.yml) and shows the
 # 関西サーフ日誌 box; if the index cannot be read, the page stays as it is.
-# All ten originals are read and kept as an artifact before any write. Each page
+# All ten originals are read and encrypted before uploading an artifact. Each page
 # is put back if its live page does not verify, and the restore is checked over
 # FTPS and HTTPS.
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - 'scripts/daily_links_tag.py'
   workflow_dispatch:
 
 permissions:
@@ -37,16 +32,40 @@ jobs:
           php --version
           python3 scripts/test_daily_links_tag.py
           python3 scripts/test_daily_blog.py
+      - name: Require a dedicated backup encryption passphrase
+        env:
+          KS_DAILY_BACKUP_KEY: ${{ secrets.KS_DAILY_BACKUP_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ${#KS_DAILY_BACKUP_KEY} -lt 32 ]]; then
+            echo "::error::Configure a dedicated random backup passphrase (at least 32 characters) before deploying."
+            exit 1
+          fi
+          command -v gpg >/dev/null
       - name: Back up all ten production files before any write
         env:
           KS_FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
           KS_FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
         run: python3 scripts/daily_links_tag.py backup
-      - name: Keep the originals as an artifact (before anything changes)
+      - name: Encrypt and verify backups before any public artifact upload
+        env:
+          KS_DAILY_BACKUP_KEY: ${{ secrets.KS_DAILY_BACKUP_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          archive="$RUNNER_TEMP/ks-daily-tag-backup.tar"
+          encrypted="$RUNNER_TEMP/ks-daily-tag-backup.tar.gpg"
+          trap 'rm -f "$archive"' EXIT
+          tar -C "$RUNNER_TEMP/ks-daily-tag-backup" -cf "$archive" .
+          printf '%s\n' "$KS_DAILY_BACKUP_KEY" | gpg --batch --yes --no-symkey-cache --pinentry-mode loopback --passphrase-fd 0 --symmetric --cipher-algo AES256 --output "$encrypted" "$archive"
+          printf '%s\n' "$KS_DAILY_BACKUP_KEY" | gpg --batch --no-symkey-cache --pinentry-mode loopback --passphrase-fd 0 --decrypt "$encrypted" | cmp - "$archive"
+      - name: Keep only the encrypted originals as an artifact
         uses: actions/upload-artifact@v4
         with:
           name: kansai-daily-links-before-${{ github.run_id }}
-          path: ${{ runner.temp }}/ks-daily-tag-backup
+          path: ${{ runner.temp }}/ks-daily-tag-backup.tar.gpg
           if-no-files-found: error
           retention-days: 30
       - name: Tag the blog list and spot pages and verify them
