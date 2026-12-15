@@ -5,7 +5,7 @@ const adapter=fs.readFileSync(path.join(dir,'adapter.js'),'utf8'),index=fs.readF
 test('only Kounohama coordinates and proper section sequence',()=>{
  const words=['id="ks10-forecast"','id="kounohama-windy"','class="wave-report-box"','class="context-call"'];
  for(const x of words)assert.equal(html.split(x).length-1,1,x);
- const positions=['id="kounohama-hourly-section"','id="ks10-forecast"','id="kounohama-windy"','class="wave-report-box"','<span class="no">06</span>','<span class="no">07</span>','class="context-call"','<span class="no">08</span>'].map(x=>html.indexOf(x));
+ const positions=['id="kounohama-hourly-section"','id="ks10-forecast"','id="kounohama-windy"','<span class="no">06</span>','class="wave-report-box"','<span class="no">07</span>','<span class="no">08</span>','class="context-call"','<span class="no">09</span>'].map(x=>html.indexOf(x));
  assert(positions.every(x=>x>0)&&positions.slice(1).every((x,i)=>x>positions[i]));
  assert(html.includes('lat=34.33771&amp;lon=136.87966')&&html.includes('zoom=11')&&html.includes('overlay=wind&amp;product=ecmwf'));
  assert.equal((html.match(/sns-(?:ig|fb|tt|x|yt)'\)\?\.addEventListener/g)||[]).length,5);
@@ -65,6 +65,7 @@ test('10day starts after DOM parsing and falls back to fresh local site forecast
  assert(html.includes("data/spot_kounohama.json?ks10_cache="));
  assert(html.includes("age<86400000"));
  assert(html.includes("savedCache={marine:siteData.marine,weather:siteData.weather}"));
- assert(html.includes("10日分取得不可：サイト保存分"));
+ assert(html.includes(String.raw`\u9577\u671f\u4e88\u5831\u306e\u4e0d\u8db3\u30fb\u53d6\u5f97\u4e0d\u53ef\uff1a\u30b5\u30a4\u30c8\u4fdd\u5b58\u4e88\u5831`));
+ assert(html.includes('render(savedCache.marine,savedCache.weather)'));
 });
 test('Windy links consistently use beach coordinates independent of API input',()=>{const links=[...html.matchAll(/https:\/\/(?:(?:embed|www)\.)?windy\.com\/[^"'\s<>]+/g)].map(x=>x[0]);assert(links.length>=7);assert(links.every(x=>x.includes('34.33771')&&x.includes('136.87966')));assert(adapter.includes('latitude: 34.34, longitude: 136.92'));});
