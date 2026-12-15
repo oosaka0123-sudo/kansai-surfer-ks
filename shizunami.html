@@ -274,8 +274,8 @@ a.ks-guide-glow:focus-visible { outline: 2px solid #b6eaff; outline-offset: 3px;
         var media=p.file||'',type=p.type||'',name=escHtml(p.name||'現地サーファー'),time=escHtml(p.created_at||'');
         var comment=escHtml(p.text||'現地レポートが届きました。').replace(/\n/g,'<br>');
         var mediaHtml=isVideo(media,type)
-          ?'<div class="wave-report-media"><video src="'+escHtml(media)+'" controls playsinline preload="metadata"></video></div>'
-          :'<div class="wave-report-media"><img src="'+escHtml(media)+'" alt="静波 現地投稿" loading="lazy"></div>';
+          ?'<div class="wave-report-media"><video src="'+escHtml(media)+'" controls playsinline preload="none"></video></div>'
+          :'<div class="wave-report-media"><img src="'+escHtml(media)+'" alt="静波 現地投稿" loading="lazy" decoding="async"></div>';
         return '<article class="wave-report-card">'+mediaHtml+'<div class="wave-report-body"><div class="wave-report-meta"><span>'+name+'</span><span>'+time+'</span></div><h3 class="wave-report-title">静波</h3><p class="wave-report-comment">'+comment+'</p></div></article>';
       }).join('');
     })
@@ -287,7 +287,7 @@ a.ks-guide-glow:focus-visible { outline: 2px solid #b6eaff; outline-offset: 3px;
 </script>
 
 <section class="section cam-section">
-  <h2 class="section-title"><span class="no">03</span><i class="fa-solid fa-video ico"></i>ライブカメラ</h2>
+  <h2 class="section-title"><span class="no">02</span><i class="fa-solid fa-video ico"></i>ライブカメラ</h2>
   <p class="cam-intro">静波のライブカメラでは最新の波情報や海面状況をリアルタイムで確認できます。サーフィン前はライブカメラと波予想をあわせてチェックすることで、より正確なコンディション判断が可能です。</p>
   <div class="cam-link-grid">
     <div class="cam-link featured" style="grid-column:1/-1;">
@@ -317,7 +317,7 @@ a.ks-guide-glow:focus-visible { outline: 2px solid #b6eaff; outline-offset: 3px;
 </section>
 
 <section class="section" id="shizunami-hourly-section">
-  <h2 class="section-title"><span class="no">04</span><i class="fa-solid fa-chart-line ico"></i>波・風</h2>
+  <h2 class="section-title"><span class="no">03</span><i class="fa-solid fa-chart-line ico"></i>波・風</h2>
   <div class="ks-hourly4">
     <p style="font-size:11px;text-align:right;margin:0 0 7px;color:#b4d5e4">グラフが表示されない場合は
       <a href="shizunami-hourly/index.html?v=20261127-1" target="_blank" rel="noopener noreferrer" style="color:#7de2f5;text-decoration:underline">別画面で開く</a>
@@ -380,7 +380,7 @@ a.ks-guide-glow:focus-visible { outline: 2px solid #b6eaff; outline-offset: 3px;
 
 <section class="section ks10-section" id="ks10-forecast" aria-labelledby="ks10-title">
   <div class="ks10-heading">
-    <h2 class="section-title ks10-title" id="ks10-title"><span class="no">05</span><i class="fa-solid fa-calendar-week ico" aria-hidden="true"></i>10日間の波・風予報</h2>
+    <h2 class="section-title ks10-title" id="ks10-title"><span class="no">04</span><i class="fa-solid fa-calendar-week ico" aria-hidden="true"></i>10日間の波・風予報</h2>
     <span class="ks10-subtitle">静波｜5:00〜17:00</span>
   </div>
   <div class="ks10-table-wrap">
@@ -738,7 +738,7 @@ a.ks-guide-glow:focus-visible { outline: 2px solid #b6eaff; outline-offset: 3px;
 
 <section class="section ks-windy-section" id="shizunami-windy" aria-labelledby="shizunami-windy-title" style="padding-top:34px;padding-bottom:42px;">
   <h2 class="section-title" id="shizunami-windy-title" style="margin-bottom:12px;">
-    <i class="fa-solid fa-wind ico" aria-hidden="true"></i>Windy｜風・波マップ
+    <span class="no">05</span><i class="fa-solid fa-wind ico" aria-hidden="true"></i>Windy｜風・波マップ
   </h2>
   <p style="font-size:0.83rem;color:var(--cream-soft);line-height:1.7;margin:0 0 14px;">静波周辺の風・波の予測マップです。地図上で日時や表示項目を切り替えられます。</p>
   <div class="ks-windy-switch" role="group" aria-label="Windyの表示切り替え" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0 14px;">
@@ -794,7 +794,7 @@ a.ks-guide-glow:focus-visible { outline: 2px solid #b6eaff; outline-offset: 3px;
 
 <section class="section">
   <h2 class="section-title">
-    <span class="no">02</span><i class="fa-solid fa-camera-retro ico"></i>現地波レポート
+    <span class="no">06</span><i class="fa-solid fa-camera-retro ico"></i>現地波レポート
   </h2>
   <div class="wave-report-box" style="margin:0;">
     <div class="wave-report-head" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;margin-bottom:16px;">
@@ -815,12 +815,12 @@ a.ks-guide-glow:focus-visible { outline: 2px solid #b6eaff; outline-offset: 3px;
 
 
 <section class="section">
-  <h2 class="section-title"><span class="no">06</span><i class="fa-solid fa-circle-info ico"></i>スポット情報</h2>
+  <h2 class="section-title"><span class="no">07</span><i class="fa-solid fa-circle-info ico"></i>スポット情報</h2>
   <div class="profile-grid">
     <ul class="profile-list">
       <li><div class="label"><i class="fa-solid fa-umbrella-beach"></i>ブレイク</div><div class="val">ビーチブレイク。広大な砂浜で複数ピーク。</div></li>
       <li><div class="label"><i class="fa-solid fa-compass"></i>ビーチ方位</div><div class="val"><strong>南東</strong>向き。</div></li>
-      <li><div class="label"><i class="fa-solid fa-wind"></i>ベスト風向</div><div class="val"><strong>北西</strong>のオフショア。</div></li>
+      <li><div class="label"><i class="fa-solid fa-wind"></i>ベスト風向</div><div class="val"><strong>北西寄り</strong>の風が基本。風向による影響は入水場所や風速によって異なります。</div></li>
       <li><div class="label"><i class="fa-solid fa-water"></i>サイズ帯</div><div class="val">腰〜頭オーバー。台風時はビッグサイズ。</div></li>
       <li><div class="label"><i class="fa-solid fa-leaf"></i>ベストシーズン</div><div class="val">通年OK。台風シーズン（8〜10月）特に良好。</div></li>
       <li><div class="label"><i class="fa-solid fa-users"></i>レベル</div><div class="val">初級〜上級向け。</div></li>
@@ -831,7 +831,7 @@ a.ks-guide-glow:focus-visible { outline: 2px solid #b6eaff; outline-offset: 3px;
 
 <section class="section" style="background:var(--ink-deep);">
   <h2 class="section-title">
-    <span class="no">07</span>
+    <span class="no">08</span>
     <i class="fa-solid fa-map ico"></i>
     広域波高マップ
   </h2>
@@ -859,7 +859,7 @@ a.ks-guide-glow:focus-visible { outline: 2px solid #b6eaff; outline-offset: 3px;
 
 <section class="section" style="background:var(--ink-deep);">
   <h2 class="section-title">
-    <span class="no">08</span>
+    <span class="no">09</span>
     <i class="fa-brands fa-instagram ico"></i>
     #静波 SNS投稿
   </h2>
@@ -868,7 +868,13 @@ a.ks-guide-glow:focus-visible { outline: 2px solid #b6eaff; outline-offset: 3px;
     地元サーファー・遠征者のリアルタイム情報をチェック。
   </p>
   <div class="elfsight-wrapper" style="background: var(--cream); padding: 24px; border-radius: 8px;">
-    <script src="https://elfsightcdn.com/platform.js" async></script>
+    <script>
+    (function(){
+      var wrapper=document.currentScript.parentElement;
+      function load(){if(document.querySelector('script[src="https://elfsightcdn.com/platform.js"]'))return;var s=document.createElement("script");s.src="https://elfsightcdn.com/platform.js";s.async=true;document.head.appendChild(s);}
+      if("IntersectionObserver" in window){var observer=new IntersectionObserver(function(entries){if(entries.some(function(e){return e.isIntersecting;})){observer.disconnect();load();}},{rootMargin:"300px 0px"});observer.observe(wrapper);}else{load();}
+    })();
+    </script>
     <div class="elfsight-app-aae70e18-082a-49da-a362-11018339ff01" data-elfsight-app-lazy></div>
   </div>
   <p style="margin-top:14px;max-width:680px;">
@@ -957,7 +963,7 @@ a.ks-guide-glow:focus-visible { outline: 2px solid #b6eaff; outline-offset: 3px;
         var url='blog/posts/'+encodeURIComponent(a.slug)+'.php';
         return '<a href="' + url + '" style="text-decoration:none;color:inherit;background:rgba(11,29,42,0.6);border:1px solid rgba(242,234,217,0.13);overflow:hidden;display:block;">'
           + '<div style="height:150px;overflow:hidden;background:#111;">'
-          + '<img src="' + thumb + '" alt="' + escapeHtml(a.title) + '" style="width:100%;height:100%;object-fit:cover;">'
+          + '<img src="' + thumb + '" alt="' + escapeHtml(a.title) + '" loading="lazy" decoding="async" width="300" height="150" style="width:100%;height:100%;object-fit:cover;">'
           + '</div>'
           + '<div style="padding:14px;">'
           + '<h3 style="font-family:Shippori Mincho B1,serif;font-size:0.95rem;margin:0;color:#f2ead9;line-height:1.6;">' + escapeHtml(a.title) + '</h3>'
