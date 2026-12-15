@@ -1,107 +1,114 @@
-name: Deploy Kansai Surfer KS to Lolipop production
-
+name: One-time SURF LOCAL LINK KS theme release PR 340
 on:
   workflow_dispatch:
-
 permissions:
   contents: read
-
 concurrency:
   group: kansai-surfer-production-deploy
   cancel-in-progress: false
-
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'oosaka0123-sudo/kansai-surfer-ks' && github.ref == 'refs/heads/ops/local-support-340-release' && github.actor == 'oosaka0123-sudo'
     runs-on: ubuntu-latest
-    env:
-      FTP_SERVER: ftp.lolipop.jp
-      FTP_SERVER_DIR: /kansai
-      SITE_URL: https://kansai.rss7.net/
-
+    timeout-minutes: 8
     steps:
-      - name: Checkout main
-        uses: actions/checkout@v4
-
-      - name: Validate production source is present
-        shell: bash
+      - uses: actions/checkout@v4
+        with:
+          ref: ec4f0281bdf83614fd17b0bf69992e4b326de7ad
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 1fe88653112c4adc17cfdc61d4163064f2a033ff
+          path: previous-release
+          persist-credentials: false
+      - name: Validate approved source
         run: |
-          set -euo pipefail
-          test -f index.html || { echo '::error::Production index.html is not present on main; refusing deployment.'; exit 1; }
-          test -f isonoura.html || { echo '::error::Production isonoura.html is not present on main; refusing deployment.'; exit 1; }
-
-      - name: Prepare safe deployment bundle
-        shell: bash
-        run: |
-          set -euo pipefail
-          STAGE="$RUNNER_TEMP/kansai-production"
-          rm -rf "$STAGE"
-          mkdir -p "$STAGE"
-
-          rsync -a ./ "$STAGE/" \
-            --exclude '.git/' \
-            --exclude '.github/' \
-            --exclude '.gitignore' \
-            --exclude 'docs/' \
-            --exclude 'prototype/' \
-            --exclude 'AGENTS.md' \
-            --exclude 'HANDOFF.md' \
-            --exclude 'PROJECT_SPEC.md' \
-            --exclude 'README.md' \
-            --exclude 'data/' \
-            --exclude 'realtime/' \
-            --exclude 'logs/'
-
-          test -f "$STAGE/index.html"
-          test -f "$STAGE/isonoura.html"
-          test ! -e "$STAGE/.github"
-          test ! -e "$STAGE/prototype"
-          echo 'KS production bundle prepared. Runtime data/log directories are preserved on the server.'
-
-      - name: Install lftp
-        run: sudo apt-get update -qq && sudo apt-get install -y lftp
-
-      - name: Validate production FTPS settings
-        shell: bash
+          set -eu
+          test "$(git rev-parse HEAD)" = ec4f0281bdf83614fd17b0bf69992e4b326de7ad
+          test "$(git -C previous-release rev-parse HEAD)" = 1fe88653112c4adc17cfdc61d4163064f2a033ff
+          node --check local-support/app.js
+          node --test tests/local-support.test.cjs
+          cmp local-support/app.js previous-release/local-support/app.js
+          test "$(find local-support -name 'category-*.webp' | wc -l)" -eq 6
+      - name: Back up and publish exact eight files through existing FTPS
         env:
-          FTP_USERNAME: ${{ secrets.KS_PROD_FTP_USER }}
-          FTP_PASSWORD: ${{ secrets.KS_PROD_FTP_PASSWORD }}
+          FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+          FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        shell: bash
         run: |
           set -euo pipefail
           set +x
-          test -n "$FTP_USERNAME" || { echo '::error::KS_PROD_FTP_USER is not configured.'; exit 1; }
-          test -n "$FTP_PASSWORD" || { echo '::error::KS_PROD_FTP_PASSWORD is not configured.'; exit 1; }
-          [ "$FTP_SERVER" = 'ftp.lolipop.jp' ] || { echo '::error::Unexpected FTP host.'; exit 1; }
-          [ "$FTP_SERVER_DIR" = '/kansai' ] || { echo '::error::Unexpected production directory.'; exit 1; }
-          [ "$SITE_URL" = 'https://kansai.rss7.net/' ] || { echo '::error::Unexpected production URL.'; exit 1; }
-
-      - name: Upload to Lolipop without remote deletion
-        shell: bash
-        env:
-          FTP_USERNAME: ${{ secrets.KS_PROD_FTP_USER }}
-          FTP_PASSWORD: ${{ secrets.KS_PROD_FTP_PASSWORD }}
-        run: |
-          set -euo pipefail
-          set +x
-          STAGE="$RUNNER_TEMP/kansai-production"
-          lftp <<LFTP_EOF
-          set cmd:fail-exit true
-          set ftp:ssl-force true
-          set ftp:ssl-protect-data true
-          set ftp:passive-mode true
-          set net:timeout 20
-          set net:max-retries 3
-          open -u "$FTP_USERNAME","$FTP_PASSWORD" "$FTP_SERVER"
-          mirror --reverse --verbose=1 --no-perms "$STAGE" "$FTP_SERVER_DIR"
-          bye
-          LFTP_EOF
-
-      - name: Verify production pages
-        shell: bash
-        run: |
-          set -euo pipefail
-          curl --fail --silent --show-error --location --retry 5 --retry-delay 3 "$SITE_URL" >/tmp/ks-home.html
-          curl --fail --silent --show-error --location --retry 5 --retry-delay 3 "${SITE_URL}isonoura.html" >/tmp/ks-isonoura.html
-          grep -qi '<html' /tmp/ks-home.html
-          grep -qi '<html' /tmp/ks-isonoura.html
-          echo 'Kansai Surfer KS production verification succeeded.'
+          python3 - <<'PY'
+          import os, pathlib, hashlib, ftplib, ssl, io, urllib.request, time
+          dirname='local-support'
+          images=['category-'+n+'.webp' for n in ['camp','food','sauna','school','stay','surfshop']]
+          changed=['style.css','index.html']
+          paths=images+changed
+          payload={p:pathlib.Path(dirname,p).read_bytes() for p in paths}
+          old={p:pathlib.Path('previous-release',dirname,p).read_bytes() for p in changed+['app.js']}
+          backupdir=pathlib.Path(os.environ['RUNNER_TEMP'],'local-support-before')
+          backupdir.mkdir(exist_ok=True)
+          def get(ftp,p):
+              buf=io.BytesIO()
+              ftp.retrbinary('RETR '+p,buf.write)
+              return buf.getvalue()
+          def web(p):
+              req=urllib.request.Request('https://kansai.rss7.net/'+p+'?release340='+str(time.time_ns()),headers={'User-Agent':'KS release verifier'})
+              with urllib.request.urlopen(req,timeout=20) as r:
+                  assert r.status==200
+                  return r.read()
+          def verify(p,data):
+              for i in range(4):
+                  try:
+                      assert web(dirname+'/'+p)==data
+                      return
+                  except Exception:
+                      if i==3: raise
+                      time.sleep(2)
+          with ftplib.FTP_TLS(context=ssl.create_default_context(),timeout=25) as ftp:
+              ftp.connect('ftp.lolipop.jp',21)
+              ftp.login(os.environ['FTP_USER'],os.environ['FTP_PASS'])
+              ftp.prot_p()
+              ftp.cwd('/kansai')
+              names={v.rstrip('/').split('/')[-1] for v in ftp.nlst()}
+              assert {'index.html','isonoura.html','data',dirname}<=names
+              ftp.cwd(dirname)
+              names={v.rstrip('/').split('/')[-1] for v in ftp.nlst()}-{'.','..'}
+              assert set(old)<=names
+              assert get(ftp,'app.js')==old['app.js']
+              backup={}
+              for p in changed:
+                  data=get(ftp,p)
+                  assert data in (old[p],payload[p]), 'Unexpected production baseline: '+p
+                  backup[p]=data
+                  (backupdir/p).write_bytes(data)
+              for p in images:
+                  if p in names:
+                      assert get(ftp,p)==payload[p], 'Unexpected existing image: '+p
+              touched=[]
+              try:
+                  for p in paths:
+                      if p in changed:
+                          touched.append(p)
+                      if p in changed or p not in names:
+                          ftp.storbinary('STOR '+p,io.BytesIO(payload[p]))
+                      assert get(ftp,p)==payload[p]
+                      verify(p,payload[p])
+                      print('FTP_HTTPS_VERIFIED',p,hashlib.sha256(payload[p]).hexdigest(),flush=True)
+                  assert web(dirname+'/')==payload['index.html']
+                  assert web(dirname+'/app.js')==old['app.js']
+                  assert b'<html' in web('index.html').lower()
+                  print('LOCAL_SUPPORT_340_PUBLISHED',flush=True)
+              except Exception:
+                  for p in reversed(touched):
+                      ftp.storbinary('STOR '+p,io.BytesIO(backup[p]))
+                      assert get(ftp,p)==backup[p]
+                  raise
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: local-support-pr340-before
+          path: ${{ runner.temp }}/local-support-before/
+          if-no-files-found: ignore
+          retention-days: 7
