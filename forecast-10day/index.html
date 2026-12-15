@@ -1,11 +1,132 @@
 <!doctype html>
-<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#0c202d"><meta name="robots" content="noindex,follow"><title>9地点・10日間の波予報一覧｜関西サーファーKS</title><meta name="description" content="関西近郊9サーフポイントの波高・風速・風向・判定を日付別または10日間一覧で比較。"><link rel="icon" href="/img/favicon.png"><style>
-*{box-sizing:border-box}html{color-scheme:dark}body{margin:0;background:#0d202d;color:#f4f4ef;font-family:system-ui,"Noto Sans JP",sans-serif;line-height:1.55}a{color:inherit;text-decoration:none}a:hover{text-decoration:underline}header{border-bottom:1px solid #29404d;padding:16px max(14px,calc((100vw - 1050px)/2));display:flex;align-items:center;gap:14px}header img{width:auto;height:40px;vertical-align:middle}header em{font:italic 17px Georgia,serif;letter-spacing:2px}header .home{margin-left:auto;color:#b4d5e4;font-size:12px;white-space:nowrap}main{max-width:1050px;margin:auto;padding:20px 12px 40px}h1{font-family:Georgia,"Yu Mincho",serif;font-size:clamp(23px,5vw,38px);margin:5px 0 8px;line-height:1.35}h2{font-size:15px;margin:0}p{margin:7px 0}.eyebrow{font-size:11px;letter-spacing:2px;color:#ec8f73}.muted{color:#b1ccd6;font-size:12px}.tabs{display:flex;gap:6px;margin:20px 0 12px}.tabs button{flex:1}button,select{font:inherit;color:#f1faff;background:#153747;border:1px solid #365969;border-radius:7px;padding:9px;cursor:pointer}button[aria-pressed=true]{background:#087d96;border-color:#24c7de;font-weight:700}button:disabled{opacity:.5;cursor:wait}button:focus-visible,a:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid #6fe5ef;outline-offset:2px}.dates{display:flex;gap:5px;overflow-x:auto;padding:3px 2px 10px}.dates[hidden],#options[hidden]{display:none}.dates button{flex:0 0 66px;min-height:52px;font-size:12px;padding:5px}.dates small{display:block;font-size:10px}.sun{color:#ff9ca9}.sat{color:#79d7f0}.toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0}.toolbar select{font-size:12px;padding:6px}.table-wrap{border:1px solid #295365;border-radius:10px;overflow-x:auto}.table-wrap table{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}th,td{border-bottom:1px solid #274b5a;border-right:1px solid #244657;text-align:center;padding:10px 3px}th:last-child,td:last-child{border-right:0}tbody tr:last-child>*{border-bottom:0}thead th{background:#103749;color:#d3eaf1;font-size:11px;line-height:1.2;height:48px}thead th:first-child{width:24%}thead th:nth-child(2){width:8%}thead th:nth-child(3){width:23%}thead th:nth-child(4){width:18%}thead th:nth-child(5){width:11%}thead th:nth-child(6){width:16%}tbody tr>*{background:#0a2b3c;height:54px;font-size:12px}tbody tr:nth-child(even)>*{background:#0c3142}tbody th{text-align:left;padding-left:7px;font-size:12px;overflow-wrap:anywhere}tbody td:nth-child(5){font-size:11px;white-space:nowrap}.beach{display:block;font-size:9px;color:#9cc3ce;font-weight:400}.track{height:29px;background:#183f54;position:relative;display:grid;place-items:center;border-radius:6px;overflow:hidden}.track i{position:absolute;left:0;top:0;bottom:0;border-radius:6px}.wave{background:linear-gradient(90deg,#058cb4,#19d1ed)}.wind{background:linear-gradient(90deg,#b55b0a,#ffa826)}.over{background:#ef4444}.track b{position:relative;white-space:nowrap;font-size:11px;text-shadow:0 1px 3px #071721}.stars{display:block;color:#ffd57a;font-size:11px;letter-spacing:-.08em;white-space:nowrap}.verdict{display:block;font-size:10px;font-weight:700;white-space:nowrap}.action-go .verdict,.verdict.action-go{color:#6df3b8}.verdict.action-ok{color:#7de2f5}.verdict.action-meh{color:#f4c87e}.verdict.action-no,.empty{color:#a5bac7}.matrix table{width:max-content;min-width:100%;table-layout:auto}.matrix th,.matrix td{min-width:86px}.matrix th:first-child,.matrix tbody th{position:sticky;left:0;z-index:1;min-width:112px;background:#123747}.matrix-cell small{display:block;font-size:11px}.matrix-cell.action-go{background:#145447}.matrix-cell.action-ok{background:#10445a}.wind-text{color:#ffc56c}.actions{display:flex;gap:8px;flex-wrap:wrap;margin:13px 0}.actions button{font-size:12px}.notes{font-size:12px;color:#b4cbd5;margin-top:14px}details{margin-top:15px;color:#b4cbd5;font-size:12px}details ul{padding-left:18px}footer{border-top:1px solid #29404d;padding:15px 12px;text-align:center;font-size:12px;color:#a2bdc9}@media(max-width:390px){main{padding-inline:8px}th,td{padding-inline:2px}tbody th{font-size:11px;padding-left:4px}.track b,.stars,.verdict{font-size:10px}thead th{font-size:10px}tbody td:nth-child(5){font-size:10px}}@media(min-width:650px){main{padding-inline:24px}.track b,tbody th,.verdict,.stars{font-size:14px}thead th{font-size:13px}}
-</style><script src="/isonoura-beach-wave.js?v=20261125-1" defer></script><script src="./app.js" defer></script></head><body>
-<header><a href="/" aria-label="関西サーファーKS ホーム"><img src="/img/logo-ks-white.png" alt="KS"></a><em>Kansai Surf</em><a class="home" href="/">ホームへ</a></header>
-<main><p class="eyebrow">KS SPECIAL FORECAST</p><h1>9地点・10日間の波予報</h1><p class="muted">関西から行けるサーフポイントを一括比較｜5:00〜17:00 JST</p>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#0c202d"><meta name="robots" content="noindex,follow"><title>9地点・10日間の波予報一覧｜関西サーファーKS</title><meta name="description" content="関西近郊9サーフポイントの波高・風速・風向・判定を日付別または10日間一覧で比較。"><link rel="icon" href="/img/favicon.png"><link rel="stylesheet" href="/nami_common.css?v=1018"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@400;600;800&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,500;1,9..144,300&family=Noto+Sans+JP:wght@300;400;500;700;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"><link rel="canonical" href="https://kansai.rss7.net/forecast-10day/"><meta property="og:type" content="website"><meta property="og:title" content="9地点・10日間の波予報一覧｜関西サーファーKS"><meta property="og:url" content="https://kansai.rss7.net/forecast-10day/"><style>#ks10-main *{box-sizing:border-box}#ks10-main html{color-scheme:dark}#ks10-main body{margin:0;background:#0d202d;color:#f4f4ef;font-family:system-ui,"Noto Sans JP",sans-serif;line-height:1.55}#ks10-main a{color:inherit;text-decoration:none}#ks10-main a:hover{text-decoration:underline}#ks10-main{max-width:1050px;margin:auto;padding:20px 12px 40px}#ks10-main h1{font-family:Georgia,"Yu Mincho",serif;font-size:clamp(23px,5vw,38px);margin:5px 0 8px;line-height:1.35}#ks10-main h2{font-size:15px;margin:0}#ks10-main p{margin:7px 0}#ks10-main .eyebrow{font-size:11px;letter-spacing:2px;color:#ec8f73}#ks10-main .muted{color:#b1ccd6;font-size:12px}#ks10-main .tabs{display:flex;gap:6px;margin:20px 0 12px}#ks10-main .tabs button{flex:1}#ks10-main button,#ks10-main select{font:inherit;color:#f1faff;background:#153747;border:1px solid #365969;border-radius:7px;padding:9px;cursor:pointer}#ks10-main button[aria-pressed=true]{background:#087d96;border-color:#24c7de;font-weight:700}#ks10-main button:disabled{opacity:.5;cursor:wait}#ks10-main button:focus-visible,#ks10-main a:focus-visible,#ks10-main select:focus-visible,#ks10-main summary:focus-visible{outline:2px solid #6fe5ef;outline-offset:2px}#ks10-main .dates{display:flex;gap:5px;overflow-x:auto;padding:3px 2px 10px}#ks10-main .dates[hidden],#ks10-main #options[hidden]{display:none}#ks10-main .dates button{flex:0 0 66px;min-height:52px;font-size:12px;padding:5px}#ks10-main .dates small{display:block;font-size:10px}#ks10-main .sun{color:#ff9ca9}#ks10-main .sat{color:#79d7f0}#ks10-main .toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0}#ks10-main .toolbar select{font-size:12px;padding:6px}#ks10-main .table-wrap{border:1px solid #295365;border-radius:10px;overflow-x:auto}#ks10-main .table-wrap table{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;font-variant-numeric:tabular-nums}#ks10-main th,#ks10-main td{border-bottom:1px solid #274b5a;border-right:1px solid #244657;text-align:center;padding:10px 3px}#ks10-main th:last-child,#ks10-main td:last-child{border-right:0}#ks10-main tbody tr:last-child>*{border-bottom:0}#ks10-main thead th{background:#103749;color:#d3eaf1;font-size:11px;line-height:1.2;height:48px}#ks10-main thead th:first-child{width:24%}#ks10-main thead th:nth-child(2){width:8%}#ks10-main thead th:nth-child(3){width:23%}#ks10-main thead th:nth-child(4){width:18%}#ks10-main thead th:nth-child(5){width:11%}#ks10-main thead th:nth-child(6){width:16%}#ks10-main tbody tr>*{background:#0a2b3c;height:54px;font-size:12px}#ks10-main tbody tr:nth-child(even)>*{background:#0c3142}#ks10-main tbody th{text-align:left;padding-left:7px;font-size:12px;overflow-wrap:anywhere}#ks10-main tbody td:nth-child(5){font-size:11px;white-space:nowrap}#ks10-main .beach{display:block;font-size:9px;color:#9cc3ce;font-weight:400}#ks10-main .track{height:29px;background:#183f54;position:relative;display:grid;place-items:center;border-radius:6px;overflow:hidden}#ks10-main .track i{position:absolute;left:0;top:0;bottom:0;border-radius:6px}#ks10-main .wave{background:linear-gradient(90deg,#058cb4,#19d1ed)}#ks10-main .wind{background:linear-gradient(90deg,#b55b0a,#ffa826)}#ks10-main .over{background:#ef4444}#ks10-main .track b{position:relative;white-space:nowrap;font-size:11px;text-shadow:0 1px 3px #071721}#ks10-main .stars{display:block;color:#ffd57a;font-size:11px;letter-spacing:-.08em;white-space:nowrap}#ks10-main .verdict{display:block;font-size:10px;font-weight:700;white-space:nowrap}#ks10-main .action-go .verdict,#ks10-main .verdict.action-go{color:#6df3b8}#ks10-main .verdict.action-ok{color:#7de2f5}#ks10-main .verdict.action-meh{color:#f4c87e}#ks10-main .verdict.action-no,#ks10-main .empty{color:#a5bac7}#ks10-main .matrix table{width:max-content;min-width:100%;table-layout:auto}#ks10-main .matrix th,#ks10-main .matrix td{min-width:86px}#ks10-main .matrix th:first-child,#ks10-main .matrix tbody th{position:sticky;left:0;z-index:1;min-width:112px;background:#123747}#ks10-main .matrix-cell small{display:block;font-size:11px}#ks10-main .matrix-cell.action-go{background:#145447}#ks10-main .matrix-cell.action-ok{background:#10445a}#ks10-main .wind-text{color:#ffc56c}#ks10-main .actions{display:flex;gap:8px;flex-wrap:wrap;margin:13px 0}#ks10-main .actions button{font-size:12px}#ks10-main .notes{font-size:12px;color:#b4cbd5;margin-top:14px}#ks10-main details{margin-top:15px;color:#b4cbd5;font-size:12px}#ks10-main details ul{padding-left:18px}@media(max-width:390px){#ks10-main{padding-inline:8px}#ks10-main th,#ks10-main td{padding-inline:2px}#ks10-main tbody th{font-size:11px;padding-left:4px}#ks10-main .track b,#ks10-main .stars,#ks10-main .verdict{font-size:10px}#ks10-main thead th{font-size:10px}#ks10-main tbody td:nth-child(5){font-size:10px}}@media(min-width:650px){#ks10-main{padding-inline:24px}#ks10-main .track b,#ks10-main tbody th,#ks10-main .verdict,#ks10-main .stars{font-size:14px}#ks10-main thead th{font-size:13px}}
+
+body.ks10-page{padding-bottom:0}#ks10-main{color:var(--cream);font-family:"Noto Sans JP",system-ui,sans-serif}#ks10-main h1{font-family:"Shippori Mincho B1",serif;color:var(--cream)}#ks10-main .eyebrow{color:var(--coral-soft)}#ks10-main .table-wrap{scroll-margin-top:90px}#ks10-main .matrix thead th:not(:first-child){width:auto}#ks10-main .matrix th:first-child{z-index:2}#ks10-main .actions button{min-height:44px}#ks10-main [hidden]{display:none!important}</style><script src="/isonoura-beach-wave.js?v=20261125-1" defer></script><script src="./app.js?v=20261215-2" defer></script></head><body class="ks10-page">
+<header class="top-bar">
+  <a href="/index.html" class="logo" style="text-decoration:none;">
+    <img src="/img/logo-ks-white.png" alt="KS" style="height:36px;width:auto;margin-right:8px;vertical-align:middle;">
+    <span class="en">Kansai Surf</span>
+  </a>
+  <nav class="nav-pc">
+    <a href="/isonoura.html"><i class="fa-solid fa-water"></i>磯ノ浦</a>
+    <a href="/kounohama.html"><i class="fa-solid fa-water"></i>国府の浜</a>
+    <a href="/ikumi.html"><i class="fa-solid fa-water"></i>生見</a>
+    <a href="/komatsu.html"><i class="fa-solid fa-water"></i>小松海岸</a>
+    <a href="/irago.html"><i class="fa-solid fa-water"></i>伊良湖</a>
+    <a href="/shizunami.html"><i class="fa-solid fa-water"></i>静波</a>
+    <a href="/hamadutu.html"><i class="fa-solid fa-water"></i>浜詰</a>
+    <a href="/takahama.html"><i class="fa-solid fa-water"></i>高浜</a>
+    <a href="/hakuto.html"><i class="fa-solid fa-water"></i>白兎</a>
+  </nav>
+  <div class="sns-buttons">
+    <a href="https://www.instagram.com/kansaisurfer.ks/" target="_blank" rel="noopener" aria-label="Instagram">
+      <i class="fa-brands fa-instagram"></i>
+    </a>
+    <a href="https://facebook.com/kansaisurfer" target="_blank" rel="noopener" aria-label="Facebook">
+      <i class="fa-brands fa-facebook"></i>
+    </a>
+  </div>
+  <button class="hamburger" id="hamburger" aria-label="メニュー">
+    <span></span><span></span><span></span>
+  </button>
+  <span class="tag-live" id="clockTag"><span class="dot"></span>LIVE --:--</span>
+</header>
+<div class="mobile-menu" id="mobileMenu">
+  <div class="mm-section">メインメニュー</div>
+  <a href="/forecast-10day/" class="active" aria-current="page"><span class="mm-left"><i class="fa-solid fa-calendar-week" aria-hidden="true"></i>9地点・10日間の波予報</span></a>
+  <a href="/index.html"><span class="mm-left"><i class="fa-solid fa-house"></i>ホーム</span></a>
+  <a href="/blog/index.php"><span class="mm-left"><i class="fa-solid fa-newspaper"></i>ブログ</span></a>
+  <a href="https://suzuri.jp/kansaisurfer" target="_blank" rel="noopener"><span class="mm-left"><i class="fa-solid fa-shirt"></i>ショップ</span></a>
+
+  <div class="mm-section">サーフポイント</div>
+  <a href="/isonoura.html"><span class="mm-left"><i class="fa-solid fa-water"></i>磯ノ浦（和歌山）</span><span class="mm-guide-badge" onclick="event.preventDefault();event.stopPropagation();location.href='/isonoura_guide.html';">GUIDE</span></a>
+  <a href="/kounohama.html"><span class="mm-left"><i class="fa-solid fa-water"></i>伊勢・国府の浜（三重）</span><span class="mm-guide-badge" onclick="event.preventDefault();event.stopPropagation();location.href='/kounohama_guide.html';">GUIDE</span></a>
+  <a href="/ikumi.html"><span class="mm-left"><i class="fa-solid fa-water"></i>四国・生見（高知）</span><span class="mm-guide-badge" onclick="event.preventDefault();event.stopPropagation();location.href='/ikumi_guide.html';">GUIDE</span></a>
+  <a href="/komatsu.html"><span class="mm-left"><i class="fa-solid fa-water"></i>四国・小松海岸（徳島）</span><span class="mm-guide-badge" onclick="event.preventDefault();event.stopPropagation();location.href='/komatsu_guide.html';">GUIDE</span></a>
+  <a href="/irago.html"><span class="mm-left"><i class="fa-solid fa-water"></i>伊良湖（愛知）</span><span class="mm-guide-badge" onclick="event.preventDefault();event.stopPropagation();location.href='/irago_guide.html';">GUIDE</span></a>
+  <a href="/shizunami.html"><span class="mm-left"><i class="fa-solid fa-water"></i>静波（静岡）</span><span class="mm-guide-badge" onclick="event.preventDefault();event.stopPropagation();location.href='/shizunami_guide.html';">GUIDE</span></a>
+  <a href="/hamadutu.html"><span class="mm-left"><i class="fa-solid fa-water"></i>浜詰（京都・日本海）</span><span class="mm-guide-badge" onclick="event.preventDefault();event.stopPropagation();location.href='/hamadutu_guide.html';">GUIDE</span></a>
+  <a href="/takahama.html"><span class="mm-left"><i class="fa-solid fa-water"></i>高浜（福井・日本海）</span><span class="mm-guide-badge" onclick="event.preventDefault();event.stopPropagation();location.href='/takahama_guide.html';">GUIDE</span></a>
+  <a href="/hakuto.html"><span class="mm-left"><i class="fa-solid fa-water"></i>白兎（鳥取・日本海）</span><span class="mm-guide-badge" onclick="event.preventDefault();event.stopPropagation();location.href='/hakuto_guide.html';">GUIDE</span></a>
+
+  <div class="mm-section" data-ks-shimane-menu="1" style="font-size:12px">島根エリア</div>
+<a href="/shimane-koura.html" style="font-size:13px;min-height:44px"><span class="mm-left"><i class="fa-solid fa-water" aria-hidden="true"></i>古浦</span></a>
+<a href="/shimane-kumura.html" style="font-size:13px;min-height:44px"><span class="mm-left"><i class="fa-solid fa-water" aria-hidden="true"></i>久村</span></a>
+<a href="/shimane-hane.html" style="font-size:13px;min-height:44px"><span class="mm-left"><i class="fa-solid fa-water" aria-hidden="true"></i>波根</span></a>
+<a href="/shimane-senjo.html" style="font-size:13px;min-height:44px"><span class="mm-left"><i class="fa-solid fa-water" aria-hidden="true"></i>千畳</span></a>
+<a href="/shimane-otsuka.html" style="font-size:13px;min-height:44px"><span class="mm-left"><i class="fa-solid fa-water" aria-hidden="true"></i>大塚</span></a>
+<div class="mm-section">その他</div>
+  <a href="/about.html"><span class="mm-left"><i class="fa-solid fa-circle-info"></i>当サイトについて</span></a>
+  <a href="/contact.html"><span class="mm-left"><i class="fa-solid fa-envelope"></i>お問い合わせ</span></a>
+  <a href="https://kansai.rss7.net/secret/test.php"><span class="mm-left"><i class="fa-solid fa-lock"></i>SECRET MODE</span></a>
+</div>
+<main id="ks10-main"><p class="eyebrow">KS SPECIAL FORECAST</p><h1>9地点・10日間の波予報</h1><p class="muted">関西から行けるサーフポイントを一括比較｜5:00〜17:00 JST</p>
 <div class="tabs" role="group" aria-label="表示形式"><button id="day" aria-pressed="true">日付別に比較</button><button id="all" aria-pressed="false">10日間を一覧表示</button></div><div class="dates" id="dates" aria-label="日付選択"></div>
 <div class="toolbar"><h2 id="date-title">波予報</h2><div id="options"><label for="sort" class="muted">並び順 </label><select id="sort"><option value="rating">判定が良い順</option><option value="spot">ポイント順</option></select></div></div>
 <div id="table-wrap" class="table-wrap" tabindex="0" aria-label="予報一覧、10日間表示は横スクロールできます"><table id="forecast" aria-label="9地点の波・風予報"></table></div>
-<p id="status" class="muted" role="status">予報取得中…</p><div class="actions"><button id="reload">保存予報を更新</button><button id="extend">10日分を取得</button></div><p class="muted">初回はサイト保存予報（通常7日分）を表示。長期取得はボタンから。10日間のデータが揃わない場合は欠損を補いません。</p>
-<p class="notes">波高は沖合モデル値（磯ノ浦のみ既存のビーチ推定値）。風速は5〜17時の平均、判定は同時間帯の既存モデル評価の中央値です。実測の波サイズや入水の安全を保証するものではありません。最新の現地情報を確認してください。</p><details><summary>地点別のデータ取得状況</summary><ul id="source-detail"></ul></details><p class="muted">提供：<a href="https://open-meteo.com/">Open-Meteo</a></p><noscript>予報の表示にはJavaScriptが必要です。</noscript></main><footer><a href="/">関西サーファーKS</a></footer></body></html>
+<p id="status" class="muted" role="status">予報取得中…</p><div class="actions"><button id="reload">予報を更新</button><button id="extend" hidden>長期予報を再取得</button></div><p class="muted">先にサイト保存予報を表示し、10日分を自動取得します。長期予報が不足する場合は欠損を補いません。</p>
+<p class="notes">波高は沖合モデル値（磯ノ浦のみ既存のビーチ推定値）。風速は5〜17時の平均、判定は同時間帯の既存モデル評価の中央値です。実測の波サイズや入水の安全を保証するものではありません。最新の現地情報を確認してください。</p><details><summary>地点別のデータ取得状況</summary><ul id="source-detail"></ul></details><p class="muted">提供：<a href="https://open-meteo.com/">Open-Meteo</a></p><noscript>予報の表示にはJavaScriptが必要です。</noscript></main><footer>
+  <a href="https://kansai.rss7.net/index.html" class="logo" style="text-decoration:none;justify-content:center;">
+    <img src="https://kansai.rss7.net/img/logo-ks-white.png" alt="KS" style="height:24px;width:auto;margin-right:6px;vertical-align:middle;">
+    <span class="en" style="font-size:0.75rem;">Kansai Surf</span>
+  </a>
+
+  <div class="footer-sns" style="display:flex;align-items:center;justify-content:center;gap:24px;margin:22px 0;padding:8px 0;">
+    <a href="https://www.instagram.com/kansaisurfer.ks/" target="_blank" rel="noopener" aria-label="Instagram" title="Instagram" style="color:var(--cream-soft);font-size:1.7rem;line-height:1;padding:6px;text-decoration:none;"><i class="fa-brands fa-instagram" aria-hidden="true"></i></a>
+    <a href="https://facebook.com/kansaisurfer" target="_blank" rel="noopener" aria-label="Facebook" title="Facebook" style="color:var(--cream-soft);font-size:1.7rem;line-height:1;padding:6px;text-decoration:none;"><i class="fa-brands fa-facebook" aria-hidden="true"></i></a>
+    <a href="https://www.tiktok.com/@ks295223" target="_blank" rel="noopener" aria-label="TikTok" title="TikTok" style="color:var(--cream-soft);font-size:1.7rem;line-height:1;padding:6px;text-decoration:none;"><i class="fa-brands fa-tiktok" aria-hidden="true"></i></a>
+    <a href="https://x.com/kansaisurfer" target="_blank" rel="noopener" aria-label="X" title="X" style="color:var(--cream-soft);font-size:1.7rem;line-height:1;padding:6px;text-decoration:none;"><i class="fa-brands fa-x-twitter" aria-hidden="true"></i></a>
+    <a href="https://www.youtube.com/@kansaisurfes" target="_blank" rel="noopener" aria-label="YouTube" title="YouTube" style="color:var(--cream-soft);font-size:1.7rem;line-height:1;padding:6px;text-decoration:none;"><i class="fa-brands fa-youtube" aria-hidden="true"></i></a>
+  </div>
+
+  <div class="footer-links">
+    <a href="/forecast-10day/" aria-current="page"><i class="fa-solid fa-calendar-week" aria-hidden="true"></i> 9地点・10日間の波予報</a>
+    <a href="https://kansai.rss7.net/index.html"><i class="fa-solid fa-house" aria-hidden="true"></i> ホーム</a>
+    <a href="https://kansai.rss7.net/blog/index.php"><i class="fa-solid fa-newspaper" aria-hidden="true"></i> ブログ</a>
+    <a href="https://suzuri.jp/kansaisurfer" target="_blank" rel="noopener"><i class="fa-solid fa-shirt" aria-hidden="true"></i> ショップ</a>
+  </div>
+
+  <div class="footer-links">
+    <a href="https://kansai.rss7.net/isonoura.html"><i class="fa-solid fa-water" aria-hidden="true"></i> 磯ノ浦</a>
+    <a href="https://kansai.rss7.net/kounohama.html"><i class="fa-solid fa-water" aria-hidden="true"></i> 伊勢</a>
+    <a href="https://kansai.rss7.net/ikumi.html"><i class="fa-solid fa-water" aria-hidden="true"></i> 生見</a>
+    <a href="https://kansai.rss7.net/komatsu.html"><i class="fa-solid fa-water" aria-hidden="true"></i> 小松</a>
+    <a href="https://kansai.rss7.net/irago.html"><i class="fa-solid fa-water" aria-hidden="true"></i> 伊良湖</a>
+    <a href="https://kansai.rss7.net/shizunami.html"><i class="fa-solid fa-water" aria-hidden="true"></i> 静波</a>
+    <a href="https://kansai.rss7.net/hamadutu.html"><i class="fa-solid fa-water" aria-hidden="true"></i> 浜詰</a>
+    <a href="https://kansai.rss7.net/takahama.html"><i class="fa-solid fa-water" aria-hidden="true"></i> 高浜</a>
+    <a href="https://kansai.rss7.net/hakuto.html"><i class="fa-solid fa-water" aria-hidden="true"></i> 白兎</a>
+  </div>
+
+  <nav data-ks-shimane-footer="1" aria-label="島根エリア" style="display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px 10px;margin:4px auto 14px;padding:0 10px;font-size:0.75rem;line-height:1.5;color:var(--cream-soft,#d3dce3);">
+<span style="color:var(--teal-pale,#7de2f5);font-size:0.68rem;letter-spacing:0.06em;white-space:nowrap;">島根エリア</span><a href="/shimane-koura.html" style="font-size:inherit;color:inherit;line-height:1.5;padding:5px 4px;white-space:nowrap;">古浦</a><a href="/shimane-kumura.html" style="font-size:inherit;color:inherit;line-height:1.5;padding:5px 4px;white-space:nowrap;">久村</a><a href="/shimane-hane.html" style="font-size:inherit;color:inherit;line-height:1.5;padding:5px 4px;white-space:nowrap;">波根</a><a href="/shimane-senjo.html" style="font-size:inherit;color:inherit;line-height:1.5;padding:5px 4px;white-space:nowrap;">千畳</a><a href="/shimane-otsuka.html" style="font-size:inherit;color:inherit;line-height:1.5;padding:5px 4px;white-space:nowrap;">大塚</a>
+</nav>
+<div class="footer-links" style="margin-bottom:16px;">
+    <span style="color:var(--teal-pale);font-family:'JetBrains Mono',monospace;font-size:0.65rem;letter-spacing:0.1em;align-self:center;"><i class="fa-solid fa-book-open" aria-hidden="true"></i> GUIDE</span>
+    <a href="https://kansai.rss7.net/isonoura_guide.html">磯ノ浦ガイド</a>
+    <a href="https://kansai.rss7.net/kounohama_guide.html">国府の浜ガイド</a>
+    <a href="https://kansai.rss7.net/ikumi_guide.html">生見ガイド</a>
+    <a href="https://kansai.rss7.net/komatsu_guide.html">小松ガイド</a>
+    <a href="https://kansai.rss7.net/irago_guide.html">伊良湖ガイド</a>
+    <a href="https://kansai.rss7.net/shizunami_guide.html">静波ガイド</a>
+    <a href="https://kansai.rss7.net/hamadutu_guide.html">浜詰ガイド</a>
+    <a href="https://kansai.rss7.net/takahama_guide.html">高浜ガイド</a>
+    <a href="https://kansai.rss7.net/hakuto_guide.html">白兎ガイド</a>
+  </div>
+
+  <div class="footer-links">
+    <a href="https://kansai.rss7.net/contact.html"><i class="fa-solid fa-envelope" aria-hidden="true"></i> お問い合わせ</a>
+    <a href="https://kansai.rss7.net/about.html"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> 当サイトについて</a>
+    <a href="https://kansai.rss7.net/privacy.html"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> プライバシーポリシー</a>
+  </div>
+
+  <div class="attr"><i class="fa-solid fa-cloud" aria-hidden="true"></i> Weather data by <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo.com</a></div>
+  <div class="attr" style="margin-top:14px;">
+    <a href="https://kiseki.rss7.net/" target="_blank" rel="noopener">映像工房 軌跡</a> ·
+    <a href="https://bitframe.rss7.net/" target="_blank" rel="noopener">AI動画CM制作.bitframe</a> ·
+    <a href="https://rss7.net/" target="_blank" rel="noopener">RSS7 AI Works 総合制作</a> ·
+    <a href="https://sleague.rss7.net/" target="_blank" rel="noopener"><i class="fa-solid fa-trophy" aria-hidden="true"></i> S.LEAGUE NOW</a> ·
+    <a href="https://surfboard.rss7.net/" target="_blank" rel="noopener"><i class="fa-solid fa-person-surfing" aria-hidden="true"></i> Surfboard Finder｜45〜60歳のための次の1本診断</a>
+  </div>
+  <div class="attr">© 2026 関西サーファー.ks · MADE IN OSAKA</div>
+</footer><script>(()=>{const b=document.getElementById('hamburger'),m=document.getElementById('mobileMenu'),c=document.getElementById('clockTag');if(b&&m){b.setAttribute('aria-controls','mobileMenu');b.setAttribute('aria-expanded','false');b.addEventListener('click',()=>{const open=m.classList.toggle('open');b.classList.toggle('active',open);b.setAttribute('aria-expanded',String(open))})}if(c){const tick=()=>{const time=new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date());c.innerHTML='<span class="dot"></span>LIVE '+time+' JST'};tick();setInterval(tick,30000)}})()</script></body></html>
