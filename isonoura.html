@@ -679,7 +679,7 @@ MIT License, Copyright (c) Nawsome */
     function render(marine,weather){
       var rows=rowsOf(marine,weather);
       var maxWave=3.0;
-      var maxWind=15.0;
+      var maxWind=10.0;
       body.innerHTML=rows.map(function(r){
         var lab=dateLabel(r.date),wv=r.min!==null&&r.max!==null?r.min.toFixed(1)+'-'+r.max.toFixed(1)+'m':'—';
         var ws=r.speed!==null?r.speed.toFixed(1)+'m/s':'—',sector=r.dir===null?-1:Math.round(r.dir/45)%8;
