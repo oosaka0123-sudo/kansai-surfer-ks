@@ -497,6 +497,7 @@ MIT License, Copyright (c) Nawsome */
     #ks10-forecast .ks10-fill{position:absolute;top:0;bottom:0;left:0;border-radius:7px;width:var(--ks10-fill,0%);max-width:100%;transition:width .35s ease}
     #ks10-forecast .ks10-wave{background:linear-gradient(90deg,#058cb4,#19d1ed)}
     #ks10-forecast .ks10-wind{background:linear-gradient(90deg,#b55b0a,#ffa826)}
+    #ks10-forecast .ks10-fill.ks10-over{background:#EF4444}
     #ks10-forecast .ks10-val{position:relative;z-index:1;font-size:9px;line-height:1;white-space:nowrap;font-weight:600;color:#f9fcff;text-shadow:0 1px 2px #031b28}
     #ks10-forecast .ks10-dir{display:flex;gap:0;align-items:center;justify-content:center;white-space:nowrap;font-size:9px;font-weight:600}
     #ks10-forecast .ks10-arrow{font-size:13px;line-height:1}
@@ -673,12 +674,12 @@ MIT License, Copyright (c) Nawsome */
     function track(kind,value,max,text){
       if(value===null)return '<div class="ks10-track"><span class="ks10-val">—</span></div>';
       var pct=max>0?Math.min(100,Math.max(0,100*value/max)):0;
-      return '<div class="ks10-track"><span class="ks10-fill ks10-'+kind+'" style="--ks10-fill:'+pct.toFixed(1)+'%"></span><span class="ks10-val">'+text+'</span></div>';
+      return '<div class="ks10-track"><span class="ks10-fill ks10-'+kind+(value>max?' ks10-over':'')+'" style="--ks10-fill:'+pct.toFixed(1)+'%"></span><span class="ks10-val">'+text+'</span></div>';
     }
     function render(marine,weather){
       var rows=rowsOf(marine,weather);
-      var maxWave=Math.max.apply(null,[0].concat(rows.map(function(r){return r.max||0;})));
-      var maxWind=Math.max.apply(null,[0].concat(rows.map(function(r){return r.speed||0;})));
+      var maxWave=3.0;
+      var maxWind=15.0;
       body.innerHTML=rows.map(function(r){
         var lab=dateLabel(r.date),wv=r.min!==null&&r.max!==null?r.min.toFixed(1)+'-'+r.max.toFixed(1)+'m':'—';
         var ws=r.speed!==null?r.speed.toFixed(1)+'m/s':'—',sector=r.dir===null?-1:Math.round(r.dir/45)%8;
