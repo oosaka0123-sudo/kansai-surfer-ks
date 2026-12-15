@@ -1,4 +1,4 @@
-"""Manual, scoped publisher for an authorized Instagram collection only."""
+"""Scoped publisher for an authorized Instagram collection only."""
 import datetime as dt
 import ftplib
 import io
@@ -9,7 +9,10 @@ import ssl
 import sys
 import time
 from urllib.request import Request, build_opener
-from instagram_latest import ACCOUNT, POST, Failure, require, timestamp, collect, api_get, NoRedirect
+try:
+    from .instagram_latest import ACCOUNT, POST, Failure, require, timestamp, collect, api_get, NoRedirect
+except ImportError:
+    from instagram_latest import ACCOUNT, POST, Failure, require, timestamp, collect, api_get, NoRedirect
 
 ROOT="/kansai/data"
 NAME="ks-instagram-latest.json"
