@@ -1,111 +1,138 @@
-name: Deploy gear-only page to Kansai production
-
+name: Guarded forecast comparison quality publication
 on:
   workflow_dispatch:
-
 permissions:
   contents: read
-
 concurrency:
   group: kansai-surfer-production-deploy
   cancel-in-progress: false
-
 jobs:
-  gear-only:
-    if: github.ref == 'refs/heads/main'
+  publish:
+    if: github.ref == 'refs/heads/ops/forecast-10day-quality-publish-20261215' && github.repository == 'oosaka0123-sudo/kansai-surfer-ks'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 12
     env:
-      FTP_HOST: ftp.lolipop.jp
-      PROD_ROOT: /kansai
-      GEAR_URL: https://kansai.rss7.net/gear/
-
+      FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+      FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
     steps:
-      - name: Checkout audited gear source
-        uses: actions/checkout@v4
-
-      - name: Validate exact scope and static content
-        shell: bash
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify approved merged source
         run: |
           set -euo pipefail
-          test "$FTP_HOST" = 'ftp.lolipop.jp'
-          test "$PROD_ROOT" = '/kansai'
-          test "$GEAR_URL" = 'https://kansai.rss7.net/gear/'
-          test -s gear/index.html
-          test -s gear/gear.css
-          test "$(find gear/images -maxdepth 1 -type f -name '*.jpg' | wc -l)" -eq 10 || { echo '::error::Expected exactly 10 gear images'; exit 1; }
-          grep -q 'Amazonサーフギア' gear/index.html
-          grep -q 'surf73-22' gear/index.html
-          test "$(find gear/images -maxdepth 1 -type f -name '*.webp' | wc -l)" -ge 6 || { echo '::error::Missing category-matched assets'; exit 1; }
-          test "$(grep -o 'src="images/[0-9][0-9].webp"' gear/index.html | wc -l)" -eq 6
-          test "$(grep -o 'class="amazon-link"' gear/index.html | wc -l)" -eq 10
-          ! grep -Eqi '(password|secret_key|api_token)\s*=' gear/index.html
-          echo 'Validated 2-file gear-only deployment source.'
-
-      - name: Build gear page with current production navigation
-        shell: bash
+          test "$(git rev-parse HEAD:forecast-10day/index.html)" = cf4398c6ca5a5c509fbc174a677b2fd521ba3975
+          test "$(git rev-parse HEAD:forecast-10day/app.js)" = 74f84964501cb523b0b74178026aa4ef5320cfb3
+          node --check forecast-10day/app.js
+          node --test tests/forecast-10day-quality.test.cjs
+      - name: Prepare exact baseline and rollback program
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/gear-publish"
-          curl --fail --silent --show-error --location --retry 4 "https://kansai.rss7.net/index.html?gear_shell=$GITHUB_RUN_ID" -o "$RUNNER_TEMP/ks-live-home.html"
-          node scripts/build_gear_live_shell.cjs "$RUNNER_TEMP/ks-live-home.html" gear/index.html "$RUNNER_TEMP/gear-publish/index.html"
-          cp gear/gear.css "$RUNNER_TEMP/gear-publish/gear.css"
-          grep -q 'class="top-bar"' "$RUNNER_TEMP/gear-publish/index.html"
-          grep -q 'class="footer-links"' "$RUNNER_TEMP/gear-publish/index.html"
-
-      - name: Install FTPS client
-        run: sudo apt-get update -qq && sudo apt-get install -y lftp
-
-      - name: Deploy only gear HTML and stylesheet
-        shell: bash
-        env:
-          FTP_USERNAME: ${{ secrets.KS_NAMI_FTP_USER }}
-          FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
-        run: |
-          set -euo pipefail
-          set +x
-          test -n "$FTP_USERNAME" || { echo '::error::FTP username missing'; exit 1; }
-          test -n "$FTP_PASSWORD" || { echo '::error::FTP password missing'; exit 1; }
-          # Existing production-only manual LINE workflow uses these same hosting account credentials.
-          # This job writes exclusively to /kansai/gear and never mirrors/deletes files.
-          lftp <<LFTP_EOF
-          set cmd:fail-exit true
-          set ftp:ssl-force true
-          set ftp:ssl-protect-data true
-          set ftp:passive-mode true
-          set net:timeout 25
-          set net:max-retries 3
-          open -u "$FTP_USERNAME","$FTP_PASSWORD" "$FTP_HOST"
-          cd "$PROD_ROOT/gear"
-          put "$RUNNER_TEMP/gear-publish/index.html" -o "index.html"
-          put "$RUNNER_TEMP/gear-publish/gear.css" -o "gear.css"
-          mirror --reverse --verbose=0 --no-perms "gear/images" "images"
-          bye
-          LFTP_EOF
-
-      - name: Verify live HTML and stylesheet
-        shell: bash
-        run: |
-          set -euo pipefail
-          curl --fail --silent --show-error --location --retry 5 --retry-delay 3 "$GEAR_URL?rev=$GITHUB_RUN_ID" -o /tmp/ks-gear.html
-          curl --fail --silent --show-error --location --retry 5 --retry-delay 3 "${GEAR_URL}gear.css?rev=$GITHUB_RUN_ID" -o /tmp/ks-gear.css
-          grep -q 'Amazonサーフギア' /tmp/ks-gear.html
-          grep -q 'surf73-22' /tmp/ks-gear.html
-          grep -q 'gear-item' /tmp/ks-gear.css
-          grep -q 'class="top-bar"' /tmp/ks-gear.html
-          grep -q 'class="footer-links"' /tmp/ks-gear.html
-          grep -q 'id="mobileMenu"' /tmp/ks-gear.html
-          test "$(grep -o 'class="amazon-link"' /tmp/ks-gear.html | wc -l)" -eq 10
-          test "$(grep -o 'class="gear-photo' /tmp/ks-gear.html | wc -l)" -eq 10
-          for i in $(seq -w 1 10); do
-            curl --fail --silent --show-error --location --retry 3 --retry-delay 2 "${GEAR_URL}images/${i}.jpg?rev=$GITHUB_RUN_ID" -o "/tmp/gear-${i}.jpg"
-            test "$(wc -c < "/tmp/gear-${i}.jpg")" -gt 6000
-          done
-          test "$(grep -o 'AI生成の参考イメージ' /tmp/ks-gear.html | wc -l)" -eq 6
-          for i in 02 03 04 06 08 10; do
-            grep -q "src=\"images/${i}.webp\"" /tmp/ks-gear.html
-            curl --fail --silent --show-error --location --retry 3 --retry-delay 2 "${GEAR_URL}images/${i}.webp?rev=$GITHUB_RUN_ID" -o "/tmp/gear-${i}.webp"
-            test "$(wc -c < "/tmp/gear-${i}.webp")" -gt 1000
-            test "$(head -c 4 "/tmp/gear-${i}.webp")" = "RIFF"
-          done
-          echo 'GEAR_ONLY_PRODUCTION_OK'
+          mkdir -p "$RUNNER_TEMP/ks10-quality/before" "$RUNNER_TEMP/ks10-quality/after"
+          cat > "$RUNNER_TEMP/ks10-quality/release.py" <<'PY'
+          import ftplib,ssl,os,pathlib,io,urllib.request,hashlib,sys,subprocess,time
+          base="https://kansai.rss7.net"
+          files=["forecast-10day/app.js","forecast-10day/index.html","index.html"]
+          expected={
+            "forecast-10day/app.js":"f5b1c36305ff1c7d36dfeae6672cf8217872ba0b3703f158ba25a454f24400ab",
+            "forecast-10day/index.html":"ae53f63c0e643dc3ede83960b8cde411e015b9842fea7bde999de637d72d58a4",
+            "index.html":"a7c9f62babeef2e6b5004b35267890c2a5e060f6a56aa1aedf926b5600d2711a"
+          }
+          work=pathlib.Path(os.environ["RUNNER_TEMP"])/"ks10-quality"
+          def digest(b):return hashlib.sha256(b).hexdigest()
+          def public(f):
+              req=urllib.request.Request(base+"/"+f+"?ksqa="+str(time.time_ns()),headers={"Cache-Control":"no-cache"})
+              with urllib.request.urlopen(req,timeout=20) as r:
+                  assert r.status==200
+                  return r.read()
+          def connect():
+              assert os.environ["FTP_USER"] and os.environ["FTP_PASS"]
+              ftp=ftplib.FTP_TLS(context=ssl.create_default_context(),timeout=25)
+              ftp.connect("ftp.lolipop.jp",21)
+              ftp.login(os.environ["FTP_USER"],os.environ["FTP_PASS"])
+              ftp.prot_p()
+              ftp.cwd("/kansai")
+              assert ftp.pwd().rstrip("/")=="/kansai"
+              return ftp
+          def read(ftp,f):
+              b=io.BytesIO()
+              ftp.retrbinary("RETR "+f,b.write)
+              return b.getvalue()
+          def write(f,expected,content,tag):
+              with connect() as ftp:
+                  assert read(ftp,f)==expected,"concurrent file change: "+f
+                  p=pathlib.PurePosixPath(f)
+                  stage=str(p.parent/(".ks10-"+os.environ["GITHUB_RUN_ID"]+"-"+tag+"-"+p.name+".tmp"))
+                  assert pathlib.PurePosixPath(stage).name not in {x.rstrip("/").split("/")[-1] for x in ftp.nlst(str(p.parent))}
+                  try:
+                      ftp.storbinary("STOR "+stage,io.BytesIO(content))
+                      assert read(ftp,stage)==content
+                      assert read(ftp,f)==expected
+                      ftp.rename(stage,f)
+                      assert read(ftp,f)==content
+                  finally:
+                      try:
+                          if pathlib.PurePosixPath(stage).name in {x.rstrip("/").split("/")[-1] for x in ftp.nlst(str(p.parent))}:ftp.delete(stage)
+                      except ftplib.Error:pass
+          def prepare():
+              with connect() as ftp:
+                  for f in files:
+                      b=read(ftp,f)
+                      assert digest(b)==expected[f],"baseline changed: "+f
+                      assert public(f)==b,"FTP/HTTPS differs: "+f
+                      p=work/"before"/f
+                      p.parent.mkdir(parents=True,exist_ok=True)
+                      p.write_bytes(b)
+              assert public("")==(work/"before/index.html").read_bytes()
+              for f in files[:2]:
+                  p=work/"after"/f
+                  p.parent.mkdir(parents=True,exist_ok=True)
+                  p.write_bytes(pathlib.Path(f).read_bytes())
+              subprocess.run(["node","scripts/patch-home-forecast10-link.cjs",str(work/"before/index.html"),str(work/"after/index.html")],check=True)
+              assert (work/"after/index.html").read_bytes().count(b"data-ks-forecast10-link=")==2
+              print("PREFLIGHT_OK: exact three live baselines; two reversible homepage insertions")
+          def publish():
+              before={f:(work/"before"/f).read_bytes() for f in files}
+              after={f:(work/"after"/f).read_bytes() for f in files}
+              with connect() as ftp:
+                  for f in files:
+                      assert digest(before[f])==expected[f] and read(ftp,f)==public(f)==before[f],"baseline changed: "+f
+              try:
+                  for f in files:
+                      write(f,before[f],after[f],"publish")
+                      print("FTP_VERIFIED",f,flush=True)
+                  for f in files+["","forecast-10day/"]:
+                      key=f or "index.html"
+                      if key.endswith("/"):key+="index.html"
+                      for n in range(4):
+                          try:
+                              assert public(f)==after[key],"HTTP bytes mismatch: "+f
+                              break
+                          except Exception:
+                              if n==3:raise
+                              time.sleep(2)
+                      print("HTTP_VERIFIED",f or "/",flush=True)
+                  print("FORECAST_QUALITY_PRODUCTION_OK",flush=True)
+              except Exception:
+                  for f in reversed(files):
+                      try:
+                          with connect() as ftp: current=read(ftp,f)
+                          if current==after[f]:
+                              write(f,after[f],before[f],"rollback")
+                              print("ROLLED_BACK",f,flush=True)
+                          elif current!=before[f]:print("EXTERNAL_CHANGE_NO_OVERWRITE",f,flush=True)
+                      except Exception as e:print("ROLLBACK_ERROR",f,type(e).__name__,flush=True)
+                  raise
+          if sys.argv[1]=="prepare":prepare()
+          else:publish()
+          PY
+          python3 "$RUNNER_TEMP/ks10-quality/release.py" prepare
+      - name: Retain original three public files before any write
+        uses: actions/upload-artifact@v4
+        with:
+          name: forecast10-before-${{ github.run_id }}
+          path: ${{ runner.temp }}/ks10-quality/before/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Publish only three verified files with rollback
+        run: python3 "$RUNNER_TEMP/ks10-quality/release.py" publish
