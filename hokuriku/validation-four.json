@@ -1,0 +1,117 @@
+{
+  "mikuni-shinko": {
+    "marine": {
+      "input": [
+        36.17,
+        136.06
+      ],
+      "returnedGrid": [
+        36.208336,
+        136.04167
+      ],
+      "validHours": {
+        "wave_height": 225,
+        "wave_period": 228,
+        "wave_direction": 225
+      },
+      "totalHours": 240
+    },
+    "weather": {
+      "input": [
+        36.15206,
+        136.09031
+      ],
+      "returnedGrid": [
+        36.15,
+        136.0625
+      ],
+      "validHours": {
+        "wind_speed_10m": 240,
+        "wind_direction_10m": 240,
+        "weather_code": 240,
+        "temperature_2m": 240,
+        "precipitation": 240,
+        "precipitation_probability": 240
+      },
+      "totalHours": 240
+    }
+  },
+  "tokumitsu": {
+    "marine": {
+      "input": [
+        36.56,
+        136.51
+      ],
+      "returnedGrid": [
+        36.541664,
+        136.54167
+      ],
+      "validHours": {
+        "wave_height": 225,
+        "wave_period": 228,
+        "wave_direction": 225
+      },
+      "totalHours": 240
+    },
+    "weather": {
+      "input": [
+        36.5415,
+        136.5301
+      ],
+      "returnedGrid": [
+        36.55,
+        136.5
+      ],
+      "validHours": {
+        "wind_speed_10m": 240,
+        "wind_direction_10m": 240,
+        "weather_code": 240,
+        "temperature_2m": 240,
+        "precipitation": 240,
+        "precipitation_probability": 240
+      },
+      "totalHours": 240
+    }
+  },
+  "tide": {
+    "2026": 365,
+    "2027": 365
+  },
+  "ohama": {
+    "marine": {
+      "input": [
+        36.66,
+        136.59
+      ],
+      "returnedGrid": [
+        36.625,
+        136.54167
+      ],
+      "validHours": {
+        "wave_height": 225,
+        "wave_period": 228,
+        "wave_direction": 225
+      },
+      "totalHours": 240
+    },
+    "weather": {
+      "input": [
+        36.64013,
+        136.61304
+      ],
+      "returnedGrid": [
+        36.65,
+        136.625
+      ],
+      "validHours": {
+        "wind_speed_10m": 240,
+        "wind_direction_10m": 240,
+        "weather_code": 240,
+        "temperature_2m": 240,
+        "precipitation": 240,
+        "precipitation_probability": 240
+      },
+      "totalHours": 240
+    }
+  }
+}
