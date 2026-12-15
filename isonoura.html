@@ -495,9 +495,10 @@ MIT License, Copyright (c) Nawsome */
     #ks10-forecast .ks10-weather{font-size:17px;line-height:1}
     #ks10-forecast .ks10-track{height:30px;border-radius:7px;background:#183f54;display:flex;position:relative;align-items:center;justify-content:center;overflow:hidden}
     #ks10-forecast .ks10-fill{position:absolute;top:0;bottom:0;left:0;border-radius:7px;width:var(--ks10-fill,0%);max-width:100%;transition:width .35s ease}
-    #ks10-forecast .ks10-wave{background:linear-gradient(90deg,#058cb4,#19d1ed)}
-    #ks10-forecast .ks10-wind{background:linear-gradient(90deg,#b55b0a,#ffa826)}
-    #ks10-forecast .ks10-fill.ks10-over{background:#EF4444}
+    #ks10-forecast .ks10-wave{background:linear-gradient(90deg,#087f99 0%,#0bc9df 70%,#83f5ff 100%);box-shadow:inset 0 0 5px #b1fbff80,2px 0 8px #19d1ed85}
+    #ks10-forecast .ks10-wind{background:linear-gradient(90deg,#b55b0a 0%,#ff9716 70%,#ffdc69 100%);box-shadow:inset 0 0 5px #fff0a680,2px 0 8px #ffa82685}
+    #ks10-forecast .ks10-fill.ks10-over{background:linear-gradient(90deg,#b91c1c,#EF4444 75%,#fca5a5);box-shadow:inset 0 0 5px #fecaca80,2px 0 8px #EF444485}
+    #ks10-forecast .ks10-fill[style*="--ks10-fill:0.0%"]{box-shadow:none}
     #ks10-forecast .ks10-val{position:relative;z-index:1;font-size:9px;line-height:1;white-space:nowrap;font-weight:600;color:#f9fcff;text-shadow:0 1px 2px #031b28}
     #ks10-forecast .ks10-dir{display:flex;gap:0;align-items:center;justify-content:center;white-space:nowrap;font-size:9px;font-weight:600}
     #ks10-forecast .ks10-arrow{font-size:13px;line-height:1}
