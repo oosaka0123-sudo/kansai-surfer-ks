@@ -133,7 +133,9 @@ def test_plan():
     ok(p3["posts_per_day"] == 3 and [d["desk"] for d in p3["desks"]] == ["kansai", "hokuriku-sanin", "shikoku"], "three desks during the trial")
     ok(CFG["areas"][p3["desks"][1]["first_choice"]["area"]]["region"] in ("北陸", "島根", "日本海"), "Hokuriku-San'in desk writes there")
     ok(CFG["areas"][p3["desks"][2]["first_choice"]["area"]]["region"] in ("四国", "四万十"), "Shikoku desk writes there")
-    ok(len({d["first_choice"]["category"] for d in p3["desks"]}) == 3, "the three desks write different categories")
+    for n in range(7):
+        pn = lb.plan({}, CFG, dt.date(2026, 12, 21) + dt.timedelta(days=n))
+        ok(len({d["first_choice"]["category"] for d in pn["desks"]}) == 3, "the three desks write different categories every weekday")
     p1 = lb.plan({}, CFG, dt.date(2027, 1, 16))
     ok(p1["posts_per_day"] == 1 and len(p1["desks"]) == 1, "back to one post a day after the trial")
 

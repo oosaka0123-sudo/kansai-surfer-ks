@@ -343,7 +343,16 @@ def is_visible(post: dict, cfg: dict, now: dt.datetime) -> bool:
 # ---------------------------------------------------------------- 企画部
 
 
-def _desk_plan(posts: dict[str, dict], cfg: dict, today: dt.date, areas: list[str], shift: int) -> dict:
+def _desk_category(cfg: dict, today: dt.date, shift: int, taken: list[str]) -> str:
+    """部署ごとにカテゴリを1日ずつずらし、同じ日の記事が同じ種類にならないようにする。"""
+    category = cfg["weekday_categories"][str((today.isoweekday() - 1 + shift) % 7 + 1)]
+    for c in [category] + cfg["category_fallback_order"]:
+        if c not in taken:
+            return c
+    return category
+
+
+def _desk_plan(posts: dict[str, dict], cfg: dict, today: dt.date, areas: list[str], shift: int, taken: list[str] | None = None) -> dict:
     rotation = [a for a in cfg["rotation"] if a in areas] or [a for a in areas]
     last_used: dict[str, str] = {}
     region_used: dict[str, str] = {}
@@ -359,8 +368,7 @@ def _desk_plan(posts: dict[str, dict], cfg: dict, today: dt.date, areas: list[st
     # 地域タグ（大阪・京都・…・北陸・島根）が偏らないよう、いちばん長く書いていないタグを先に選び、
     # その中でいちばん長く書いていない地域を選ぶ。
     by_age = sorted(order, key=lambda a: (region_used.get(cfg["areas"][a]["region"], ""), last_used.get(a, ""), order.index(a)))
-    # 部署ごとにカテゴリを1日ずつずらし、同じ日の記事が同じ種類に偏らないようにする。
-    category = cfg["weekday_categories"][str((today.isoweekday() - 1 + shift) % 7 + 1)]
+    category = _desk_category(cfg, today, shift, taken or [])
     fallback = [category] + [c for c in cfg["category_fallback_order"] if c != category]
     first = by_age[0]
     area = cfg["areas"][first]
@@ -374,11 +382,12 @@ def _desk_plan(posts: dict[str, dict], cfg: dict, today: dt.date, areas: list[st
 
 def plan(posts: dict[str, dict], cfg: dict, today: dt.date) -> dict:
     old = recent(posts, today, 45)
-    desks = []
+    desks, taken = [], []
     for i, (key, desk) in enumerate(active_desks(cfg, today)):
         done = [p["_id"] for p in posts.values() if p.get("date") == today.isoformat() and desk_of(cfg, p.get("area"), today) == key]
         desks.append({"desk": key, "desk_name": desk["name"], "already_posted_today": done,
-                      **_desk_plan(posts, cfg, today, desk["areas"], i)})
+                      **_desk_plan(posts, cfg, today, desk["areas"], i, taken)})
+        taken.append(desks[-1]["first_choice"]["category"])
     return {
         "today": today.isoformat(),
         "weekday": WEEKDAYS[today.weekday()],
