@@ -1,107 +1,83 @@
-name: Deploy Kansai Surfer KS to Lolipop production
-
+name: Deploy Hakuto quality patch only
 on:
   workflow_dispatch:
-
 permissions:
   contents: read
-
 concurrency:
   group: kansai-surfer-production-deploy
   cancel-in-progress: false
-
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/ops/hakuto-322-release' && github.actor == 'oosaka0123-sudo'
     runs-on: ubuntu-latest
+    timeout-minutes: 8
     env:
-      FTP_SERVER: ftp.lolipop.jp
-      FTP_SERVER_DIR: /kansai
-      SITE_URL: https://kansai.rss7.net/
-
+      FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+      FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+      SITE: https://kansai.rss7.net
     steps:
-      - name: Checkout main
-        uses: actions/checkout@v4
-
-      - name: Validate production source is present
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Prepare targeted patch and backup
         shell: bash
         run: |
           set -euo pipefail
-          test -f index.html || { echo '::error::Production index.html is not present on main; refusing deployment.'; exit 1; }
-          test -f isonoura.html || { echo '::error::Production isonoura.html is not present on main; refusing deployment.'; exit 1; }
-
-      - name: Prepare safe deployment bundle
+          sudo apt-get update -qq && sudo apt-get install -y lftp
+          W="$RUNNER_TEMP/hakuto-quality-322"; mkdir -p "$W"/{before,after,verify}
+          echo "W=$W" >> "$GITHUB_ENV"
+          git diff --no-color 83312a3573e5bb5314ea60bb06768c3f3359a731^ 83312a3573e5bb5314ea60bb06768c3f3359a731 -- hakuto.html > "$W/patch"
+          test -s "$W/patch"
+          test -n "$FTP_USER" && test -n "$FTP_PASS"
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          echo "::add-mask::$encoded"
+          opts='set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;'
+          ftp() { { printf '%s\n' "$opts" "open --env-password ftp://$encoded@ftp.lolipop.jp"; cat; echo bye; } | lftp; }
+          printf 'get /kansai/hakuto.html -o "%s/before/hakuto.html"\n' "$W" | ftp
+          curl -4 -fsSL --retry 2 "$SITE/hakuto.html?quality-before=$GITHUB_RUN_ID" -o "$W/http"
+          cmp "$W/before/hakuto.html" "$W/http"
+          cp "$W/before/hakuto.html" "$W/after/hakuto.html"
+          (cd "$W/after"; git apply --check "$W/patch"; git apply "$W/patch")
+          python3 - <<'PY'
+          import os,pathlib,re,subprocess
+          w=pathlib.Path(os.environ['RUNNER_TEMP'])/'hakuto-quality-322'
+          before=(w/'before/hakuto.html').read_text()
+          after=(w/'after/hakuto.html').read_text()
+          for marker in ['ks-scroll-motion-v1','data-ks-regional-sites','ukibuchi.html']:
+              if marker in before: assert marker in after,marker
+          assert 'id="hakuto-camera"' in after and 'id="hakuto-nearby-cameras"' in after and 'youtube.com/embed/EX2ujJjoUlU' not in after
+          assert re.findall(r'class="no">([0-9]+)',after)==[f'{i:02d}' for i in range(1,10)]
+          for attrs,js in re.findall(r'<script([^>]*)>(.*?)</script>',after,re.S):
+              if 'application/ld+json' not in attrs and 'src=' not in attrs:
+                  subprocess.run(['node','--check'],input=js.encode(),check=True)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hakuto-quality-before
+          path: ${{ runner.temp }}/hakuto-quality-322/before
+          retention-days: 14
+      - name: Publish only Hakuto and verify or roll back
         shell: bash
         run: |
           set -euo pipefail
-          STAGE="$RUNNER_TEMP/kansai-production"
-          rm -rf "$STAGE"
-          mkdir -p "$STAGE"
-
-          rsync -a ./ "$STAGE/" \
-            --exclude '.git/' \
-            --exclude '.github/' \
-            --exclude '.gitignore' \
-            --exclude 'docs/' \
-            --exclude 'prototype/' \
-            --exclude 'AGENTS.md' \
-            --exclude 'HANDOFF.md' \
-            --exclude 'PROJECT_SPEC.md' \
-            --exclude 'README.md' \
-            --exclude 'data/' \
-            --exclude 'realtime/' \
-            --exclude 'logs/'
-
-          test -f "$STAGE/index.html"
-          test -f "$STAGE/isonoura.html"
-          test ! -e "$STAGE/.github"
-          test ! -e "$STAGE/prototype"
-          echo 'KS production bundle prepared. Runtime data/log directories are preserved on the server.'
-
-      - name: Install lftp
-        run: sudo apt-get update -qq && sudo apt-get install -y lftp
-
-      - name: Validate production FTPS settings
-        shell: bash
-        env:
-          FTP_USERNAME: ${{ secrets.KS_PROD_FTP_USER }}
-          FTP_PASSWORD: ${{ secrets.KS_PROD_FTP_PASSWORD }}
-        run: |
-          set -euo pipefail
-          set +x
-          test -n "$FTP_USERNAME" || { echo '::error::KS_PROD_FTP_USER is not configured.'; exit 1; }
-          test -n "$FTP_PASSWORD" || { echo '::error::KS_PROD_FTP_PASSWORD is not configured.'; exit 1; }
-          [ "$FTP_SERVER" = 'ftp.lolipop.jp' ] || { echo '::error::Unexpected FTP host.'; exit 1; }
-          [ "$FTP_SERVER_DIR" = '/kansai' ] || { echo '::error::Unexpected production directory.'; exit 1; }
-          [ "$SITE_URL" = 'https://kansai.rss7.net/' ] || { echo '::error::Unexpected production URL.'; exit 1; }
-
-      - name: Upload to Lolipop without remote deletion
-        shell: bash
-        env:
-          FTP_USERNAME: ${{ secrets.KS_PROD_FTP_USER }}
-          FTP_PASSWORD: ${{ secrets.KS_PROD_FTP_PASSWORD }}
-        run: |
-          set -euo pipefail
-          set +x
-          STAGE="$RUNNER_TEMP/kansai-production"
-          lftp <<LFTP_EOF
-          set cmd:fail-exit true
-          set ftp:ssl-force true
-          set ftp:ssl-protect-data true
-          set ftp:passive-mode true
-          set net:timeout 20
-          set net:max-retries 3
-          open -u "$FTP_USERNAME","$FTP_PASSWORD" "$FTP_SERVER"
-          mirror --reverse --verbose=1 --no-perms "$STAGE" "$FTP_SERVER_DIR"
-          bye
-          LFTP_EOF
-
-      - name: Verify production pages
-        shell: bash
-        run: |
-          set -euo pipefail
-          curl --fail --silent --show-error --location --retry 5 --retry-delay 3 "$SITE_URL" >/tmp/ks-home.html
-          curl --fail --silent --show-error --location --retry 5 --retry-delay 3 "${SITE_URL}isonoura.html" >/tmp/ks-isonoura.html
-          grep -qi '<html' /tmp/ks-home.html
-          grep -qi '<html' /tmp/ks-isonoura.html
-          echo 'Kansai Surfer KS production verification succeeded.'
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          echo "::add-mask::$encoded"
+          opts='set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;'
+          ftp() { { printf '%s\n' "$opts" "open --env-password ftp://$encoded@ftp.lolipop.jp"; cat; echo bye; } | lftp; }
+          printf 'get /kansai/hakuto.html -o "%s/verify/hakuto.html"\n' "$W" | ftp
+          cmp "$W/before/hakuto.html" "$W/verify/hakuto.html"
+          rollback() {
+            trap - ERR
+            printf 'put "%s/before/hakuto.html" -o /kansai/hakuto.html\n' "$W" | ftp
+            curl -4 -fsSL --retry 2 "$SITE/hakuto.html?quality-rollback=$GITHUB_RUN_ID" -o "$W/http"
+            cmp "$W/before/hakuto.html" "$W/http"
+          }
+          trap rollback ERR
+          printf 'put "%s/after/hakuto.html" -o /kansai/hakuto.html\n' "$W" | ftp
+          curl -4 -fsSL --retry 3 "$SITE/hakuto.html?quality-verify=$GITHUB_RUN_ID" -o "$W/http"
+          cmp "$W/after/hakuto.html" "$W/http"
+          trap - ERR
+          echo 'VERIFIED: hakuto.html only'
