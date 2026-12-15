@@ -160,7 +160,7 @@ function renderCompactGrid(){
   });
   if(!slots.length){
     grid.innerHTML='<div class="compact-no-data">この日の時間別予報は未取得です</div>';
-    renderCompactChart([],selected);chartEmpty.hidden=false;chartEmpty.textContent="この日のデータはありません";
+    renderCompactChart([],selected);chartEmpty.hidden=false;chartEmpty.textContent=source.pending_sources?.includes("model")?"波・風の予報を取得中…":"この日のデータはありません";
     state.textContent=connectionLabel();renderCompactExtras([],selected);return;
   }
   const rows=[
@@ -208,6 +208,7 @@ function renderFixedWaveWind(slots,selected,compact){
   const wave=slots.map(chartWave),wind=slots.map(chartWind);
   chart.replaceChildren();
   chartEmpty.hidden=wave.some(Boolean)||wind.some(Boolean);
+  if(!chartEmpty.hidden)chartEmpty.textContent=source.pending_sources?.includes("model")?"波・風の予報を取得中…":"波・風の予報を取得できません（欠損値は補完しません）";
   const col=getColWidth(),label=getLabelWidth();
   const width=Math.max(label+slots.length*col,chartScroll.clientWidth||320);
   const height=compact?190:240,top=compact?42:28,bottom=compact?184:228,usable=bottom-top;

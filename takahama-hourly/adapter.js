@@ -125,7 +125,8 @@
       finally{pending.delete(key);}
       if(progress&&pending.size){const payload=build();publish(payload);progress();}
     }
-    await Promise.all([settle("model",fetchJSON(modelURL())),settle("rain",rainData()),settle("tide",loadLocalTide())]);
+    const modelRequest=async()=>{try{return await fetchJSON(modelURL(),8000);}catch(error){await new Promise(resolve=>setTimeout(resolve,400));return fetchJSON(modelURL(),8000);}};
+    await Promise.all([settle("model",modelRequest()),settle("rain",rainData()),settle("tide",loadLocalTide())]);
     const payload=build();
     if(payload.status==="model_unavailable")console.warn("Hourly wave/wind unavailable or stale; independent tide/rain retained");
     publish(payload);if(progress)progress();
@@ -142,7 +143,7 @@
     if(appStarted)return;
     appStarted=true;
     const script=document.createElement("script");
-    script.src="./app.js?v=20261215-resilience";
+    script.src="./app.js?v=20261215-quality";
     script.onerror=()=>{if(state)state.textContent="グラフ読み込みに失敗しました";};
     document.body.appendChild(script);
   }
