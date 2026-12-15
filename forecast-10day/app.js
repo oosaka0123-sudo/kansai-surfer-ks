@@ -291,7 +291,10 @@ const dayLabel=s=>{let d=new Date(s+'T00:00:00Z');return (d.getUTCMonth()+1)+'/'
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const valid=x=>typeof x==='number'&&Number.isFinite(x)&&x>=0;
 const records=new Map(); let dates=dateKeys(), chosen=0, mode='day', busy=false;
-function track(value,limit,kind,label){if(!valid(value)||label==='—')return '<span class="empty">—</span>';return '<div class="track"><i class="'+(value>limit?'over':kind)+'" style="width:'+Math.min(100,value/limit*100)+'%"></i><b>'+esc(label)+'</b></div>'}
+function track(value,limit,kind,label){if(!valid(value)||label==='—')return '<span class="empty">—</span>';return '<div class="track"><i class="'+(value>limit?'over':kind)+'" style="width:'+Math.min(100,value/limit*100).toFixed(1)+'%"></i><b>'+esc(label)+'</b></div>'}
+function comparisonWaveLimit(){
+ return Math.min(3,Math.max(2,...SPOTS.flatMap(s=>dates.map(d=>getRow(s,d)?.max).filter(valid))));
+}
 function waveText(r){return r&&valid(r.min)&&valid(r.max)?r.min.toFixed(1)+'–'+r.max.toFixed(1):'—'}
 function windText(r){return r&&valid(r.speed)?r.speed.toFixed(1):'—'}
 function judgment(r){let j=r?.judgment;if(!j)return '<span class="empty">—</span>';return '<span class="verdict '+esc(j.result.action)+'">'+esc(j.result.text)+'</span><span class="stars" aria-label="'+(j.stars.match(/★/g)||[]).length+'">'+esc(j.stars)+'</span>'}
@@ -307,9 +310,9 @@ function draw(){
  $('table-wrap').classList.toggle('matrix',mode==='all');
  let list=SPOTS.slice();
  if(mode==='day'){
-  const date=dates[chosen];
+  const date=dates[chosen],maxWave=comparisonWaveLimit();
   if($('sort').value==='rating')list.sort((a,b)=>(getRow(b,date)?.judgment?.score??-1)-(getRow(a,date)?.judgment?.score??-1));
-  $('forecast').innerHTML='<thead><tr><th scope="col">ポイント</th><th scope="col">天気</th><th scope="col">波高<br>(m)</th><th scope="col">風速<br>(m/s)</th><th scope="col">風向</th><th scope="col">判定</th></tr></thead><tbody>'+list.map(s=>{let r=getRow(s,date);return '<tr><th scope="row">'+spotLink(s)+'</th><td>'+esc(r?offshoreCalculator(s.cfg).icon(r.code):'—')+'</td><td>'+track(r?.max,3,'wave',waveText(r))+'</td><td>'+track(r?.speed,15,'wind',windText(r))+'</td><td>'+direction(r)+'</td><td>'+judgment(r)+'</td></tr>'}).join('')+'</tbody>';
+  $('forecast').innerHTML='<thead><tr><th scope="col">ポイント</th><th scope="col">天気</th><th scope="col">波高<br>(m)<small class="scale-note">MAX '+maxWave.toFixed(1)+'</small></th><th scope="col">風速<br>(m/s)<small class="scale-note">MAX 10</small></th><th scope="col">風向</th><th scope="col">判定</th></tr></thead><tbody>'+list.map(s=>{let r=getRow(s,date);return '<tr><th scope="row">'+spotLink(s)+'</th><td>'+esc(r?offshoreCalculator(s.cfg).icon(r.code):'—')+'</td><td>'+track(r?.max,maxWave,'wave',waveText(r))+'</td><td>'+track(r?.speed,10,'wind',windText(r))+'</td><td>'+direction(r)+'</td><td>'+judgment(r)+'</td></tr>'}).join('')+'</tbody>';
  }else{
   $('forecast').innerHTML='<thead><tr><th scope="col">ポイント</th>'+dates.map(d=>'<th scope="col">'+dayLabel(d)+'</th>').join('')+'</tr></thead><tbody>'+list.map(s=>'<tr><th scope="row">'+spotLink(s)+'</th>'+dates.map(d=>{let r=getRow(s,d);return '<td class="matrix-cell '+esc(r?.judgment?.result.action||'')+'">'+judgment(r)+'<small>'+waveText(r)+(waveText(r)==='—'?'':'m')+'</small><small class="wind-text">'+windText(r)+(windText(r)==='—'?'':'m/s')+'</small></td>'}).join('')+'</tr>').join('')+'</tbody>';
  }
