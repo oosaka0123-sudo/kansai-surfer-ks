@@ -1,0 +1,74 @@
+name: Deploy Kounohama chart cache refresh only
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: kansai-surfer-production-deploy
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+      FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+      SITE: https://kansai.rss7.net
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Backup and prepare three files
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y lftp
+          W="$RUNNER_TEMP/kounohama-chart2"; echo "W=$W" >> "$GITHUB_ENV"
+          mkdir -p "$W"/{before,after,verify}/kounohama-hourly
+          printf '%s\n' kounohama-hourly/adapter.js kounohama-hourly/index.html kounohama.html > "$W/manifest"
+          test -n "$FTP_USER" && test -n "$FTP_PASS"
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          echo "::add-mask::$encoded"
+          opts='set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;'
+          ftp() { { printf '%s\n' "$opts" "open --env-password ftp://$encoded@ftp.lolipop.jp"; cat; echo bye; } | lftp; }
+          while read -r p; do printf 'get "/kansai/%s" -o "%s/before/%s"\n' "$p" "$W" "$p"; done < "$W/manifest" | ftp
+          while read -r p; do curl -4 -fsSL --retry 2 "$SITE/$p?chart-pre=$GITHUB_RUN_ID" -o "$W/http"; cmp "$W/before/$p" "$W/http"; done < "$W/manifest"
+          python3 - <<'PY'
+          import pathlib,os
+          w=pathlib.Path(os.environ['RUNNER_TEMP'])/'kounohama-chart2'
+          edits={'kounohama.html':[(b'kounohama-hourly/index.html?v=20261127-1',b'kounohama-hourly/index.html?v=20261215-chart2',2)],'kounohama-hourly/index.html':[(b'./styles.css?v=dfce290-kounohama',b'./styles.css?v=20261215-chart2',1),(b'./adapter.js?v=20261215-resilience',b'./adapter.js?v=20261215-chart2',1)],'kounohama-hourly/adapter.js':[(b'./app.js?v=20261215-resilience',b'./app.js?v=20261215-chart2',1)]}
+          for p,patches in edits.items():
+              before=(w/'before'/p).read_bytes(); after=before
+              for old,new,n in patches:
+                  assert after.count(old)==n,(p,old)
+                  assert pathlib.Path(p).read_bytes().count(new)==n,(p,new)
+                  after=after.replace(old,new)
+              (w/'after'/p).write_bytes(after)
+          PY
+          node --check "$W/after/kounohama-hourly/adapter.js"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kounohama-chart-before
+          path: ${{ runner.temp }}/kounohama-chart2/before
+          retention-days: 14
+      - name: Publish and verify or roll back
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          echo "::add-mask::$encoded"
+          opts='set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;'
+          ftp() { { printf '%s\n' "$opts" "open --env-password ftp://$encoded@ftp.lolipop.jp"; cat; echo bye; } | lftp; }
+          while read -r p; do printf 'get "/kansai/%s" -o "%s/verify/%s"\n' "$p" "$W" "$p"; done < "$W/manifest" | ftp
+          while read -r p; do cmp "$W/before/$p" "$W/verify/$p"; done < "$W/manifest"
+          rollback() {
+            trap - ERR
+            while read -r p; do printf 'put "%s/before/%s" -o "/kansai/%s"\n' "$W" "$p" "$p"; done < "$W/manifest" | ftp
+          }
+          trap rollback ERR
+          while read -r p; do printf 'put "%s/after/%s" -o "/kansai/%s"\n' "$W" "$p" "$p"; done < "$W/manifest" | ftp
+          while read -r p; do curl -4 -fsSL --retry 3 "$SITE/$p?chart-verify=$GITHUB_RUN_ID" -o "$W/http"; cmp "$W/after/$p" "$W/http"; echo "VERIFIED $p"; done < "$W/manifest"
+          trap - ERR
