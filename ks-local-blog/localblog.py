@@ -79,7 +79,30 @@ def load_config(path: Path = CONFIG_FILE) -> dict:
     covered = {s for a in cfg["areas"].values() for s in a["spots"]}
     if covered != set(SPOT_NAMES):
         raise ValueError("every spot must belong to exactly one area")
+    in_desks = [a for d in cfg.get("desks", {}).values() for a in d["areas"]]
+    if cfg.get("desks") and sorted(in_desks) != sorted(cfg["areas"]):
+        raise ValueError("every area must belong to exactly one desk")
+    if cfg.get("desks"):
+        parse_date(cfg["desks_until"])
     return cfg
+
+
+def active_desks(cfg: dict, day: dt.date) -> list[tuple[str, dict]]:
+    """その日に書く部署。試行期間（desks_until まで）は部署ごとに1本、終わると全地域で1日1本に戻る。"""
+    if cfg.get("desks") and day <= parse_date(cfg["desks_until"]):
+        return list(cfg["desks"].items())
+    return [("all", {"name": "地域ブログ", "areas": list(cfg["areas"])})]
+
+
+def desk_of(cfg: dict, area: str, day: dt.date) -> str:
+    for key, desk in active_desks(cfg, day):
+        if area in desk["areas"]:
+            return key
+    return ""
+
+
+def posts_per_day(cfg: dict, day: dt.date) -> int:
+    return len(active_desks(cfg, day))
 
 
 def now_jst() -> dt.datetime:
@@ -271,13 +294,19 @@ def validate_new(post: dict, posts: dict[str, dict], cfg: dict) -> list[str]:
         day = parse_date(post.get("date"))
     except (ValueError, TypeError):
         return ["date must be YYYY-MM-DD"]
+    desk = desk_of(cfg, post.get("area"), day)
+    same_day = 0
     for other in posts.values():
         if other["_id"] == post["_id"]:
             continue
         if other.get("date") == post.get("date"):
-            errors.append("another post already uses this date (one post a day)")
+            same_day += 1
+            if desk_of(cfg, other.get("area"), day) == desk:
+                errors.append(f"{desk} desk already has a post on this date (one post a day per desk): {other['_id']}")
         if other.get("slug") == post.get("slug"):
             errors.append("slug already used by " + other["_id"])
+    if same_day >= posts_per_day(cfg, day):
+        errors.append(f"too many posts on this date ({posts_per_day(cfg, day)} a day)")
     old = recent(posts, day, 45, exclude=post["_id"])
     titles = {p.get("title") for p in old}
     urls = {s.get("url") for p in old for s in p.get("sources", []) if isinstance(s, dict)}
@@ -314,37 +343,52 @@ def is_visible(post: dict, cfg: dict, now: dt.datetime) -> bool:
 # ---------------------------------------------------------------- 企画部
 
 
-def plan(posts: dict[str, dict], cfg: dict, today: dt.date) -> dict:
-    rotation = cfg["rotation"]
+def _desk_plan(posts: dict[str, dict], cfg: dict, today: dt.date, areas: list[str], shift: int) -> dict:
+    rotation = [a for a in cfg["rotation"] if a in areas] or [a for a in areas]
     last_used: dict[str, str] = {}
-    for post in posts.values():
-        area, date = post.get("area"), post.get("date")
-        if area in rotation and isinstance(date, str) and date <= today.isoformat():
-            last_used[area] = max(last_used.get(area, ""), date)
-    offset = today.toordinal() % len(rotation)
-    order = rotation[offset:] + rotation[:offset]
-    # 地域タグ（大阪・京都・…・北陸・島根）が偏らないよう、いちばん長く書いていないタグを先に選び、
-    # その中でいちばん長く書いていない地域を選ぶ。
     region_used: dict[str, str] = {}
     for post in posts.values():
         area, date = post.get("area"), post.get("date")
         if area in cfg["areas"] and isinstance(date, str) and date <= today.isoformat():
+            if area in rotation:
+                last_used[area] = max(last_used.get(area, ""), date)
             region = cfg["areas"][area]["region"]
             region_used[region] = max(region_used.get(region, ""), date)
+    offset = today.toordinal() % len(rotation)
+    order = rotation[offset:] + rotation[:offset]
+    # 地域タグ（大阪・京都・…・北陸・島根）が偏らないよう、いちばん長く書いていないタグを先に選び、
+    # その中でいちばん長く書いていない地域を選ぶ。
     by_age = sorted(order, key=lambda a: (region_used.get(cfg["areas"][a]["region"], ""), last_used.get(a, ""), order.index(a)))
-    category = cfg["weekday_categories"][str(today.isoweekday())]
+    # 部署ごとにカテゴリを1日ずつずらし、同じ日の記事が同じ種類に偏らないようにする。
+    category = cfg["weekday_categories"][str((today.isoweekday() - 1 + shift) % 7 + 1)]
     fallback = [category] + [c for c in cfg["category_fallback_order"] if c != category]
-    old = recent(posts, today, 45)
     first = by_age[0]
     area = cfg["areas"][first]
     return {
-        "today": today.isoformat(),
-        "weekday": WEEKDAYS[today.weekday()],
-        "already_posted_today": [p["_id"] for p in posts.values() if p.get("date") == today.isoformat()],
         "first_choice": {"area": first, "name": area["name"], "region": area["region"], "towns": area["towns"],
                           "category": category, "category_name": cfg["categories"][category]},
         "area_fallback_order": by_age[1:],
         "category_fallback_order": fallback[1:],
+    }
+
+
+def plan(posts: dict[str, dict], cfg: dict, today: dt.date) -> dict:
+    old = recent(posts, today, 45)
+    desks = []
+    for i, (key, desk) in enumerate(active_desks(cfg, today)):
+        done = [p["_id"] for p in posts.values() if p.get("date") == today.isoformat() and desk_of(cfg, p.get("area"), today) == key]
+        desks.append({"desk": key, "desk_name": desk["name"], "already_posted_today": done,
+                      **_desk_plan(posts, cfg, today, desk["areas"], i)})
+    return {
+        "today": today.isoformat(),
+        "weekday": WEEKDAYS[today.weekday()],
+        "posts_per_day": len(desks),
+        "desks_until": cfg.get("desks_until", ""),
+        "already_posted_today": [p["_id"] for p in posts.values() if p.get("date") == today.isoformat()],
+        "first_choice": desks[0]["first_choice"],
+        "area_fallback_order": desks[0]["area_fallback_order"],
+        "category_fallback_order": desks[0]["category_fallback_order"],
+        "desks": desks,
         "recent_posts_45_days": [f'{p["_id"]} {p.get("title", "")}' for p in old],
         "source_urls_used_45_days": sorted({s.get("url") for p in old for s in p.get("sources", []) if isinstance(s, dict)}),
     }
@@ -638,14 +682,18 @@ def build(posts: dict[str, dict], cfg: dict, images: dict[str, bytes], now: dt.d
     good = valid_posts(posts, cfg, log)
     shown = [p for p in good.values() if is_visible(p, cfg, now)] if cfg.get("enabled", True) else []
     shown.sort(key=lambda p: p["_id"], reverse=True)
-    # One post a day: if two share a date, keep the first by id order and warn.
-    seen_dates, ordered = set(), []
+    # One post a day per desk (1日3本の試行中は部署ごとに1本、終われば1日1本): extras are skipped with a warning.
+    seen, ordered = set(), []
     for p in shown:
-        if p["date"] in seen_dates:
-            log(f"::warning::second post on the same day skipped: {p['_id']}")
+        day = parse_date(p["date"])
+        desk = desk_of(cfg, p["area"], day)
+        if (p["date"], desk) in seen or sum(1 for d, _ in seen if d == p["date"]) >= posts_per_day(cfg, day):
+            log(f"::warning::extra post on the same day skipped: {p['_id']}")
             continue
-        seen_dates.add(p["date"])
+        seen.add((p["date"], desk))
         ordered.append(p)
+    desk_rank = {key: i for i, key in enumerate(cfg.get("desks", {}))}
+    ordered.sort(key=lambda p: (p["date"], -desk_rank.get(desk_of(cfg, p["area"], parse_date(p["date"])), 0)), reverse=True)
     img = {k: v for k, v in images.items() if k in {p["_id"] for p in ordered}}
     files: dict[str, bytes] = {
         "local-blog/local-blog.css": css,

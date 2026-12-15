@@ -2,14 +2,16 @@
 
 関東サーファーKSの scripts/local_blog_image.php・九州KSの ops/kyushu-local-blog/image.py と同じ決まりを守る:
   - モデル gemini-2.5-flash-image、Flex 枠（service_tier "flex"、1枚およそ6円）
-  - 1記事1枚、日本時間の1日に1枚まで。API を呼ぶ前に ledger.json に日付を予約し、
+  - 1記事1枚、日本時間の1日に1枚まで（1日3本の試行期間 config.json の desks_until まで＝2027-01-15 までは、
+    部署ごとに1枚・1日3枚まで。2026-12-16 まこ承認「1日3本で試して」「一ヶ月だけで良い」）。
+    API を呼ぶ前に ledger.json に日付（2枚目からは「日付#2」「日付#3」）を予約し、
     ワークフローがその予約をコンテンツブランチに push してから呼ぶ（やり直しや異常終了で二重に払わない）
   - 1日の呼び出しは2回まで。2回目は 429/503（画像が返らない答え）のあと60秒待ってからだけ。200 の答えは、
     画像が使えなくても二度と呼ばない
   - 失敗したとき、または GEMINI_API_KEY が無いときは何も作らず、記事は SVG のイラストのまま
   - 記事の SVG を入力画像として送り、構図を保ったまま「写実とアニメ背景の中間」の幻想的な絵にする
   - 人・顔・文字・ロゴ・実在の店先は描かない。プロンプトは記事の地域・カテゴリ・季節・題名だけから作る
-1日1枚を超える、または別のモデルに変えるときは、まこに確認してから。
+この上限を超える、試行期間を延ばす、または別のモデルに変えるときは、まこに確認してから。
 
   python3 -E image.py reserve  --dir=POSTS --images=IMAGES [--today=YYYY-MM-DD]   予約した記事IDを出力（無ければ空）
   python3 -E image.py svg      --dir=POSTS --post=ID                                入力にする SVG を出力
@@ -59,6 +61,7 @@ SCENES = {
     "shimanto": "a long sandy beach on the western Kochi coast near Kuroshio town, with pine trees and the open Pacific",
     "mikuni": "the Echizen coast near Mikuni in Fukui on the Sea of Japan, with dark columnar rock cliffs",
     "kanazawa": "the long sandy coast of Uchinada near Kanazawa on the Sea of Japan, with low dunes",
+    "kochi": "the Kochi coast on the Pacific near Katsurahama, with pine trees on a rocky headland and a sandy cove",
     "shimane": "the Shimane coast of the Sea of Japan near Izumo, with rocky capes and a white lighthouse",
     "kansai": "the landscape of western Japan with green hills, old roofs and a blue sea",
 }
@@ -187,30 +190,43 @@ def load_ledger(images: Path) -> dict:
 
 def save_ledger(images: Path, ledger: dict) -> None:
     images.mkdir(parents=True, exist_ok=True)
-    keep = dict(sorted(ledger.items())[-120:])  # about four months
+    keep = dict(sorted(ledger.items())[-360:])  # about four months at three a day
     tmp = images / "ledger.json.tmp"
     tmp.write_text(json.dumps(keep, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     tmp.replace(images / "ledger.json")
 
 
-def reserve(posts: dict, images: Path, today: str) -> tuple[str, str]:
+def day_slots(ledger: dict, today: str) -> list[str]:
+    return [k for k in ledger if k == today or k.startswith(today + "#")]
+
+
+def daily_limit(today: str) -> int:
+    cfg = localblog.load_config()
+    return localblog.posts_per_day(cfg, localblog.parse_date(today))
+
+
+def reserve(posts: dict, images: Path, today: str, limit: int | None = None) -> tuple[str, str]:
     ledger = load_ledger(images)
-    if today in ledger:
-        return "", f"today's image is already used ({ledger[today].get('status')})"
+    limit = daily_limit(today) if limit is None else limit
+    slots = day_slots(ledger, today)
+    if len(slots) >= limit:
+        return "", f"today's {limit} image(s) are already used"
+    taken = {ledger[k].get("post") for k in slots if isinstance(ledger[k], dict)}
     for pid, post in sorted(posts.items()):
-        if post.get("date") != today:
+        if post.get("date") != today or pid in taken or (images / f"{pid}.webp").exists():
             continue
-        if (images / f"{pid}.webp").exists():
-            return "", f"{pid} already has an image"
-        ledger[today] = {"post": pid, "status": "reserved", "calls": 0, "model": MODEL, "tier": "flex"}
+        key = today if not slots else f"{today}#{len(slots) + 1}"
+        ledger[key] = {"post": pid, "status": "reserved", "calls": 0, "model": MODEL, "tier": "flex"}
         save_ledger(images, ledger)
         return pid, ""
-    return "", "no post dated today"
+    return "", "no post dated today without an image"
 
 
 def generate(posts: dict, pid: str, images: Path, today: str, call, sleep, input_png: bytes = b"") -> str:
     ledger = load_ledger(images)
-    entry = ledger.get(today)
+    keys = [k for k in day_slots(ledger, today) if isinstance(ledger[k], dict) and ledger[k].get("post") == pid]
+    key = keys[0] if keys else today
+    entry = ledger.get(key)
     if not isinstance(entry, dict) or entry.get("post") != pid or entry.get("status") != "reserved" or int(entry.get("calls", 0)) != 0:
         return f"failed: no fresh reservation for {pid} today"
     if pid not in posts:
@@ -219,7 +235,7 @@ def generate(posts: dict, pid: str, images: Path, today: str, call, sleep, input
     result = "failed: no answer"
     for n in range(1, MAX_CALLS + 1):
         entry["calls"] = n
-        ledger[today] = entry
+        ledger[key] = entry
         save_ledger(images, ledger)  # count the call before it is made
         status, answer = call(body)
         if status == 200:
@@ -243,7 +259,7 @@ def generate(posts: dict, pid: str, images: Path, today: str, call, sleep, input
     entry["status"] = "ok" if result == "ok" else "failed"
     entry["note"] = result[:160]
     entry["input"] = "svg" if input_png else "none"
-    ledger[today] = entry
+    ledger[key] = entry
     save_ledger(images, ledger)
     return result
 

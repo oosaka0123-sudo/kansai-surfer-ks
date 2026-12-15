@@ -1,6 +1,6 @@
 # 関西サーファーKS 地域ブログ（https://kansai.rss7.net/local-blog/）
 # 九州サーファーKS の地域ブログ（chat-homepage の kyushu-local-blog.yml）と同じ作り。
-# 部署: 1企画・4検査・5公開は localblog.py、3画像は image.py（Gemini 1日1枚、失敗時SVG）、6本番配信は publish.py。
+# 部署: 1企画・4検査・5公開は localblog.py、3画像は image.py（Gemini 1日1枚、1日3本の試行中は3枚まで、失敗時SVG）、6本番配信は publish.py。
 # 2取材・執筆は毎日のルーティン（Claude）が記事JSONを専用ブランチ kansai-local-blog に push する（main には置かない）。
 # その push で専用ブランチのワークフローが、12:00 JST を過ぎてからこのワークフローを main で起動する。
 # 記事は日本時間12:00まで出さない。12:01 の定時と3時間ごとの同期（本番と違うときだけ書く）でも出る。
@@ -83,7 +83,7 @@ jobs:
     needs: test
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.test.outputs.content == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 75   # up to three Flex calls, each may wait in a queue
     permissions:
       contents: write   # commits only to the content branch kansai-local-blog, never to main
     concurrency:
@@ -111,61 +111,39 @@ jobs:
         with:
           ref: kansai-local-blog
           path: blog-branch
-      - name: 3. 画像部 — reserve today's one image before any paid call
+      - name: 3. 画像部 — one image per post of today (1日3本の試行中は3枚まで), each reserved before its paid call
         if: steps.key.outputs.ready == 'true'
-        id: reserve
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           set -euo pipefail
           python3 -m pip install --quiet --disable-pip-version-check "$PILLOW"
-          post="$(python3 -E ks-local-blog/image.py reserve --dir=blog-branch/content/local-blog/posts --images=blog-branch/content/local-blog/images)"
-          [[ -z "$post" || "$post" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9-]+$ ]]
-          echo "post=$post" >> "$GITHUB_OUTPUT"
-          if [ -n "$post" ]; then
-            cd blog-branch
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add content/local-blog/images/ledger.json
-            git commit -m "Reserve today's hero image for $post"
-            # If this push fails (someone else pushed), stop before any paid call.
-            git push origin HEAD:kansai-local-blog
-          fi
-      - name: Draw the post's SVG as the input picture
-        if: steps.reserve.outputs.post != ''
-        env:
-          POST_ID: ${{ steps.reserve.outputs.post }}
-        run: |
-          # A failure here only means the style is asked for in words; the paid call is the same.
-          set -uo pipefail
           sudo apt-get install -y -q librsvg2-bin >/dev/null 2>&1 \
             || { sudo apt-get update -q >/dev/null 2>&1 && sudo apt-get install -y -q librsvg2-bin >/dev/null 2>&1; } || true
-          if python3 -E ks-local-blog/image.py svg --dir=blog-branch/content/local-blog/posts --post="$POST_ID" > "$RUNNER_TEMP/input.svg" \
-             && rsvg-convert -w 1200 -o "$RUNNER_TEMP/input.png" "$RUNNER_TEMP/input.svg"; then
-            echo "Input picture: $(stat -c %s "$RUNNER_TEMP/input.png") bytes"
-          else
-            echo "::notice::Input picture not drawn; asking for the style in words only."
-            rm -f "$RUNNER_TEMP/input.png"
-          fi
-      - name: Generate the image (paid, Flex, one a day)
-        if: steps.reserve.outputs.post != ''
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          POST_ID: ${{ steps.reserve.outputs.post }}
-        run: |
-          set -euo pipefail
-          result="$(python3 -E ks-local-blog/image.py generate --dir=blog-branch/content/local-blog/posts \
-            --images=blog-branch/content/local-blog/images --post="$POST_ID" --input="$RUNNER_TEMP/input.png")"
-          echo "Result: $result"
-      - name: Save the result on the content branch
-        if: steps.reserve.outputs.post != '' && always()
-        env:
-          POST_ID: ${{ steps.reserve.outputs.post }}
-        run: |
-          set -euo pipefail
           cd blog-branch
-          git add content/local-blog/images
-          if git diff --cached --quiet; then exit 0; fi
-          git commit -m "Hero image result for $POST_ID"
-          git push origin HEAD:kansai-local-blog
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cd ..
+          # image.py reserve refuses once today's limit (1, or 3 during the trial) is used, so this loop cannot pay more.
+          for round in 1 2 3; do
+            post="$(python3 -E ks-local-blog/image.py reserve --dir=blog-branch/content/local-blog/posts --images=blog-branch/content/local-blog/images)"
+            [[ -z "$post" || "$post" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9-]+$ ]]
+            [ -n "$post" ] || break
+            # If this push fails (someone else pushed), stop before any paid call.
+            (cd blog-branch && git add content/local-blog/images/ledger.json && git commit -q -m "Reserve a hero image for $post" && git push -q origin HEAD:kansai-local-blog)
+            rm -f "$RUNNER_TEMP/input.png"
+            if python3 -E ks-local-blog/image.py svg --dir=blog-branch/content/local-blog/posts --post="$post" > "$RUNNER_TEMP/input.svg" \
+               && rsvg-convert -w 1200 -o "$RUNNER_TEMP/input.png" "$RUNNER_TEMP/input.svg"; then
+              echo "Input picture for $post: $(stat -c %s "$RUNNER_TEMP/input.png") bytes"
+            else
+              echo "::notice::Input picture not drawn for $post; asking for the style in words only."
+              rm -f "$RUNNER_TEMP/input.png"
+            fi
+            result="$(python3 -E ks-local-blog/image.py generate --dir=blog-branch/content/local-blog/posts \
+              --images=blog-branch/content/local-blog/images --post="$post" --input="$RUNNER_TEMP/input.png" || echo "failed: generate crashed")"
+            echo "Result for $post: $result"
+            (cd blog-branch && git add content/local-blog/images && { git diff --cached --quiet || { git commit -q -m "Hero image result for $post" && git push -q origin HEAD:kansai-local-blog; }; })
+          done
 
   publish:
     needs: [test, image]

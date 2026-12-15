@@ -117,16 +117,72 @@ def test_plan():
     p = lb.plan({s["_id"]: s}, CFG, today)
     ok(p["first_choice"]["region"] != "和歌山", "the day after a Wakayama post another tag comes first")
     ok(p["area_fallback_order"][-1] in ("isonoura", "nanki"), "the tag used yesterday goes to the back")
-    # 1周すると、どのタグもちょうど1回ずつ選ばれる。
-    posts, seen = {}, []
-    for i in range(len(CFG["regions"]) - 1):
-        d = today + dt.timedelta(days=i)
-        area = lb.plan(posts, CFG, d)["first_choice"]["area"]
-        seen.append(CFG["areas"][area]["region"])
-        s = sample(date=d.isoformat(), slug=f"r{i}", area=area)
-        posts[s["_id"]] = s
-    ok(sorted(seen) == sorted(r for r in CFG["regions"] if r != "関西"), "one round visits every tag once: " + ",".join(seen))
+    # 部署ごとに1周すると、その部署のタグがちょうど1回ずつ選ばれる。
+    for i, (key, desk) in enumerate(lb.active_desks(CFG, today)):
+        tags = sorted({CFG["areas"][a]["region"] for a in desk["areas"] if a in CFG["rotation"]})
+        posts, seen = {}, []
+        for n in range(len(tags)):
+            d = today + dt.timedelta(days=n)
+            area = lb._desk_plan(posts, CFG, d, desk["areas"], i)["first_choice"]["area"]
+            seen.append(CFG["areas"][area]["region"])
+            s = sample(date=d.isoformat(), slug=f"r{key}{n}", area=area)
+            posts[s["_id"]] = s
+        ok(sorted(seen) == tags, f"one round of {key} visits every tag once: " + ",".join(seen))
+    # 試行期間（〜2027-01-15）は3部署で1日3本、それを過ぎると全地域から1日1本に戻る。
+    p3 = lb.plan({}, CFG, dt.date(2027, 1, 15))
+    ok(p3["posts_per_day"] == 3 and [d["desk"] for d in p3["desks"]] == ["kansai", "hokuriku-sanin", "shikoku"], "three desks during the trial")
+    ok(CFG["areas"][p3["desks"][1]["first_choice"]["area"]]["region"] in ("北陸", "島根", "日本海"), "Hokuriku-San'in desk writes there")
+    ok(CFG["areas"][p3["desks"][2]["first_choice"]["area"]]["region"] in ("四国", "四万十"), "Shikoku desk writes there")
+    ok(len({d["first_choice"]["category"] for d in p3["desks"]}) == 3, "the three desks write different categories")
+    p1 = lb.plan({}, CFG, dt.date(2027, 1, 16))
+    ok(p1["posts_per_day"] == 1 and len(p1["desks"]) == 1, "back to one post a day after the trial")
 
+
+def test_three_a_day():
+    os.environ["KLB_NOW"] = "2026-12-16T09:00:00+09:00"
+    a = sample(date="2026-12-16", slug="kansai-one", area="isonoura")
+    b = sample(date="2026-12-16", slug="hokuriku-one", area="mikuni", title="三国の冬の話題を確かめてまとめました",
+               sources=[{"title": "観光案内", "publisher": "観光協会", "url": "https://example.jp/mikuni", "checked": "2026-12-16"}])
+    c = sample(date="2026-12-16", slug="shikoku-one", area="shimanto", title="四万十の冬の話題を確かめてまとめました",
+               sources=[{"title": "観光案内", "publisher": "観光協会", "url": "https://example.jp/shimanto", "checked": "2026-12-16"}])
+    posts = {x["_id"]: x for x in (a, b, c)}
+    for x in (a, b, c):
+        ok(lb.validate_new(x, posts, CFG) == [], "one post per desk is fine: " + "; ".join(lb.validate_new(x, posts, CFG)))
+    d = sample(date="2026-12-16", slug="kansai-two", area="osaka", title="大阪の冬の話題を確かめてまとめました",
+               sources=[{"title": "観光案内", "publisher": "観光協会", "url": "https://example.jp/osaka", "checked": "2026-12-16"}])
+    posts[d["_id"]] = d
+    errs = lb.validate_new(d, posts, CFG)
+    ok(any("per desk" in e for e in errs) and any("too many" in e for e in errs), "a second Kansai-desk post the same day is refused")
+    os.environ["KLB_NOW"] = "2027-01-16T09:00:00+09:00"
+    e = sample(date="2027-01-16", slug="after-one", area="mikuni")
+    f = sample(date="2027-01-16", slug="after-two", area="shimanto", title="四万十の冬の話題を確かめてまとめました",
+               sources=[{"title": "観光案内", "publisher": "観光協会", "url": "https://example.jp/after", "checked": "2027-01-16"}])
+    errs = lb.validate_new(f, {e["_id"]: e, f["_id"]: f}, CFG)
+    ok(any("one post a day" in x for x in errs), "after the trial a second post the same day is refused")
+    os.environ.pop("KLB_NOW")
+    out = build([a, b, c], "2026-12-16T12:00:00+09:00")
+    ok(all(f'local-blog/{x["_id"]}/index.html' in out for x in (a, b, c)), "all three are published at noon")
+    idx = out["local-blog/index.html"].decode()
+    ok("#北陸" in idx and "#四万十" in idx and "#和歌山" in idx, "each card carries its tag")
+    try:
+        import PIL  # noqa: F401
+    except ImportError:
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        images = Path(tmp)
+        got = [image.reserve(posts, images, "2026-12-16")[0] for _ in range(4)]
+        ok(len(set(got[:3])) == 3 and "" not in got[:3] and got[3] == "", "three images a day during the trial, no fourth: " + ",".join(got))
+        ledger = json.loads((images / "ledger.json").read_text())
+        ok(sorted(ledger) == ["2026-12-16", "2026-12-16#2", "2026-12-16#3"], "one ledger slot per image")
+        ok(image.generate(posts, got[2], images, "2026-12-16", lambda b: (500, b""), lambda s: None).startswith("failed: HTTP 500"),
+           "the third reservation can be used once")
+        ok(image.generate(posts, got[2], images, "2026-12-16", lambda b: (500, b""), lambda s: None).startswith("failed: no fresh"),
+           "and never twice")
+    with tempfile.TemporaryDirectory() as tmp:
+        images = Path(tmp)
+        later = {e["_id"]: e, f["_id"]: f}
+        got = [image.reserve(later, images, "2027-01-16")[0] for _ in range(2)]
+        ok(got[0] and got[1] == "", "one image a day after the trial")
 
 def test_menu_areas():
     """サイトのメニューの全エリア（北陸・四万十・島根も）が地域タグと地域に入っている。"""

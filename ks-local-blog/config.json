@@ -27,11 +27,18 @@
     "hakuto": {"name": "白兎", "region": "日本海", "towns": "鳥取市（白兎海岸・鳥取砂丘・賀露）", "spots": ["hakuto"], "art": "dunes"},
     "mikuni": {"name": "三国", "region": "北陸", "towns": "福井市・坂井市・あわら市（三国・東尋坊・芦原温泉）", "spots": ["hokuriku-mikuni-itsuki", "hokuriku-mikuni-shinko"], "art": "basalt"},
     "kanazawa": {"name": "金沢・内灘", "region": "北陸", "towns": "金沢市・内灘町・白山市・かほく市", "spots": ["hokuriku-tokumitsu", "hokuriku-ohama"], "art": "dunes"},
+    "kochi": {"name": "高知", "region": "四国", "towns": "高知市・土佐市・須崎市・中土佐町・南国市", "spots": [], "art": "cliffs"},
     "shimane": {"name": "島根", "region": "島根", "towns": "松江市・出雲市・大田市・浜田市・益田市（古浦・久村・波根・千畳・大塚）", "spots": ["shimane-koura", "shimane-kumura", "shimane-hane", "shimane-senjo", "shimane-otsuka"], "art": "lighthouse"},
     "kansai": {"name": "関西全域", "region": "関西", "towns": "関西と周辺の全域", "spots": [], "art": "coast"}
   },
   "regions": {"大阪": "osaka", "京都": "kyoto", "兵庫": "hyogo", "奈良": "nara", "滋賀": "shiga", "和歌山": "wakayama", "三重": "mie", "四国": "shikoku", "四万十": "shimanto", "東海": "tokai", "日本海": "japan-sea", "北陸": "hokuriku", "島根": "shimane", "関西": "kansai"},
-  "rotation": ["osaka", "isonoura", "kyoto", "kounohama", "hyogo", "komatsu", "nara", "shimanto", "shiga", "hamadutu", "irago", "mikuni", "nanki", "shimane", "takahama", "ikumi", "kanazawa", "shizunami", "hakuto"],
+  "rotation": ["osaka", "isonoura", "kyoto", "kounohama", "hyogo", "komatsu", "nara", "shimanto", "shiga", "hamadutu", "irago", "mikuni", "nanki", "shimane", "takahama", "ikumi", "kanazawa", "shizunami", "hakuto", "kochi"],
+  "desks_until": "2027-01-15",
+  "desks": {
+    "kansai": {"name": "関西部", "areas": ["osaka", "kyoto", "hyogo", "nara", "shiga", "isonoura", "nanki", "kounohama", "komatsu", "hamadutu", "irago", "shizunami", "kansai"]},
+    "hokuriku-sanin": {"name": "北陸・山陰部", "areas": ["mikuni", "kanazawa", "takahama", "shimane", "hakuto"]},
+    "shikoku": {"name": "四国部", "areas": ["shimanto", "ikumi", "kochi"]}
+  },
   "categories": {
     "event": "イベント",
     "gourmet": "グルメ",
