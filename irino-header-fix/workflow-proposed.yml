@@ -1,0 +1,50 @@
+name: Guarded Irino header title only
+on:
+  pull_request:
+    paths: ['irino-header-fix/**', '.github/workflows/deploy-irino-header-only.yml']
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [preflight, publish]
+        default: preflight
+        required: true
+      approved_sha:
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('irino-header-check-{0}', github.event.pull_request.number) || 'kansai-surfer-production-deploy' }}
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m py_compile irino-header-fix/release.py
+      - name: Verify approved main
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          APPROVED_SHA: ${{ inputs.approved_sha }}
+        run: |
+          test "$GITHUB_REF" = refs/heads/main
+          test "$APPROVED_SHA" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$APPROVED_SHA"
+      - name: Irino only
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          RELEASE_MODE: ${{ inputs.mode }}
+          FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+          FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        run: python3 -E irino-header-fix/release.py
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name == 'workflow_dispatch'
+        with:
+          name: irino-header-original
+          path: irino-header-report/
+          if-no-files-found: ignore
+          retention-days: 7
