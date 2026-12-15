@@ -1,6 +1,6 @@
 'use strict';
 const fs=require('node:fs'), vm=require('node:vm'), assert=require('node:assert/strict');
-const before="+ '<h3>' + fallbackTitle + '</h3><p>' + fallbackDesc + '</p>'", after="+ '<h3>\u30e1\u30f3\u30c6\u30ca\u30f3\u30b9\u4e2d</h3><p>\u6ce2\u60c5\u5831\u8a18\u4e8b\u306e\u66f4\u65b0\u3092\u8abf\u6574\u4e2d\u3067\u3059\u3002\u5404\u30dd\u30a4\u30f3\u30c8\u306e\u6ce2\u60c5\u5831\u306f\u30da\u30fc\u30b8\u4e0a\u90e8\u304b\u3089\u3054\u78ba\u8a8d\u304f\u3060\u3055\u3044\u3002</p>'";
+const before="+ '<h3>メンテナンス中</h3><p>波情報記事の更新を調整中です。各ポイントの波情報はページ上部からご確認ください。</p>'", after="+ (metaLabel === '明日の予想' ? '<h3>' + escapeHtml(fallbackTitle) + '</h3><p>' + escapeHtml(fallbackDesc || '時間をおいて再度ご確認ください。') + '</p>' : '<h3>メンテナンス中</h3><p>波情報記事の更新を調整中です。各ポイントの波情報はページ上部からご確認ください。</p>')";
 function patch(html){
   const anchor='function buildForecastCard(article, metaLabel, fallbackTitle, fallbackDesc) {';
   assert.equal(html.split(anchor).length,2);
@@ -18,8 +18,9 @@ function patch(html){
   new vm.Script(blocks[0][1]);
   const fn=out.slice(start,out.indexOf('function buildBlogCard(',start));
   const render=vm.runInNewContext(fn+'\nbuildForecastCard',{getArticleImage:()=>'',getArticleUrl:()=>'/test',escapeHtml:s=>s});
-  assert.ok(render(null,'today','old','old').includes(after.slice(3,-1)));
-  assert.ok(render(null,'tomorrow','old','old').includes(after.slice(3,-1)));
+  assert.ok(render(null,'今日の波情報','old','old').includes('メンテナンス中'));
+  assert.ok(render(null,'明日の予想','明日の記事はまだありません','公開されたら表示').includes('<h3>明日の記事はまだありません</h3><p>公開されたら表示</p>'));
+  assert.ok(render(null,'明日の予想','読み込み失敗','').includes('<h3>読み込み失敗</h3><p>時間をおいて再度ご確認ください。</p>'));
   assert.ok(render({title:'LIVE',excerpt:'BODY'},'today','old','old').includes('<h3>LIVE</h3><p>BODY</p>'));
   assert.ok(!render({title:'LIVE',excerpt:'BODY'},'today','old','old').includes(after.slice(3,-1)));
   return out;
@@ -29,5 +30,5 @@ if(process.argv.length===4){
   const html=original.toString('utf8');
   assert.ok(Buffer.from(html).equals(original),'UTF-8 roundtrip');
   fs.writeFileSync(process.argv[3],patch(html));
-  console.log('PASS: both empty cards show maintenance; published articles unchanged; exact one-line patch');
+  console.log('PASS: tomorrow pending and error differentiated; today and published articles unchanged; exact one-line patch');
 }else if(process.argv.length!==2){throw Error('usage: [before after]');}
