@@ -35,11 +35,22 @@ JST = dt.timezone(dt.timedelta(hours=9))
 POST_SCHEMA = "kansai-local-blog-post-v1"
 INDEX_SCHEMA = "kansai-local-blog-index-v1"
 MAX_FILE = 64_000
+# サイトのメニューにある全ポイント。キーは波予報ページのファイル名（/キー.html）。
 SPOTS = [
     ("isonoura", "磯ノ浦"), ("kounohama", "国府の浜"), ("ikumi", "生見"), ("komatsu", "小松海岸"),
     ("irago", "伊良湖"), ("shizunami", "静波"), ("hamadutu", "浜詰"), ("takahama", "高浜"), ("hakuto", "白兎"),
+    # 高知・四万十エリア
+    ("ukibuchi", "大方浮鞭"), ("irino", "入野"), ("futami", "双海"), ("hirano", "平野"), ("oki", "大岐の浜"),
+    # 島根エリア
+    ("shimane-koura", "古浦"), ("shimane-kumura", "久村"), ("shimane-hane", "波根"), ("shimane-senjo", "千畳"),
+    ("shimane-otsuka", "大塚"),
+    # 北陸エリア
+    ("hokuriku-mikuni-itsuki", "三国五木"), ("hokuriku-mikuni-shinko", "三国新港"), ("hokuriku-tokumitsu", "徳光"),
+    ("hokuriku-ohama", "大浜（内灘）"),
 ]
 SPOT_NAMES = dict(SPOTS)
+# サーフガイド（/キー_guide.html）が本番にあるポイントだけ、記事からガイドへもつなぐ。
+GUIDE_SPOTS = {"isonoura", "kounohama", "ikumi", "komatsu", "irago", "shizunami", "hamadutu", "takahama", "hakuto"}
 WEEKDAYS = "月火水木金土日"
 ID_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})-([a-z0-9]+(?:-[a-z0-9]+)*)$")
 SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
@@ -312,7 +323,15 @@ def plan(posts: dict[str, dict], cfg: dict, today: dt.date) -> dict:
             last_used[area] = max(last_used.get(area, ""), date)
     offset = today.toordinal() % len(rotation)
     order = rotation[offset:] + rotation[:offset]
-    by_age = sorted(order, key=lambda a: (last_used.get(a, ""), order.index(a)))
+    # 地域タグ（大阪・京都・…・北陸・島根）が偏らないよう、いちばん長く書いていないタグを先に選び、
+    # その中でいちばん長く書いていない地域を選ぶ。
+    region_used: dict[str, str] = {}
+    for post in posts.values():
+        area, date = post.get("area"), post.get("date")
+        if area in cfg["areas"] and isinstance(date, str) and date <= today.isoformat():
+            region = cfg["areas"][area]["region"]
+            region_used[region] = max(region_used.get(region, ""), date)
+    by_age = sorted(order, key=lambda a: (region_used.get(cfg["areas"][a]["region"], ""), last_used.get(a, ""), order.index(a)))
     category = cfg["weekday_categories"][str(today.isoweekday())]
     fallback = [category] + [c for c in cfg["category_fallback_order"] if c != category]
     old = recent(posts, today, 45)
@@ -563,14 +582,14 @@ def render_index(posts: list[dict], cfg: dict, images: dict[str, bytes], version
     body = ('<main class="klb" id="main">'
             '<nav class="klb-crumbs" aria-label="現在地"><a href="/index.html">関西の波情報</a> › <span>地域ブログ</span></nav>'
             '<section class="klb-hero"><p class="klb-kicker">KANSAI SURFER KS · LOCAL</p><h1>関西の地域ブログ</h1>'
-            '<p>磯ノ浦・伊勢・四国・東海・日本海の9ポイントのまわりの、イベント・グルメ・街の話題・季節の見どころを毎日1本お届けします。波情報ではなく、海上がりに寄れる地域の話題です。</p></section>'
+            '<p>大阪・京都・兵庫・奈良・滋賀・和歌山と三重、サーフィンで通う四国・四万十・東海・日本海・北陸・島根の、イベント・グルメ・街の話題・季節の見どころを毎日1本お届けします。波情報ではなく、海や街へ出かけたくなる地域の話題です。タグで地域ごとに絞り込めます。</p></section>'
             '<nav class="klb-filters" aria-label="地域で絞り込む">' + buttons + "</nav>"
             '<p class="klb-status" data-klb-status role="status" aria-live="polite"></p>'
             f'<ul class="klb-list" data-klb-list data-ids="{E(ids)}">' + cards + "</ul>" + empty +
             '<p class="klb-note">記事は公式サイト・自治体・観光協会のページで確かめた内容です。日時や料金は変わることがあるので、お出かけ前に各記事の出典で最新情報を確認してください。</p>'
             + SHARE + "</main>")
     return _page(cfg, "関西の地域ブログ｜イベント・グルメ・季節の話題｜関西サーファーKS",
-                 "磯ノ浦・国府の浜・生見・小松海岸・伊良湖・静波・浜詰・高浜・白兎のまわりの地域の話題。イベント、グルメ、街のニュース、季節の見どころを毎日1本。",
+                 "関西2府4県と三重、四国・四万十・東海・日本海・北陸・島根の地域の話題。イベント、グルメ、街のニュース、季節の見どころを毎日1本。",
                  cfg["site"] + "/local-blog/", body, version)
 
 
@@ -585,7 +604,9 @@ def render_post(post: dict, posts: list[dict], cfg: dict, images: dict[str, byte
     sources = "".join(
         f'<li><a href="{E(s["url"])}" rel="nofollow noopener noreferrer" target="_blank">{E(s["title"])}</a>'
         f'<span>（{E(s["publisher"])}、{E(jp_date(s["checked"]).split("（")[0])}確認）</span></li>' for s in post["sources"])
-    spot_links = "".join(f'<a href="/{s}.html">{E(SPOT_NAMES[s])}の波予報</a><a href="/{s}_guide.html">{E(SPOT_NAMES[s])}のサーフガイド</a>' for s in area["spots"])
+    spot_links = "".join(f'<a href="/{s}.html">{E(SPOT_NAMES[s])}の波予報</a>'
+                         + (f'<a href="/{s}_guide.html">{E(SPOT_NAMES[s])}のサーフガイド</a>' if s in GUIDE_SPOTS else "")
+                         for s in area["spots"])
     others = [p for p in posts if p["_id"] != post["_id"]]
     others.sort(key=lambda p: (p["area"] != post["area"], cfg["areas"][p["area"]]["region"] != area["region"], [-ord(c) for c in p["_id"]]))
     related = "".join(_card(p, cfg, images, "h3") for p in others[:3])

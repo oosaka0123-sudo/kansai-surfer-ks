@@ -108,7 +108,43 @@ def test_plan():
         d = (today - dt.timedelta(days=len(CFG["rotation"]) - i)).isoformat()
         s = sample(date=d, slug=f"p{i}", area=area)
         used[s["_id"]] = s
-    ok(lb.plan(used, CFG, today)["first_choice"]["area"] == CFG["rotation"][-1], "plan picks the area not used for the longest")
+    left = CFG["rotation"][-1]
+    pick = lb.plan(used, CFG, today)["first_choice"]["area"]
+    ok(pick == left or CFG["areas"][pick]["region"] != CFG["areas"][left]["region"] and pick in CFG["rotation"],
+       "plan picks an area not used for the longest")
+    # 地域タグが偏らない: 和歌山（磯ノ浦）を書いた翌日は、別の和歌山の地域（南紀）より、まだ書いていないタグを先に選ぶ。
+    s = sample(date=(today - dt.timedelta(days=1)).isoformat(), slug="wk", area="isonoura")
+    p = lb.plan({s["_id"]: s}, CFG, today)
+    ok(p["first_choice"]["region"] != "和歌山", "the day after a Wakayama post another tag comes first")
+    ok(p["area_fallback_order"][-1] in ("isonoura", "nanki"), "the tag used yesterday goes to the back")
+    # 1周すると、どのタグもちょうど1回ずつ選ばれる。
+    posts, seen = {}, []
+    for i in range(len(CFG["regions"]) - 1):
+        d = today + dt.timedelta(days=i)
+        area = lb.plan(posts, CFG, d)["first_choice"]["area"]
+        seen.append(CFG["areas"][area]["region"])
+        s = sample(date=d.isoformat(), slug=f"r{i}", area=area)
+        posts[s["_id"]] = s
+    ok(sorted(seen) == sorted(r for r in CFG["regions"] if r != "関西"), "one round visits every tag once: " + ",".join(seen))
+
+
+def test_menu_areas():
+    """サイトのメニューの全エリア（北陸・四万十・島根も）が地域タグと地域に入っている。"""
+    for tag in ("大阪", "京都", "兵庫", "奈良", "滋賀", "和歌山", "三重", "四国", "四万十", "東海", "日本海", "北陸", "島根"):
+        ok(tag in CFG["regions"] and any(a["region"] == tag for a in CFG["areas"].values()), "tag with an area: " + tag)
+    for spot in ("ukibuchi", "irino", "futami", "hirano", "oki", "shimane-koura", "shimane-otsuka",
+                 "hokuriku-mikuni-itsuki", "hokuriku-ohama"):
+        ok(any(spot in a["spots"] for a in CFG["areas"].values()), "menu spot belongs to an area: " + spot)
+    for key in CFG["areas"]:
+        ok(key in image.SCENES, "image scene for " + key)
+    p = sample(date="2026-12-12", slug="shimanto-test", area="shimanto")
+    out = build([p], "2026-12-12T12:00:00+09:00")
+    page = out[f'local-blog/{p["_id"]}/index.html'].decode()
+    ok('href="/local-blog/?region=shimanto">#四万十</a>' in page, "post page shows its tag")
+    ok('href="/ukibuchi.html"' in page and "ukibuchi_guide" not in page, "links to Shimanto forecast pages without a missing guide")
+    idx = out["local-blog/index.html"].decode()
+    for tag in ("北陸", "四万十", "島根"):
+        ok(f'>#{tag}</a>' in idx, "list has a filter for " + tag)
 
 
 def build(posts, now, images=None):
@@ -134,7 +170,7 @@ def test_build_gate_and_output():
             ok('href="/nami_common.css?v=1018"' in text and 'class="klb-body"' in text, "site stylesheet and colours: " + path)
             ok("#fff;" not in text and "background:#fff" not in text and "background:white" not in text, "no white page: " + path)
     idx = json.loads(after["local-blog/posts.json"])
-    ok(idx["schema"] == lb.INDEX_SCHEMA and idx["posts"][0]["region_slug"] == "wakayama-mie", "posts.json lists the post with its region")
+    ok(idx["schema"] == lb.INDEX_SCHEMA and idx["posts"][0]["region_slug"] == "wakayama", "posts.json lists the post with its region")
     page = after["local-blog/index.html"].decode()
     for region, slug in CFG["regions"].items():
         if region != "関西":

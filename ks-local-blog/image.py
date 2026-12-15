@@ -50,14 +50,24 @@ SCENES = {
     "hamadutu": "a long sandy beach on the Tango coast of the Sea of Japan at sunset, with gentle green hills",
     "takahama": "a clear-water beach on the Wakasa Bay coast of the Sea of Japan, with a natural rock arch in the sea",
     "hakuto": "the Hakuto coast near Tottori on the Sea of Japan, with large sand dunes and a small rocky islet",
-    "kansai": "the coastline of western Japan with green hills meeting a blue sea",
+    "osaka": "the Osaka Bay waterfront and a calm harbor in western Japan, with low city roofs in the distance",
+    "kyoto": "a quiet old street of wooden machiya houses and green hills in Kyoto",
+    "hyogo": "the Kobe and Awaji Island coast on the Seto Inland Sea, with a long bridge in the far distance",
+    "nara": "gentle green hills and old wooden temple roofs in the Nara countryside",
+    "shiga": "the calm shore of Lake Biwa with pine trees and distant mountains",
+    "nanki": "the Nanki coast of southern Wakayama, with white rock cliffs and a deep blue Pacific sea",
+    "shimanto": "a long sandy beach on the western Kochi coast near Kuroshio town, with pine trees and the open Pacific",
+    "mikuni": "the Echizen coast near Mikuni in Fukui on the Sea of Japan, with dark columnar rock cliffs",
+    "kanazawa": "the long sandy coast of Uchinada near Kanazawa on the Sea of Japan, with low dunes",
+    "shimane": "the Shimane coast of the Sea of Japan near Izumo, with rocky capes and a white lighthouse",
+    "kansai": "the landscape of western Japan with green hills, old roofs and a blue sea",
 }
 THEMES = {
-    "event": "a seaside festival mood with paper lanterns and string lights, no crowd",
-    "gourmet": "local seaside food such as fresh seafood on a wooden table outdoors, no shop front",
-    "town": "the small seaside town streets and roofs near the beach, no shop signs",
-    "season": "the seasonal colors of nature by the sea",
-    "culture": "a quiet historic shrine or old stone path near the sea",
+    "event": "a local festival mood with paper lanterns and string lights, no crowd",
+    "gourmet": "local food of the area on a wooden table outdoors, no shop front",
+    "town": "the quiet local town streets and roofs, no shop signs",
+    "season": "the seasonal colors of local nature",
+    "culture": "a quiet historic shrine or old stone path",
     "ocean": "clean waves and a tidy beach, the beauty of the ocean",
 }
 
@@ -76,7 +86,7 @@ def prompt(post: dict, with_input: bool = True) -> str:
              "and sparkling reflections, with a fantastical and mysterious atmosphere")
     start = (f"Transform the attached illustration {style}. Keep its composition and its subjects: the same layout, "
              "the same horizon, and the same objects in the same places and shapes. "
-             if with_input else f"A wide picture of the Japanese coast for a local blog, {style}. ")
+             if with_input else f"A wide picture of a Japanese landscape for a local blog, {style}. ")
     return (start + f"Place: {scene}, in {season(post['date'])}. Mood: {theme}. "
             f'The article is titled "{title}" (use it only as a mood; do not write it). Wide 16:9 landscape. '
             "Strictly no people, no faces, no human figures, no animals in focus, no text, no letters, no numbers, "

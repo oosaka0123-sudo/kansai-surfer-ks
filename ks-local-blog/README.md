@@ -1,6 +1,7 @@
 # 関西サーファーKS 地域ブログ
 
-https://kansai.rss7.net/local-blog/ に、関西9ポイント（磯ノ浦・国府の浜・生見・小松海岸・伊良湖・静波・浜詰・高浜・白兎）のまわりの
+https://kansai.rss7.net/local-blog/ に、関西2府4県（大阪・京都・兵庫・奈良・滋賀・和歌山）と三重、
+サイトのメニューにあるサーフエリア（四国・高知四万十・東海・日本海・北陸・島根）の
 地域の話題（イベント・グルメ・街の話題・季節・歴史文化・海と環境）を毎日1本、日本時間12:00に公開する。
 九州サーファーKS の地域ブログ（`oosaka0123-sudo/chat-homepage` の `ops/kyushu-local-blog/`）と同じ作り。波情報ではない。
 
@@ -49,3 +50,11 @@ API キーは **kansai-surfer-ks の Actions Secrets の `GEMINI_API_KEY`**（�
 python3 -E ks-local-blog/test_local_blog.py      # 通信なし（Pillow があれば画像の決まりも試す）
 python3 -E ks-local-blog/publish.py plan DIR      # 本番を読むだけ（PRで自動）
 ```
+
+## 地域タグ
+
+各記事には `area` から地域タグが1つ付き、一覧（`/local-blog/?region=タグ`）で絞り込める。記事ページにもタグを出す。
+タグ: 大阪・京都・兵庫・奈良・滋賀・和歌山・三重・四国・四万十・東海・日本海・北陸・島根（関西全体の話題だけ「関西」）。
+企画部は、いちばん長く書いていないタグを先に選び、その中でいちばん長く書いていない地域を選ぶので、タグが偏らない。
+対象エリアはサイトのメニュー（rider/common.php とトップページ）に合わせる。メニューにエリアが増えたら、
+`localblog.py` の `SPOTS` と `config.json` の `areas`・`regions`・`rotation`、`image.py` の `SCENES` に足す。
