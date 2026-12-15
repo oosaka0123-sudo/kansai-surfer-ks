@@ -1,6 +1,13 @@
 name: Guarded Shimane forecast resilience only
 on:
   workflow_dispatch:
+    inputs:
+      release:
+        description: 'Select the strictly scoped release'
+        type: choice
+        options: [resilience, axis]
+        default: resilience
+        required: true
 permissions:
   contents: read
 concurrency:
@@ -8,7 +15,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && inputs.release == 'resilience'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -102,3 +109,28 @@ jobs:
             echo "VERIFIED $p"
           done < "$W/manifest"
           trap - ERR INT TERM
+
+  axis:
+    if: github.ref == 'refs/heads/main' && inputs.release == 'axis'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+      FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          node --check shimane/hourly/app.js
+          node --check shimane/hourly/adapter.js
+          python3 shimane/axis-rollout/release.py check
+          python3 -m py_compile shimane/axis-rollout/release.py
+      - run: python3 shimane/axis-rollout/release.py backup
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shimane-axis-before
+          path: ${{ runner.temp }}/axis-shimane
+          if-no-files-found: error
+          retention-days: 14
+      - run: python3 shimane/axis-rollout/release.py publish

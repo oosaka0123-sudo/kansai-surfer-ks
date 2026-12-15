@@ -13,7 +13,7 @@ const dirs=['北','北北東','北東','東北東','東','東南東','南東','�
 const direction=v=>n(v)===null?null:dirs[Math.round(v/22.5)%16];
 const weather=v=>[0,1].includes(v)?'晴':v===2?'晴れ時々曇り':v===3?'曇り':[45,48].includes(v)?'霧':[51,53,55,56,57,61,63,65,66,67,80,81,82].includes(v)?'雨':[71,73,75,77,85,86].includes(v)?'雪':[95,96,99].includes(v)?'雷雨':'';
 let spot,station,pending=null,started=false;const tideCache=new Map();
-function publish(p){window.KANTO_FORECAST_DATA=p;if(typeof window.ksHourlySourceChanged==='function')window.ksHourlySourceChanged(p);if(!started){started=true;const s=document.createElement('script');s.src='./app.js?v=20261212-1';document.body.append(s);}}
+function publish(p){window.KANTO_FORECAST_DATA=p;if(typeof window.ksHourlySourceChanged==='function')window.ksHourlySourceChanged(p);if(!started){started=true;const s=document.createElement('script');s.src='./app.js?v=20261213-axisrollout';document.body.append(s);}}
 async function getModel(p){
  // On a same-origin Shimane parent page, reuse its in-flight/current 10-day response.
  // A standalone hourly page still fetches its own three-day forecast.

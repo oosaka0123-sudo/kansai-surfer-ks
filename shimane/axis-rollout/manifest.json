@@ -1,0 +1,30 @@
+{
+  "shimane/hourly/app.js": {
+    "before": "80c4451c9c9947d9a30b7d70af64822bc1cc9b374a4111c35c1b7099872ce53b",
+    "after": "1674750da4d11feec12e289610eef03db8fd241557ecb1ef23012890f7a1e652"
+  },
+  "shimane/hourly/adapter.js": {
+    "before": "a8043d46fcdd71762939fa1122c5516767dbd9baf8edd1fb9dcd81c10ed24b3f",
+    "after": "f8e68f7531a13973bea27197e84fbe41ab80ddd4b13a698e7dcf80a3f54dd991"
+  },
+  "shimane/hourly/hane.html": {
+    "before": "b1c931334210927fd2b7336cec8a010c5a4f3d8a626b63d46c98a08fbd77398e",
+    "after": "3330b613c701518955d2904eb77ff327fa99c199e1c9df7f83a7c868f176b9c3"
+  },
+  "shimane/hourly/koura.html": {
+    "before": "31dccef70648bc9571841555f3a51596540ef4ffab5c8e070a6bbe18f11e3f55",
+    "after": "6cecb8b88dfaab4a8929520c7b2edecdbd3ac85a7d65d00d7978eb633bda9f8e"
+  },
+  "shimane/hourly/kumura.html": {
+    "before": "0e15ae6a40ab784a65003e5647fa69dfeca6ea5293b7b0082a1f406503b52a7d",
+    "after": "98e8ea7dba57f384aad7877fb070d629b3962c19ae5845a23d89a4cde4fff600"
+  },
+  "shimane/hourly/otsuka.html": {
+    "before": "0b92b93abc54185dc97f27a131e94f0b498a06408f54c8d169c647eb381ccfd3",
+    "after": "25b07e48091cbe55e03846eaf5f854052be88ae20a3ab437eb8743a34dbdf4a6"
+  },
+  "shimane/hourly/senjo.html": {
+    "before": "f620988a64b89c81ea86157ef2e6341973788e07141089fe269836ee6a184cac",
+    "after": "484a6824a8766c48ff5093e22983c09d6039976d69a8e335069ed9ff6375a2b8"
+  }
+}
