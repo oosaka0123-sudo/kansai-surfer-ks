@@ -679,7 +679,10 @@ MIT License, Copyright (c) Nawsome */
     }
     function render(marine,weather){
       var rows=rowsOf(marine,weather);
-      var maxWave=3.0;
+      // Share one wave scale across all ten days, with a 2m floor and 3m cap.
+      var maxWave=Math.min(3,Math.max(2,rows.reduce(function(peak,r){
+        return Number.isFinite(r.max)?Math.max(peak,r.max):peak;
+      },0)));
       var maxWind=10.0;
       body.innerHTML=rows.map(function(r){
         var lab=dateLabel(r.date),wv=r.min!==null&&r.max!==null?r.min.toFixed(1)+'-'+r.max.toFixed(1)+'m':'—';
