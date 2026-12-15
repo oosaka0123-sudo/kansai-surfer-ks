@@ -1,111 +1,137 @@
-name: Deploy gear-only page to Kansai production
-
+name: Guarded eight remaining spot adaptive bar release PR 335
 on:
   workflow_dispatch:
-
 permissions:
   contents: read
-
 concurrency:
   group: kansai-surfer-production-deploy
   cancel-in-progress: false
-
 jobs:
-  gear-only:
-    if: github.ref == 'refs/heads/main'
+  publish:
+    if: github.ref == 'refs/heads/ops/nine-10day-335-release' && github.repository == 'oosaka0123-sudo/kansai-surfer-ks' && github.actor == 'oosaka0123-sudo'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 12
     env:
-      FTP_HOST: ftp.lolipop.jp
-      PROD_ROOT: /kansai
-      GEAR_URL: https://kansai.rss7.net/gear/
-
+      FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+      FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
     steps:
-      - name: Checkout audited gear source
-        uses: actions/checkout@v4
-
-      - name: Validate exact scope and static content
-        shell: bash
+      - uses: actions/checkout@v4
+        with:
+          ref: ceb3374b2cf191d33642d3ba53954e1919d61a8c
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Prepare exact eight scoped patches
         run: |
           set -euo pipefail
-          test "$FTP_HOST" = 'ftp.lolipop.jp'
-          test "$PROD_ROOT" = '/kansai'
-          test "$GEAR_URL" = 'https://kansai.rss7.net/gear/'
-          test -s gear/index.html
-          test -s gear/gear.css
-          test "$(find gear/images -maxdepth 1 -type f -name '*.jpg' | wc -l)" -eq 10 || { echo '::error::Expected exactly 10 gear images'; exit 1; }
-          grep -q 'Amazonサーフギア' gear/index.html
-          grep -q 'surf73-22' gear/index.html
-          test "$(find gear/images -maxdepth 1 -type f -name '*.webp' | wc -l)" -ge 6 || { echo '::error::Missing category-matched assets'; exit 1; }
-          test "$(grep -o 'src="images/[0-9][0-9].webp"' gear/index.html | wc -l)" -eq 6
-          test "$(grep -o 'class="amazon-link"' gear/index.html | wc -l)" -eq 10
-          ! grep -Eqi '(password|secret_key|api_token)\s*=' gear/index.html
-          echo 'Validated 2-file gear-only deployment source.'
-
-      - name: Build gear page with current production navigation
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/gear-publish"
-          curl --fail --silent --show-error --location --retry 4 "https://kansai.rss7.net/index.html?gear_shell=$GITHUB_RUN_ID" -o "$RUNNER_TEMP/ks-live-home.html"
-          node scripts/build_gear_live_shell.cjs "$RUNNER_TEMP/ks-live-home.html" gear/index.html "$RUNNER_TEMP/gear-publish/index.html"
-          cp gear/gear.css "$RUNNER_TEMP/gear-publish/gear.css"
-          grep -q 'class="top-bar"' "$RUNNER_TEMP/gear-publish/index.html"
-          grep -q 'class="footer-links"' "$RUNNER_TEMP/gear-publish/index.html"
-
-      - name: Install FTPS client
-        run: sudo apt-get update -qq && sudo apt-get install -y lftp
-
-      - name: Deploy only gear HTML and stylesheet
-        shell: bash
-        env:
-          FTP_USERNAME: ${{ secrets.KS_NAMI_FTP_USER }}
-          FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
-        run: |
-          set -euo pipefail
-          set +x
-          test -n "$FTP_USERNAME" || { echo '::error::FTP username missing'; exit 1; }
-          test -n "$FTP_PASSWORD" || { echo '::error::FTP password missing'; exit 1; }
-          # Existing production-only manual LINE workflow uses these same hosting account credentials.
-          # This job writes exclusively to /kansai/gear and never mirrors/deletes files.
-          lftp <<LFTP_EOF
-          set cmd:fail-exit true
-          set ftp:ssl-force true
-          set ftp:ssl-protect-data true
-          set ftp:passive-mode true
-          set net:timeout 25
-          set net:max-retries 3
-          open -u "$FTP_USERNAME","$FTP_PASSWORD" "$FTP_HOST"
-          cd "$PROD_ROOT/gear"
-          put "$RUNNER_TEMP/gear-publish/index.html" -o "index.html"
-          put "$RUNNER_TEMP/gear-publish/gear.css" -o "gear.css"
-          mirror --reverse --verbose=0 --no-perms "gear/images" "images"
-          bye
-          LFTP_EOF
-
-      - name: Verify live HTML and stylesheet
-        shell: bash
-        run: |
-          set -euo pipefail
-          curl --fail --silent --show-error --location --retry 5 --retry-delay 3 "$GEAR_URL?rev=$GITHUB_RUN_ID" -o /tmp/ks-gear.html
-          curl --fail --silent --show-error --location --retry 5 --retry-delay 3 "${GEAR_URL}gear.css?rev=$GITHUB_RUN_ID" -o /tmp/ks-gear.css
-          grep -q 'Amazonサーフギア' /tmp/ks-gear.html
-          grep -q 'surf73-22' /tmp/ks-gear.html
-          grep -q 'gear-item' /tmp/ks-gear.css
-          grep -q 'class="top-bar"' /tmp/ks-gear.html
-          grep -q 'class="footer-links"' /tmp/ks-gear.html
-          grep -q 'id="mobileMenu"' /tmp/ks-gear.html
-          test "$(grep -o 'class="amazon-link"' /tmp/ks-gear.html | wc -l)" -eq 10
-          test "$(grep -o 'class="gear-photo' /tmp/ks-gear.html | wc -l)" -eq 10
-          for i in $(seq -w 1 10); do
-            curl --fail --silent --show-error --location --retry 3 --retry-delay 2 "${GEAR_URL}images/${i}.jpg?rev=$GITHUB_RUN_ID" -o "/tmp/gear-${i}.jpg"
-            test "$(wc -c < "/tmp/gear-${i}.jpg")" -gt 6000
-          done
-          test "$(grep -o 'AI生成の参考イメージ' /tmp/ks-gear.html | wc -l)" -eq 6
-          for i in 02 03 04 06 08 10; do
-            grep -q "src=\"images/${i}.webp\"" /tmp/ks-gear.html
-            curl --fail --silent --show-error --location --retry 3 --retry-delay 2 "${GEAR_URL}images/${i}.webp?rev=$GITHUB_RUN_ID" -o "/tmp/gear-${i}.webp"
-            test "$(wc -c < "/tmp/gear-${i}.webp")" -gt 1000
-            test "$(head -c 4 "/tmp/gear-${i}.webp")" = "RIFF"
-          done
-          echo 'GEAR_ONLY_PRODUCTION_OK'
+          cat > "$RUNNER_TEMP/release335.py" <<'PY'
+          import os,pathlib,hashlib,ftplib,ssl,io,urllib.request,time,sys,subprocess
+          work=pathlib.Path(os.environ['RUNNER_TEMP'])/'nine335'
+          expected={
+          'kounohama.html':('032ccb40cf78b61d09b166540ecaf8e006b29ec21601eec46125f22c048fbca2','568d446f4754843e4c92ad3d95e27c5da32c034ce36a0def07acddc1ec0812ab','6b3af75a266b8631b2a65ae3d2bfcaf8913fd080163190a4f3ef77d79ecee5df'),
+          'ikumi.html':('b14ae124e0e65b1dceb6872350cb507fd57d3586e36fdc29dfe4366d40e4de16','d142bd5d7166cf34d1ae9358bd662c75f59dff349e09dbf48d4a1fd476069eb4','7485ed0fb56bad3dad78a80a43f3da8c0a8c245e573f2dd86d3a5e1be88cc481'),
+          'komatsu.html':('7d0bfa9295806c4d29814c8bc6066d817bab6c8bc6e11050fd89aebb9ff46cd6','fe3d2f995801cdf0441f255bc91ed6086743a0ea6e88de1ddb20af5b6a326add','51af240d728d4bd76ed789bd57e83821d7d41be9ac27b2d9fffaa8bddbcaf66b'),
+          'irago.html':('3a167613c652144f0e6a87455c90ab08e27e91c79f92e5968628dd8fd1e0aa64','71e8b26f638a35817978c3c72cae7eda116aac80d11b04df9b54af50aaa448ec','29d14965f3e86ed69cc7890c2b8932a827d5a1e5504a01c3a3c5690d95dea6fa'),
+          'shizunami.html':('701b98cf4028ea56cbeb0f4ee9394e504542f1a3029a8c52d852d073428afca0','6e65a7cfe76a068285a7f4064c59062387bca139f5ec2a2b393705a85e1b853b','1dfddd701d5c6eca04d8b0e144f781d4f54fb5366a39fb82cae2fba485e9d050'),
+          'hamadutu.html':('a9253e4db6523724d01b2814a0ed7487b3c3b07e90c179affc3de77ad8aab4bd','371219a86e9a2501eba1d7b429907a3a7905f6fe0bc1631e1a46fdcdf0a504fc','91f49a3c771ebeec58df150aa8b585f599daa88318a8a16a2c08489204cea628'),
+          'takahama.html':('994697515a0d1f72747d886a37b2a6e34bfe4c86036b31367fcff644682a0de2','4d763d23910bef54c24506c9703ce866916e3ef7fe48646391b74f56fa55e009','a3fcba3c4cd1cbf0885ef30bf3a165622790c4c8ee36fe6ac08468b4c1f368b3'),
+          'hakuto.html':('97b21985a8bbdcabbef86599bc256c4f04a4bd36dae3635a2b46db8165b3bb9b','73db10ad60ee627aeed63656f0e8f40408ccf0a0ec7af75f3c62c764429a4d92','28a86f95c3988aef4c9a1e9b32d708767f5e443833a7a538c0e6bd3ef6aef89e')}
+          sha=lambda b:hashlib.sha256(b).hexdigest()
+          def connect():
+              assert os.environ['FTP_USER'] and os.environ['FTP_PASS']
+              f=ftplib.FTP_TLS(context=ssl.create_default_context(),timeout=25)
+              f.connect('ftp.lolipop.jp',21)
+              f.login(os.environ['FTP_USER'],os.environ['FTP_PASS'])
+              f.prot_p()
+              f.cwd('/kansai')
+              assert f.pwd().rstrip('/')=='/kansai'
+              return f
+          def read(f,p):
+              b=io.BytesIO()
+              f.retrbinary('RETR '+p,b.write)
+              return b.getvalue()
+          def public(p):
+              req=urllib.request.Request('https://kansai.rss7.net/'+p+'?release335='+str(time.time_ns()),headers={'Cache-Control':'no-cache'})
+              with urllib.request.urlopen(req,timeout=20) as r:
+                  assert r.status==200
+                  return r.read()
+          def verify(p,b):
+              for i in range(4):
+                  try:
+                      assert public(p)==b,p
+                      return
+                  except Exception:
+                      if i==3:raise
+                      time.sleep(2)
+          def write(p,old,new,tag):
+              with connect() as f:
+                  assert read(f,p)==old,'concurrent change '+p
+                  tmp='.ks335-'+os.environ['GITHUB_RUN_ID']+'-'+tag+'-'+p+'.tmp'
+                  assert tmp not in {n.split('/')[-1] for n in f.nlst()}
+                  try:
+                      f.storbinary('STOR '+tmp,io.BytesIO(new))
+                      assert read(f,tmp)==new
+                      assert read(f,p)==old
+                      f.rename(tmp,p)
+                      assert read(f,p)==new
+                  finally:
+                      if tmp in {n.split('/')[-1] for n in f.nlst()}:f.delete(tmp)
+          def block(b,start,end):
+              assert b.count(start)==1 and b.count(end)==1
+              return b[b.index(start):b.index(end)]
+          def prepare():
+              for folder in ['before','after']:(work/folder).mkdir(parents=True,exist_ok=True)
+              with connect() as f:
+                  for p,(h1,h2,h3) in expected.items():
+                      old=read(f,p)
+                      assert sha(old)==h1 and public(p)==old,'baseline mismatch '+p
+                      base=subprocess.check_output(['git','show','89e198cbfb1af0f1ae1c0bfeb8a797bdcc747180:'+p])
+                      src=pathlib.Path(p).read_bytes()
+                      assert sha(src)==h3,'merged source mismatch '+p
+                      pairs=[(block(base,b'\n    #ks10-forecast .ks10-wave{',b'\n    #ks10-forecast .ks10-val{'),block(src,b'\n    #ks10-forecast .ks10-wave{',b'\n    #ks10-forecast .ks10-val{')),(b"ks10-fill ks10-'+kind+'",b"ks10-fill ks10-'+kind+(value>max?' ks10-over':'')+'"),(block(base,b'      var maxWave=',b'      body.innerHTML=rows.map'),block(src,b'      // Share one wave scale',b'      body.innerHTML=rows.map'))]
+                      b=old
+                      for a,n in pairs:
+                          assert b.count(a)==1 and src.count(n)==1,p
+                          b=b.replace(a,n,1)
+                      check=b
+                      for a,n in reversed(pairs):check=check.replace(n,a,1)
+                      assert check==old and sha(b)==h2,p
+                      (work/'before'/p).write_bytes(old)
+                      (work/'after'/p).write_bytes(b)
+                      print('PREFLIGHT_OK',p,flush=True)
+          def publish():
+              before={p:(work/'before'/p).read_bytes() for p in expected}
+              after={p:(work/'after'/p).read_bytes() for p in expected}
+              with connect() as f:
+                  for p,(h1,h2,h3) in expected.items():
+                      assert sha(before[p])==h1 and sha(after[p])==h2 and read(f,p)==public(p)==before[p],p
+              try:
+                  for p in expected:
+                      write(p,before[p],after[p],'publish')
+                      print('FTPS_VERIFIED',p,flush=True)
+                  for p in expected:
+                      verify(p,after[p])
+                      print('HTTPS_VERIFIED',p,flush=True)
+                  print('EIGHT_SPOT_PRODUCTION_OK',flush=True)
+              except Exception:
+                  for p in reversed(list(expected)):
+                      try:
+                          with connect() as f: current=read(f,p)
+                          if current==after[p]:
+                              write(p,after[p],before[p],'rollback')
+                              verify(p,before[p])
+                              print('ROLLBACK_VERIFIED',p,flush=True)
+                          elif current!=before[p]:print('EXTERNAL_CHANGE_NO_OVERWRITE',p,flush=True)
+                      except Exception as e: print('ROLLBACK_ERROR',p,type(e).__name__,flush=True)
+                  raise
+          if sys.argv[1]=='prepare':prepare()
+          else:publish()
+          PY
+          python3 "$RUNNER_TEMP/release335.py" prepare
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nine335-before-eight-pages
+          path: ${{ runner.temp }}/nine335/before/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Publish eight scoped pages and verify or roll back
+        run: python3 "$RUNNER_TEMP/release335.py" publish
