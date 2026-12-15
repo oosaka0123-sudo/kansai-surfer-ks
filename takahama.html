@@ -224,11 +224,12 @@ a.ks-guide-glow:focus-visible { outline: 2px solid #b6eaff; outline-offset: 3px;
     </div>
     <div class="stats-card">
       <div class="stats-grid">
-        <div class="stat-cell"><span class="stat-ico"><i class="fa-solid fa-water"></i></span><div class="stat-label">波の高さ</div><div class="stat-val" id="waveVal">--<span class="unit">m</span></div></div>
+        <div class="stat-cell"><span class="stat-ico"><i class="fa-solid fa-water"></i></span><div class="stat-label">推定波高</div><div class="stat-val" id="waveVal">--<span class="unit">m</span></div></div>
         <div class="stat-cell"><span class="stat-ico"><i class="fa-solid fa-stopwatch"></i></span><div class="stat-label">周期</div><div class="stat-val" id="periodVal">--<span class="unit">秒</span></div></div>
         <div class="stat-cell"><span class="stat-ico"><i class="fa-solid fa-wind"></i></span><div class="stat-label">風</div><div class="stat-val" id="windVal" style="font-size:1.1rem;">--</div></div>
         <div class="stat-cell"><span class="stat-ico"><i class="fa-solid fa-arrows-to-dot"></i></span><div class="stat-label">うねり</div><div class="stat-val" id="swellVal" style="font-size:1.1rem;">--</div></div>
       </div>
+      <p style="font-size:0.72rem;line-height:1.55;color:var(--teal-pale);margin:10px 0 0;">推定波高は沖合モデル波高を高浜向けに補正した値です（実測ではありません）。下のグラフは補正前の沖合モデル波高です。</p>
     </div>
   </div>
 </section>
@@ -244,6 +245,7 @@ a.ks-guide-glow:focus-visible { outline: 2px solid #b6eaff; outline-offset: 3px;
   <div class="local-tips" style="max-width:720px;">
     <h3><i class="fa-solid fa-lightbulb"></i>今日の狙い方</h3>
     <p id="todayTip"><i class="fa-solid fa-spinner fa-spin"></i> データ取得後に表示されます。</p>
+    <p style="font-size:0.78rem;line-height:1.65;margin:10px 0 0;color:var(--teal-pale);">冬の高浜では強風・高波・離岸流に注意。予報だけで入水を判断せず、現地の波・流れと気象警報・注意報を確認し、危険な日は入水を控えてください。</p>
   </div>
 </section>
 
@@ -268,7 +270,7 @@ a.ks-guide-glow:focus-visible { outline: 2px solid #b6eaff; outline-offset: 3px;
         var media=p.file||'',type=p.type||'',name=escHtml(p.name||'現地サーファー'),time=escHtml(p.created_at||'');
         var comment=escHtml(p.text||'現地レポートが届きました。').replace(/\n/g,'<br>');
         var mediaHtml=isVideo(media,type)
-          ?'<div class="wave-report-media"><video src="'+escHtml(media)+'" controls playsinline preload="metadata"></video></div>'
+          ?'<div class="wave-report-media"><video src="'+escHtml(media)+'" controls playsinline preload="none"></video></div>'
           :'<div class="wave-report-media"><img src="'+escHtml(media)+'" alt="高浜 現地投稿" loading="lazy"></div>';
         return '<article class="wave-report-card">'+mediaHtml+'<div class="wave-report-body"><div class="wave-report-meta"><span>'+name+'</span><span>'+time+'</span></div><h3 class="wave-report-title">高浜</h3><p class="wave-report-comment">'+comment+'</p></div></article>';
       }).join('');
@@ -300,11 +302,11 @@ a.ks-guide-glow:focus-visible { outline: 2px solid #b6eaff; outline-offset: 3px;
 <section class="section" id="takahama-hourly-section">
   <h2 class="section-title"><span class="no">04</span><i class="fa-solid fa-chart-line ico"></i>波・風</h2>
   <div class="ks-hourly4">
-    <p style="font-size:11px;text-align:right;margin:0 0 7px;color:#b4d5e4">グラフが表示されない場合は
-      <a href="takahama-hourly/index.html?v=20261127-1" target="_blank" rel="noopener noreferrer" style="color:#7de2f5;text-decoration:underline">別画面で開く</a>
+    <p style="font-size:11px;margin:0 0 7px;color:#b4d5e4">波高は沖合モデル値（実測ではありません）。グラフが表示されない場合は
+      <a href="takahama-hourly/index.html?v=20261215-quality" target="_blank" rel="noopener noreferrer" style="color:#7de2f5;text-decoration:underline">別画面で開く</a>
     </p>
     <iframe id="ks-takahama-hourly" class="ks-takahama-hourly-frame"
-      src="takahama-hourly/index.html?v=20261127-1"
+      src="takahama-hourly/index.html?v=20261215-quality"
       title="高浜の波・風・潮位・降水量の1時間別予報グラフ" loading="eager" scrolling="no"></iframe>
     <style>
       #takahama-hourly-section .ks-hourly4{min-width:0}
