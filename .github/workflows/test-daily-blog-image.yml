@@ -1,0 +1,27 @@
+name: Test daily blog header image
+
+on:
+  pull_request:
+    paths:
+      - 'scripts/daily_blog_image.py'
+      - 'scripts/test_daily_blog_image.py'
+      - 'scripts/daily_blog.py'
+      - '.github/workflows/test-daily-blog-image.yml'
+      - '.github/workflows/daily-blog-publish.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Pillow
+        run: python3 -m pip install --quiet --disable-pip-version-check 'pillow>=10,<13'
+      - name: Run tests (no Gemini call is made)
+        run: |
+          python3 scripts/test_daily_blog_image.py
+          python3 scripts/test_daily_blog.py

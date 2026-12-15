@@ -35,7 +35,10 @@ import html
 import json
 import pathlib
 import re
+import shutil
 import sys
+
+import daily_blog_image as hero_img
 
 SITE = "https://kansai.rss7.net"
 BASE_PATH = "/daily/"
@@ -243,6 +246,8 @@ STYLE = (
     "#main .tag{display:inline-block;font-size:.7rem;font-weight:700;background:var(--coral-soft);color:var(--ink-deep);padding:1px 7px;margin-right:6px}"
     "#main nav.post-nav{margin-top:2em;font-size:.92rem;display:flex;flex-wrap:wrap;gap:8px 18px}"
     "#main .list{list-style:none;padding:0}#main .list li{border-top:1px solid var(--line);padding:12px 0;margin:0}"
+    "#main .hero{margin:0 0 1.4em}#main .hero img,#main .hero svg{display:block;width:100%;height:auto;background:var(--ink-deep)}"
+    "#main .hero figcaption{font-size:.75rem;color:var(--cream-soft);margin-top:.4em}"
 )
 
 
@@ -251,7 +256,7 @@ def shell(name: str) -> str:
     return text.split("-->\n", 1)[1] if text.startswith("<!--") else text
 
 
-def page(title: str, description: str, canonical: str, inner: str) -> str:
+def page(title: str, description: str, canonical: str, inner: str, image: str | None = None) -> str:
     t, d, c = html.escape(title), html.escape(description), html.escape(canonical)
     return (
         "<!DOCTYPE html>\n<html lang=\"ja\"><head><meta charset=\"utf-8\">"
@@ -259,7 +264,8 @@ def page(title: str, description: str, canonical: str, inner: str) -> str:
         f"<title>{t}</title><meta name=\"description\" content=\"{d}\"><link rel=\"canonical\" href=\"{c}\">"
         f"<meta property=\"og:title\" content=\"{t}\"><meta property=\"og:description\" content=\"{d}\">"
         f"<meta property=\"og:url\" content=\"{c}\"><meta property=\"og:type\" content=\"article\">"
-        "<meta name=\"theme-color\" content=\"#0b1d2a\">"
+        + (f"<meta property=\"og:image\" content=\"{html.escape(image)}\">" if image else "")
+        + "<meta name=\"theme-color\" content=\"#0b1d2a\">"
         "<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\"><link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>"
         f"<link href=\"{html.escape(FONTS)}\" rel=\"stylesheet\">"
         "<link rel=\"stylesheet\" href=\"https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css\">"
@@ -289,7 +295,7 @@ def post_path(day: str, version: str) -> str:
     return f"{BASE_PATH}{day}/" + ("" if version == "claude" else f"{version}/")
 
 
-def render_post(post: dict, version: str, other: dict | None) -> str:
+def render_post(post: dict, version: str, other: dict | None, has_image: bool = False) -> str:
     day = dt.date.fromisoformat(post["date"])
     updated = dt.datetime.fromisoformat(post["updated_at"]).astimezone(dt.timezone(dt.timedelta(hours=9)))
     meta = f"{jp_date(day)}｜{html.escape(post['place'])}｜{VERSIONS[version]}"
@@ -299,13 +305,16 @@ def render_post(post: dict, version: str, other: dict | None) -> str:
     if other:
         links.insert(0, f"<a href=\"{post_path(post['date'], other['version'])}\">同じ日の{VERSIONS[other['version']]}を読む</a>")
     links.append(f"<a href=\"{SITE}/\">トップページ</a>")
+    image_src = f"{BASE_PATH}{post['date']}/{hero_img.IMAGE_NAME}" if has_image else None
+    hero = hero_img.hero_html(post["date"], post["title"], image_src)
     inner = (
         f"<p class=\"eyebrow\">KANSAI SURF DIARY</p><p class=\"meta\">{meta}</p><h1>{html.escape(post['title'])}</h1>"
+        f"{hero}"
         f"{render_body(post['body'])}<p class=\"note\">{html.escape(NOTE)}</p>"
         f"<nav class=\"post-nav\">{'｜'.join(links)}</nav>"
     )
     return page(f"{post['title']}｜{BLOG_NAME}｜{SITE_NAME}", summary(post),
-                f"{SITE}{post_path(post['date'], version)}", inner)
+                f"{SITE}{post_path(post['date'], version)}", inner, f"{SITE}{image_src}" if image_src else None)
 
 
 def render_index(days: dict[str, dict[str, dict]]) -> str:
@@ -410,7 +419,10 @@ def build_index(posts_dir: pathlib.Path, gpt_dir: pathlib.Path, pages: pathlib.P
     return sum(len(v) for v in days.values())
 
 
-def build(posts_dir: pathlib.Path, gpt_dir: pathlib.Path, out: pathlib.Path) -> list[str]:
+def build(posts_dir: pathlib.Path, gpt_dir: pathlib.Path, out: pathlib.Path,
+          images_dir: pathlib.Path | None = None, image_dates: set[str] | None = None) -> list[str]:
+    """images_dir holds new DATE/hero.jpg (and DATE/hero-attempt.txt) files to publish;
+    image_dates are days whose hero.jpg is already on the server."""
     days: dict[str, dict[str, dict]] = {}
     errors = []
     for version, folder in (("claude", posts_dir), ("gpt", gpt_dir)):
@@ -425,13 +437,25 @@ def build(posts_dir: pathlib.Path, gpt_dir: pathlib.Path, out: pathlib.Path) -> 
         raise PostError("no posts to publish")
     written = []
     out.mkdir(parents=True, exist_ok=True)
+    with_image = set(image_dates or ())
+    if images_dir and images_dir.is_dir():
+        for name in (hero_img.IMAGE_NAME, hero_img.ATTEMPT_NAME):
+            for src in sorted(images_dir.glob(f"2*/{name}")):
+                day = src.parent.name
+                if day not in days or src.is_symlink():
+                    continue
+                (out / day).mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(src, out / day / name)
+                written.append(f"{day}/{name}")
+                if name == hero_img.IMAGE_NAME:
+                    with_image.add(day)
     for day, versions in days.items():
         for version, post in versions.items():
             other = next((p for v, p in versions.items() if v != version), None)
             rel = post_path(day, version)[len(BASE_PATH):] + "index.html"
             target = out / rel
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(render_post(post, version, other), encoding="utf-8")
+            target.write_text(render_post(post, version, other, day in with_image), encoding="utf-8")
             written.append(rel)
     (out / "index.html").write_text(render_index(days), encoding="utf-8")
     written.append("index.html")
@@ -451,6 +475,8 @@ def main(argv=None) -> int:
     b.add_argument("--posts-dir", type=pathlib.Path, default=pathlib.Path("blog-posts"))
     b.add_argument("--gpt-dir", type=pathlib.Path, default=pathlib.Path("blog-posts-gpt"))
     b.add_argument("--out", type=pathlib.Path, required=True)
+    b.add_argument("--images-dir", type=pathlib.Path, help="new DATE/hero.jpg files to publish")
+    b.add_argument("--image-dates", type=pathlib.Path, help="file listing days whose hero.jpg is on the server")
     i = sub.add_parser("index")
     i.add_argument("--posts-dir", type=pathlib.Path, default=pathlib.Path("blog-posts"))
     i.add_argument("--gpt-dir", type=pathlib.Path, default=pathlib.Path("blog-posts-gpt"))
@@ -475,7 +501,10 @@ def main(argv=None) -> int:
             count = build_index(args.posts_dir, args.gpt_dir, args.pages, args.out)
             print("INDEX_BUILT", count, "posts")
         else:
-            for name in build(args.posts_dir, args.gpt_dir, args.out):
+            dates = set()
+            if args.image_dates and args.image_dates.is_file():
+                dates = {x.strip() for x in args.image_dates.read_text(encoding="utf-8").split() if x.strip()}
+            for name in build(args.posts_dir, args.gpt_dir, args.out, args.images_dir, dates):
                 print("BUILT", name)
     except PostError as exc:
         print("ERROR:\n" + str(exc), file=sys.stderr)
