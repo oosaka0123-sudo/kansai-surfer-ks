@@ -1,107 +1,73 @@
-name: Deploy Kansai Surfer KS to Lolipop production
-
+name: One-time Mikuni Itsuki guide release PR 316
 on:
   workflow_dispatch:
-
 permissions:
   contents: read
-
 concurrency:
   group: kansai-surfer-production-deploy
   cancel-in-progress: false
-
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'oosaka0123-sudo/kansai-surfer-ks' && github.ref == 'refs/heads/ops/hokuriku-guide-316-release' && github.actor == 'oosaka0123-sudo'
     runs-on: ubuntu-latest
-    env:
-      FTP_SERVER: ftp.lolipop.jp
-      FTP_SERVER_DIR: /kansai
-      SITE_URL: https://kansai.rss7.net/
-
+    timeout-minutes: 6
     steps:
-      - name: Checkout main
-        uses: actions/checkout@v4
-
-      - name: Validate production source is present
-        shell: bash
-        run: |
-          set -euo pipefail
-          test -f index.html || { echo '::error::Production index.html is not present on main; refusing deployment.'; exit 1; }
-          test -f isonoura.html || { echo '::error::Production isonoura.html is not present on main; refusing deployment.'; exit 1; }
-
-      - name: Prepare safe deployment bundle
-        shell: bash
-        run: |
-          set -euo pipefail
-          STAGE="$RUNNER_TEMP/kansai-production"
-          rm -rf "$STAGE"
-          mkdir -p "$STAGE"
-
-          rsync -a ./ "$STAGE/" \
-            --exclude '.git/' \
-            --exclude '.github/' \
-            --exclude '.gitignore' \
-            --exclude 'docs/' \
-            --exclude 'prototype/' \
-            --exclude 'AGENTS.md' \
-            --exclude 'HANDOFF.md' \
-            --exclude 'PROJECT_SPEC.md' \
-            --exclude 'README.md' \
-            --exclude 'data/' \
-            --exclude 'realtime/' \
-            --exclude 'logs/'
-
-          test -f "$STAGE/index.html"
-          test -f "$STAGE/isonoura.html"
-          test ! -e "$STAGE/.github"
-          test ! -e "$STAGE/prototype"
-          echo 'KS production bundle prepared. Runtime data/log directories are preserved on the server.'
-
-      - name: Install lftp
-        run: sudo apt-get update -qq && sudo apt-get install -y lftp
-
-      - name: Validate production FTPS settings
-        shell: bash
+      - uses: actions/checkout@v4
+        with:
+          ref: 0de65ad9fd8699be6a50aaa5d6ae25fe4df35f47
+          persist-credentials: false
+      - name: Verify pinned merged guide and publish only new guide
         env:
-          FTP_USERNAME: ${{ secrets.KS_PROD_FTP_USER }}
-          FTP_PASSWORD: ${{ secrets.KS_PROD_FTP_PASSWORD }}
+          FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+          FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        shell: bash
         run: |
           set -euo pipefail
           set +x
-          test -n "$FTP_USERNAME" || { echo '::error::KS_PROD_FTP_USER is not configured.'; exit 1; }
-          test -n "$FTP_PASSWORD" || { echo '::error::KS_PROD_FTP_PASSWORD is not configured.'; exit 1; }
-          [ "$FTP_SERVER" = 'ftp.lolipop.jp' ] || { echo '::error::Unexpected FTP host.'; exit 1; }
-          [ "$FTP_SERVER_DIR" = '/kansai' ] || { echo '::error::Unexpected production directory.'; exit 1; }
-          [ "$SITE_URL" = 'https://kansai.rss7.net/' ] || { echo '::error::Unexpected production URL.'; exit 1; }
-
-      - name: Upload to Lolipop without remote deletion
-        shell: bash
-        env:
-          FTP_USERNAME: ${{ secrets.KS_PROD_FTP_USER }}
-          FTP_PASSWORD: ${{ secrets.KS_PROD_FTP_PASSWORD }}
-        run: |
-          set -euo pipefail
-          set +x
-          STAGE="$RUNNER_TEMP/kansai-production"
-          lftp <<LFTP_EOF
-          set cmd:fail-exit true
-          set ftp:ssl-force true
-          set ftp:ssl-protect-data true
-          set ftp:passive-mode true
-          set net:timeout 20
-          set net:max-retries 3
-          open -u "$FTP_USERNAME","$FTP_PASSWORD" "$FTP_SERVER"
-          mirror --reverse --verbose=1 --no-perms "$STAGE" "$FTP_SERVER_DIR"
-          bye
-          LFTP_EOF
-
-      - name: Verify production pages
-        shell: bash
-        run: |
-          set -euo pipefail
-          curl --fail --silent --show-error --location --retry 5 --retry-delay 3 "$SITE_URL" >/tmp/ks-home.html
-          curl --fail --silent --show-error --location --retry 5 --retry-delay 3 "${SITE_URL}isonoura.html" >/tmp/ks-isonoura.html
-          grep -qi '<html' /tmp/ks-home.html
-          grep -qi '<html' /tmp/ks-isonoura.html
-          echo 'Kansai Surfer KS production verification succeeded.'
+          python3 - <<'PY'
+          import os, pathlib, hashlib, ftplib, ssl, io, urllib.request, time, re, base64, json
+          p='hokuriku-mikuni-itsuki_guide.html'
+          data=pathlib.Path(p).read_bytes()
+          assert hashlib.sha256(data).hexdigest()=='7ec8f53e3e76651d6325052c792d6b5f4e547de79cbed7d484731de99d59e2b4'
+          assert data.count(b'data:image/jpeg;base64,')==2 and b'noindex,follow' in data
+          for image in re.findall(rb'data:image/jpeg;base64,([A-Za-z0-9+/=]+)',data):
+              assert base64.b64decode(image,validate=True).startswith(b'\xff\xd8')
+          assert os.environ['FTP_USER'] and os.environ['FTP_PASS']
+          def get(ftp,name):
+              buf=io.BytesIO()
+              ftp.retrbinary('RETR '+name,buf.write)
+              return buf.getvalue()
+          def names(ftp):
+              return {v.rstrip('/').split('/')[-1] for v in ftp.nlst()}
+          def web():
+              req=urllib.request.Request('https://kansai.rss7.net/'+p+'?release316='+str(time.time_ns()),headers={'User-Agent':'KS release verifier'})
+              with urllib.request.urlopen(req,timeout=20) as response:
+                  assert response.status==200
+                  return response.read()
+          with ftplib.FTP_TLS(context=ssl.create_default_context(),timeout=25) as ftp:
+              ftp.connect('ftp.lolipop.jp',21)
+              ftp.login(os.environ['FTP_USER'],os.environ['FTP_PASS'])
+              ftp.prot_p()
+              ftp.cwd('/kansai')
+              assert {'index.html','isonoura.html','hokuriku-mikuni-itsuki.html','hokuriku'}<=names(ftp), 'unexpected production root'
+              if p in names(ftp):
+                  assert get(ftp,p)==data, 'collision: will not overwrite existing file'
+                  print('Already uploaded exact guide',flush=True)
+              else:
+                  tmp='.'+p+'.316-'+os.environ['GITHUB_RUN_ID']+'.tmp'
+                  assert tmp not in names(ftp)
+                  ftp.storbinary('STOR '+tmp,io.BytesIO(data))
+                  assert get(ftp,tmp)==data,'temporary upload mismatch'
+                  assert p not in names(ftp),'destination appeared during upload'
+                  ftp.rename(tmp,p)
+                  assert get(ftp,p)==data,'FTP verification failed'
+                  print('FTP_UPLOAD_VERIFIED',p,flush=True)
+              for attempt in range(4):
+                  try:
+                      assert web()==data,'HTTPS byte mismatch'
+                      print('HTTPS_200_AND_SHA256_VERIFIED',p,flush=True)
+                      break
+                  except Exception:
+                      if attempt==3: raise
+                      time.sleep(3)
+          PY
