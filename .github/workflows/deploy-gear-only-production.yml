@@ -1,111 +1,113 @@
-name: Deploy gear-only page to Kansai production
-
+name: Guarded Isonoura adaptive wave release PR 334
 on:
   workflow_dispatch:
-
 permissions:
   contents: read
-
 concurrency:
   group: kansai-surfer-production-deploy
   cancel-in-progress: false
-
 jobs:
-  gear-only:
-    if: github.ref == 'refs/heads/main'
+  publish:
+    if: github.ref == 'refs/heads/ops/isonoura-10day-adaptive-334-release' && github.repository == 'oosaka0123-sudo/kansai-surfer-ks' && github.actor == 'oosaka0123-sudo'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 8
     env:
-      FTP_HOST: ftp.lolipop.jp
-      PROD_ROOT: /kansai
-      GEAR_URL: https://kansai.rss7.net/gear/
-
+      FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+      FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
     steps:
-      - name: Checkout audited gear source
-        uses: actions/checkout@v4
-
-      - name: Validate exact scope and static content
-        shell: bash
+      - uses: actions/checkout@v4
+        with:
+          ref: 89e198cbfb1af0f1ae1c0bfeb8a797bdcc747180
+          persist-credentials: false
+      - name: Prepare exact live patch and backup
         run: |
           set -euo pipefail
-          test "$FTP_HOST" = 'ftp.lolipop.jp'
-          test "$PROD_ROOT" = '/kansai'
-          test "$GEAR_URL" = 'https://kansai.rss7.net/gear/'
-          test -s gear/index.html
-          test -s gear/gear.css
-          test "$(find gear/images -maxdepth 1 -type f -name '*.jpg' | wc -l)" -eq 10 || { echo '::error::Expected exactly 10 gear images'; exit 1; }
-          grep -q 'Amazonサーフギア' gear/index.html
-          grep -q 'surf73-22' gear/index.html
-          test "$(find gear/images -maxdepth 1 -type f -name '*.webp' | wc -l)" -ge 6 || { echo '::error::Missing category-matched assets'; exit 1; }
-          test "$(grep -o 'src="images/[0-9][0-9].webp"' gear/index.html | wc -l)" -eq 6
-          test "$(grep -o 'class="amazon-link"' gear/index.html | wc -l)" -eq 10
-          ! grep -Eqi '(password|secret_key|api_token)\s*=' gear/index.html
-          echo 'Validated 2-file gear-only deployment source.'
-
-      - name: Build gear page with current production navigation
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/gear-publish"
-          curl --fail --silent --show-error --location --retry 4 "https://kansai.rss7.net/index.html?gear_shell=$GITHUB_RUN_ID" -o "$RUNNER_TEMP/ks-live-home.html"
-          node scripts/build_gear_live_shell.cjs "$RUNNER_TEMP/ks-live-home.html" gear/index.html "$RUNNER_TEMP/gear-publish/index.html"
-          cp gear/gear.css "$RUNNER_TEMP/gear-publish/gear.css"
-          grep -q 'class="top-bar"' "$RUNNER_TEMP/gear-publish/index.html"
-          grep -q 'class="footer-links"' "$RUNNER_TEMP/gear-publish/index.html"
-
-      - name: Install FTPS client
-        run: sudo apt-get update -qq && sudo apt-get install -y lftp
-
-      - name: Deploy only gear HTML and stylesheet
-        shell: bash
-        env:
-          FTP_USERNAME: ${{ secrets.KS_NAMI_FTP_USER }}
-          FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
-        run: |
-          set -euo pipefail
-          set +x
-          test -n "$FTP_USERNAME" || { echo '::error::FTP username missing'; exit 1; }
-          test -n "$FTP_PASSWORD" || { echo '::error::FTP password missing'; exit 1; }
-          # Existing production-only manual LINE workflow uses these same hosting account credentials.
-          # This job writes exclusively to /kansai/gear and never mirrors/deletes files.
-          lftp <<LFTP_EOF
-          set cmd:fail-exit true
-          set ftp:ssl-force true
-          set ftp:ssl-protect-data true
-          set ftp:passive-mode true
-          set net:timeout 25
-          set net:max-retries 3
-          open -u "$FTP_USERNAME","$FTP_PASSWORD" "$FTP_HOST"
-          cd "$PROD_ROOT/gear"
-          put "$RUNNER_TEMP/gear-publish/index.html" -o "index.html"
-          put "$RUNNER_TEMP/gear-publish/gear.css" -o "gear.css"
-          mirror --reverse --verbose=0 --no-perms "gear/images" "images"
-          bye
-          LFTP_EOF
-
-      - name: Verify live HTML and stylesheet
-        shell: bash
-        run: |
-          set -euo pipefail
-          curl --fail --silent --show-error --location --retry 5 --retry-delay 3 "$GEAR_URL?rev=$GITHUB_RUN_ID" -o /tmp/ks-gear.html
-          curl --fail --silent --show-error --location --retry 5 --retry-delay 3 "${GEAR_URL}gear.css?rev=$GITHUB_RUN_ID" -o /tmp/ks-gear.css
-          grep -q 'Amazonサーフギア' /tmp/ks-gear.html
-          grep -q 'surf73-22' /tmp/ks-gear.html
-          grep -q 'gear-item' /tmp/ks-gear.css
-          grep -q 'class="top-bar"' /tmp/ks-gear.html
-          grep -q 'class="footer-links"' /tmp/ks-gear.html
-          grep -q 'id="mobileMenu"' /tmp/ks-gear.html
-          test "$(grep -o 'class="amazon-link"' /tmp/ks-gear.html | wc -l)" -eq 10
-          test "$(grep -o 'class="gear-photo' /tmp/ks-gear.html | wc -l)" -eq 10
-          for i in $(seq -w 1 10); do
-            curl --fail --silent --show-error --location --retry 3 --retry-delay 2 "${GEAR_URL}images/${i}.jpg?rev=$GITHUB_RUN_ID" -o "/tmp/gear-${i}.jpg"
-            test "$(wc -c < "/tmp/gear-${i}.jpg")" -gt 6000
-          done
-          test "$(grep -o 'AI生成の参考イメージ' /tmp/ks-gear.html | wc -l)" -eq 6
-          for i in 02 03 04 06 08 10; do
-            grep -q "src=\"images/${i}.webp\"" /tmp/ks-gear.html
-            curl --fail --silent --show-error --location --retry 3 --retry-delay 2 "${GEAR_URL}images/${i}.webp?rev=$GITHUB_RUN_ID" -o "/tmp/gear-${i}.webp"
-            test "$(wc -c < "/tmp/gear-${i}.webp")" -gt 1000
-            test "$(head -c 4 "/tmp/gear-${i}.webp")" = "RIFF"
-          done
-          echo 'GEAR_ONLY_PRODUCTION_OK'
+          cat > "$RUNNER_TEMP/release334.py" <<'PY'
+          import os, pathlib, hashlib, ftplib, ssl, io, urllib.request, time, sys
+          p='isonoura.html'
+          before_hash='4b4e24010a2f6fb69d7c5754577be5f5fb43d61751ad08f7565fa19cd43aec37'
+          after_hash='e304d89842ba47c065b703e915ebeb6d2249b2390ebdbe0c247fa956787c8751'
+          work=pathlib.Path(os.environ['RUNNER_TEMP'])
+          sha=lambda b:hashlib.sha256(b).hexdigest()
+          def connect():
+              assert os.environ['FTP_USER'] and os.environ['FTP_PASS']
+              f=ftplib.FTP_TLS(context=ssl.create_default_context(),timeout=25)
+              f.connect('ftp.lolipop.jp',21)
+              f.login(os.environ['FTP_USER'],os.environ['FTP_PASS'])
+              f.prot_p()
+              f.cwd('/kansai')
+              assert f.pwd().rstrip('/')=='/kansai'
+              return f
+          def read(f,n):
+              b=io.BytesIO()
+              f.retrbinary('RETR '+n,b.write)
+              return b.getvalue()
+          def web():
+              req=urllib.request.Request('https://kansai.rss7.net/'+p+'?release334='+str(time.time_ns()),headers={'Cache-Control':'no-cache'})
+              with urllib.request.urlopen(req,timeout=20) as r:
+                  assert r.status==200
+                  return r.read()
+          def verify(b):
+              for i in range(4):
+                  try:
+                      assert web()==b
+                      return
+                  except Exception:
+                      if i==3:raise
+                      time.sleep(3)
+          def write(f,old,new,tag):
+              assert read(f,p)==old
+              tmp='.ks334-'+os.environ['GITHUB_RUN_ID']+'-'+tag+'.tmp'
+              assert tmp not in {n.split('/')[-1] for n in f.nlst()}
+              try:
+                  f.storbinary('STOR '+tmp,io.BytesIO(new))
+                  assert read(f,tmp)==new
+                  assert read(f,p)==old
+                  f.rename(tmp,p)
+                  assert read(f,p)==new
+              finally:
+                  if tmp in {n.split('/')[-1] for n in f.nlst()}:f.delete(tmp)
+          if sys.argv[1]=='prepare':
+              src=pathlib.Path(p).read_bytes()
+              assert sha(src)=='232710e5c49a14201f8687cc4ef56a1da05fed4ddbf2d53c9857b8c4c3f08671'
+              with connect() as f:old=read(f,p)
+              assert sha(old)==before_hash and web()==old
+              b=old
+              a=b'      var maxWave=3.0;'
+              n=b'      // Share one wave scale across all ten days, with a 2m floor and 3m cap.\n      var maxWave=Math.min(3,Math.max(2,rows.reduce(function(peak,r){\n        return Number.isFinite(r.max)?Math.max(peak,r.max):peak;\n      },0)));'
+              assert b.count(a)==1 and src.count(n)==1
+              assert b'var maxWind=10.0;' in b and b'2px 0 8px #19d1ed85' in b
+              b=b.replace(a,n,1)
+              assert b.replace(n,a,1)==old
+              assert sha(b)==after_hash
+              (work/'isonoura-334-before.html').write_bytes(old)
+              (work/'isonoura-334-after.html').write_bytes(b)
+              print('PREFLIGHT_OK: only approved adaptive scale expression')
+          else:
+              old=(work/'isonoura-334-before.html').read_bytes()
+              new=(work/'isonoura-334-after.html').read_bytes()
+              assert sha(old)==before_hash and sha(new)==after_hash and web()==old
+              with connect() as f:
+                  assert read(f,p)==old
+                  try:
+                      write(f,old,new,'publish')
+                      verify(new)
+                      print('FTPS_HTTPS_VERIFIED',sha(new),flush=True)
+                  except Exception:
+                      current=read(f,p)
+                      if current==new:
+                          write(f,new,old,'rollback')
+                          verify(old)
+                          print('ROLLBACK_VERIFIED',flush=True)
+                      elif current!=old:print('EXTERNAL_CHANGE_NO_OVERWRITE',flush=True)
+                      raise
+          PY
+          python3 "$RUNNER_TEMP/release334.py" prepare
+      - uses: actions/upload-artifact@v4
+        with:
+          name: isonoura-334-before
+          path: ${{ runner.temp }}/isonoura-334-before.html
+          if-no-files-found: error
+          retention-days: 14
+      - name: Publish only approved Isonoura patch
+        run: python3 "$RUNNER_TEMP/release334.py" publish
