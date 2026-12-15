@@ -2,7 +2,9 @@
 import argparse
 import copy
 import json
+import os
 import re
+import tempfile
 from datetime import date, datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse
@@ -297,6 +299,103 @@ def validate(data, mode="preview"):
 
     return errors
 
+def validate_draft(article, target, slot, brief):
+    """Read-only check of a CMS-format draft before handoff; never save/publish."""
+    if not isinstance(article, dict):
+        return ["draft must be an object"]
+    offset = 1 if slot == "evening" else 0
+    issue = target.fromordinal(target.toordinal() - offset)
+    kind = "forecast" if offset else "today"
+    expected_slug = f"{issue.isoformat()}-wave-{kind}-{target:%Y%m%d}"
+    errors = []
+    if brief.get("date") != target.isoformat():
+        errors.append("brief date must match the draft target date")
+    if brief.get("weekday") != "月火水木金土日"[target.weekday()]:
+        errors.append("brief weekday must match the draft target date")
+    if article.get("status") != "draft":
+        errors.append("status must be draft")
+    if article.get("slug") != expected_slug:
+        errors.append(f"slug must be {expected_slug}")
+    if article.get("date") != issue.strftime("%Y.%m.%d"):
+        errors.append("CMS date must match the issue date in JST")
+    for key in ("title", "excerpt", "body"):
+        value = article.get(key)
+        if not isinstance(value, str) or not value.strip():
+            errors.append(f"{key} must be nonempty text")
+            continue
+        if not brief.get("ranking") and re.search(
+            r"(?:第\s*[1-9１-９][0-9０-９]*\s*位|(?:^|\n)\s*[1-9１-９][0-9０-９]*\s*位)",
+            value, flags=re.IGNORECASE,
+        ):
+            errors.append(f"{key}: rank wording requires a ranking in the brief")
+        # Compare an explicitly written weekday with the Gregorian date.
+        for match in re.finditer(
+            r"(?<!\d)(\d{1,2})(?:月|/)(\d{1,2})日?\s*[（(]([月火水木金土日])(?:曜(?:日)?)?[）)]",
+            value,
+        ):
+            month, day, weekday = match.groups()
+            try:
+                shown = date(target.year, int(month), int(day))
+                # Handle New Year's Eve issues targeting January 1.
+                if (int(month), int(day)) == (issue.month, issue.day):
+                    shown = issue
+                expected = "月火水木金土日"[shown.weekday()]
+            except ValueError:
+                expected = None
+            if weekday != expected:
+                errors.append(f"{key}: invalid weekday for {month}/{day}")
+        if any(phrase in value for phrase in BANNED_PHRASES) or any(
+            pattern.search(value) for pattern in BANNED_PATTERNS
+        ) or re.search(r"(?:波|海|磯ノ浦|現地).{0,20}(?:チェックに出かけてき|見に行ってき|見てきました)", value):
+            errors.append(f"{key}: first-person field claim requires editorial review")
+    return errors
+
+
+def stage_draft(article, target, slot, brief, index_path, stage_dir):
+    """Stage one local draft without editing the supplied CMS index."""
+    errors = validate_draft(article, target, slot, brief)
+    if errors:
+        raise ValueError("; ".join(errors))
+    if not index_path.is_file() or not stage_dir.is_dir():
+        raise ValueError("use an existing local index snapshot and private staging folder")
+    index = json.loads(index_path.read_text(encoding="utf-8"))
+    if not isinstance(index, list) or not all(
+        isinstance(item, dict) and isinstance(item.get("slug"), str) and item["slug"]
+        for item in index
+    ):
+        raise ValueError("CMS index snapshot must contain an array of articles with slugs")
+    slug = article["slug"]
+    if any(item["slug"].casefold() == slug.casefold() for item in index):
+        raise ValueError("this slug already exists in the CMS index snapshot")
+    directory = stage_dir.resolve(strict=True)
+    if directory == ROOT or ROOT in directory.parents or directory == index_path.resolve().parent:
+        raise ValueError("private stage must be separate from the checkout and CMS index")
+    if (directory / "articles.json").exists():
+        raise ValueError("do not stage in an articles.json directory")
+    destination = directory / f"{slug}.draft.json"
+    keys = ("slug", "date", "status", "title", "excerpt", "body", "category", "region")
+    clean = {key: article[key] for key in keys if key in article}
+    encoded = (json.dumps(clean, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    temp = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=directory, prefix=".ks-draft-", delete=False) as handle:
+            temp = Path(handle.name)
+            handle.write(encoded)
+            handle.flush()
+            os.fsync(handle.fileno())
+        # Same-directory hard link: atomic and fails if another writer won.
+        # Do not fall back to replace() or a direct write on unsupported filesystems.
+        try:
+            os.link(temp, destination)
+        except FileExistsError:
+            if not destination.is_symlink() and destination.is_file() and destination.read_bytes() == encoded:
+                return destination, False
+            raise ValueError("a different draft already occupies this slug")
+        return destination, True
+    finally:
+        if temp is not None:
+            temp.unlink(missing_ok=True)
+
 def self_test(base):
     cases = []
 
@@ -451,6 +550,55 @@ def self_test(base):
     if not any("verified=true" in e for e in validate(bad_production, mode="production")):
         raise SystemExit("production verified gate self-test failed")
 
+
+    sample = {"status":"draft", "slug":"2026-12-08-wave-forecast-20261209",
+              "date":"2026.12.08", "title":"12月9日（水）朝の波見通し",
+              "excerpt":"風の予報です。", "body":"出発前に海を確認しておきたいところです。"}
+    target = date(2026, 12, 9)
+    brief = {"date":"2026-12-09", "weekday":"水", "ranking":[]}
+    assert not validate_draft(sample, target, "evening", brief)
+    assert validate_draft(sample, target, "morning", brief)
+    assert validate_draft({**sample, "status":"published"}, target, "evening", brief)
+    assert validate_draft({**sample, "title":"12/9（日）の波"}, target, "evening", brief)
+    assert validate_draft({**sample, "body":"5時半前に磯ノ浦へチェックに出かけてきました。"}, target, "evening", brief)
+    assert not validate_draft({**sample, "slug":"2026-12-31-wave-forecast-20270101",
+                              "date":"2026.12.31", "title":"1月1日（金）朝の波見通し",
+                              "body":"12月31日（木）時点の予報です。"}, date(2027, 1, 1), "evening",
+                             {"date":"2027-01-01", "weekday":"金"})
+    assert any("brief date" in err for err in validate_draft(sample, target, "evening", {**brief, "date":"2026-12-08"}))
+    assert any("brief weekday" in err for err in validate_draft(sample, target, "evening", {**brief, "weekday":"日"}))
+    assert any("rank wording" in err for err in validate_draft({**sample, "body":"候補を見る\n1位 磯ノ浦"}, target, "evening", brief))
+
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp)
+        stage = folder / "private-stage"
+        stage.mkdir()
+        index = folder / "articles.json"
+        snapshot = '[{"slug":"older-post","status":"published"}]'
+        index.write_text(snapshot, encoding="utf-8")
+        path, created = stage_draft(sample, target, "evening", brief, index, stage)
+        assert created and json.loads(path.read_text(encoding="utf-8")) == sample
+        contents = path.read_bytes()
+        assert stage_draft(sample, target, "evening", brief, index, stage) == (path, False)
+        for draft, candidate in (({**sample, "title":"異なる下書き"}, index),
+                                 ({**sample, "status":"published"}, index)):
+            try:
+                stage_draft(draft, target, "evening", brief, candidate, stage)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("unsafe stage was accepted")
+        assert index.read_text(encoding="utf-8") == snapshot
+        assert path.read_bytes() == contents and list(stage.iterdir()) == [path]
+        index.write_text(json.dumps([{"slug":sample["slug"].upper()}]), encoding="utf-8")
+        try:
+            stage_draft(sample, target, "evening", brief, index, stage)
+        except ValueError as err:
+            assert "already exists in the CMS" in str(err)
+        else:
+            raise AssertionError("published duplicate was accepted")
+    print("Private CMS staging self-tests passed")
+    print("CMS draft self-tests passed (9 cases)")
     print(f"Morning brief negative self-tests passed ({len(cases)} cases)")
     print("Morning brief production-mode gate self-test passed")
 
@@ -459,7 +607,17 @@ def main():
     parser.add_argument("--self-test", action="store_true")
     parser.add_argument("--mode", choices=("preview", "production"), default="preview")
     parser.add_argument("--file", type=Path, default=DATA)
+    parser.add_argument("--draft-article", type=Path, help="also validate a local CMS-format draft; never writes")
+    parser.add_argument("--target-date", type=date.fromisoformat, help="draft target date (JST)")
+    parser.add_argument("--slot", choices=("morning", "evening"), help="draft issue slot")
+    parser.add_argument("--articles-index", type=Path, help="local CMS index snapshot for duplicate checking")
+    parser.add_argument("--stage-dir", type=Path, help="explicit private local staging directory, outside the checkout")
     args = parser.parse_args()
+    if bool(args.articles_index) != bool(args.stage_dir) or (args.stage_dir and not args.draft_article):
+        parser.error("staging requires --articles-index, --stage-dir and --draft-article")
+    draft_flags = (args.draft_article, args.target_date, args.slot)
+    if any(draft_flags) and not all(draft_flags):
+        parser.error("--draft-article, --target-date and --slot must be used together")
 
     data = json.loads(args.file.read_text(encoding="utf-8"))
     errors = validate(data, mode=args.mode)
@@ -469,6 +627,20 @@ def main():
             print(f"- {error}")
         raise SystemExit(1)
     print("Morning brief validation passed")
+    if args.draft_article:
+        draft = json.loads(args.draft_article.read_text(encoding="utf-8"))
+        draft_errors = validate_draft(draft, args.target_date, args.slot, data)
+        for error in draft_errors:
+            print(f"- {error}")
+        if draft_errors:
+            raise SystemExit(1)
+        print("CMS draft format checks passed (does not verify wave claims or publish)")
+        if args.stage_dir:
+            try:
+                path, created = stage_draft(draft, args.target_date, args.slot, data, args.articles_index, args.stage_dir)
+            except (ValueError, OSError) as error:
+                raise SystemExit(f"Private staging refused: {error}") from error
+            print(f"Private draft {'staged' if created else 'already staged'}: {path.name}")
     if args.self_test:
         self_test(data)
 
