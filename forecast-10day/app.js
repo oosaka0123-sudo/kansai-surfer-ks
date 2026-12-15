@@ -301,7 +301,8 @@ function direction(r){let i=valid(r?.dir)?Math.round(r.dir/45)%8:-1;return i<0?'
 function draw(){
  $('day').setAttribute('aria-pressed',String(mode==='day'));$('all').setAttribute('aria-pressed',String(mode==='all'));
  $('dates').hidden=mode!=='day';$('options').hidden=mode!=='day';
- $('dates').innerHTML=dates.map((d,i)=>'<button type="button" data-index="'+i+'" aria-pressed="'+(i===chosen)+'" class="'+(new Date(d+'T00:00:00Z').getUTCDay()===0?'sun':new Date(d+'T00:00:00Z').getUTCDay()===6?'sat':'')+'">'+dayLabel(d)+(i===0?'<small>今日</small>':i===1?'<small>明日</small>':'')+'</button>').join('');
+ const dateScroll=$('dates').scrollLeft; const dateMarkup=dates.map((d,i)=>'<button type="button" data-index="'+i+'" aria-pressed="'+(i===chosen)+'" class="'+(new Date(d+'T00:00:00Z').getUTCDay()===0?'sun':new Date(d+'T00:00:00Z').getUTCDay()===6?'sat':'')+'">'+dayLabel(d)+(i===0?'<small>今日</small>':i===1?'<small>明日</small>':'')+'</button>').join('');
+ if($('dates').innerHTML!==dateMarkup){$('dates').innerHTML=dateMarkup;$('dates').scrollLeft=dateScroll;}
  $('date-title').textContent=mode==='day'?dayLabel(dates[chosen])+' の波予報':'10日間の予報一覧';
  $('table-wrap').classList.toggle('matrix',mode==='all');
  let list=SPOTS.slice();
@@ -314,42 +315,58 @@ function draw(){
  }
  $('source-detail').innerHTML=SPOTS.map(s=>'<li>'+esc(s.name)+'：'+esc(records.get(s.id)?.status||'取得中')+'</li>').join('');
  const count=SPOTS.filter(s=>records.get(s.id)?.rows?.some(r=>valid(r.max)||valid(r.speed))).length;
- $('status').textContent=(busy?'取得中：':'取得済：')+count+'/9地点'+(busy?'':' ｜ 欠損は「—」');
+ const complete=SPOTS.reduce((n,s)=>n+dates.filter(d=>{let r=getRow(s,d);return valid(r?.min)&&valid(r?.max)&&valid(r?.speed)&&r?.judgment}).length,0);
+ $('status').textContent=(busy?'更新中：':'取得済：')+count+'/9地点 ｜ 波・風・判定 '+complete+'/90日分'+(busy?'（長期予報を順次取得）':' ｜ 欠損は「—」');
 }
 function calculate(s,m,w){return (s.id==='isonoura'?beachCalculator:offshoreCalculator)(s.cfg).rowsOf(m,w)}
 function parseStamp(stamp){if(typeof stamp!=='string')return NaN;let t=stamp.replace(' ','T');return Date.parse(/(?:Z|[+-]\d{2}:\d{2})$/i.test(t)?t:t+'+09:00')}
 function usable(obj,field){let h=obj?.hourly;return Array.isArray(h?.time)&&Array.isArray(h[field])&&h.time.some((t,i)=>typeof t==='string'&&dates.includes(t.slice(0,10))&&valid(h[field][i]))}
 async function json(url,ms=12000){let ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),ms);try{let r=await fetch(url,{cache:'no-store',signal:ctrl.signal});if(!r.ok)throw Error('HTTP '+r.status);return await r.json()}finally{clearTimeout(timer)}}
 function covers(candidate,saved,fields){let sh=saved?.hourly,ch=candidate?.hourly;if(!sh?.time)return true;if(!ch?.time)return false;let map=new Map(ch.time.map((t,i)=>[t,i]));return sh.time.every((t,i)=>typeof t!=='string'||!dates.includes(t.slice(0,10))||Number(t.slice(11,13))<5||Number(t.slice(11,13))>17||fields.every(f=>!valid(sh[f]?.[i])||valid(ch[f]?.[map.get(t)])))}
-async function one(s,extended){
+// Match each existing individual page's forecast coordinates; Takahama has a separate marine cell.
+const CACHE_MS=30*60*1000;
+function forecastUrls(s){
+ const coord=(lat,lng)=>'latitude='+lat+'&longitude='+lng+'&timezone=Asia%2FTokyo&forecast_days=10';
+ const weatherCoords=coord(s.cfg.LAT,s.cfg.LNG),marineCoords=s.id==='takahama'?coord(35.65,135.45):weatherCoords;
+ const marineFields=['wave_height','wave_period','wave_direction'].concat(s.id==='isonoura'?['swell_wave_height','swell_wave_period','swell_wave_direction']:[]);
+ const weatherFields=['weather_code','wind_speed_10m','wind_direction_10m'];
+ return {marineFields,weatherFields,marine:'https://marine-api.open-meteo.com/v1/marine?'+marineCoords+'&hourly='+marineFields.join(','),weather:'https://api.open-meteo.com/v1/forecast?'+weatherCoords+'&hourly='+weatherFields.join(',')+'&wind_speed_unit=ms'};
+}
+function cacheKey(s){return 'ks10-v2:'+s.id+':'+dates[0]}
+function readLong(s){try{let c=JSON.parse(sessionStorage.getItem(cacheKey(s))||'null');return c&&Number.isFinite(c.at)&&Date.now()-c.at>=0&&Date.now()-c.at<CACHE_MS?c:null}catch{return null}}
+function writeLong(s,c){try{sessionStorage.setItem(cacheKey(s),JSON.stringify(c))}catch{}}
+function accepted(c,pair,urls){return c&&usable(c.marine,'wave_height')&&usable(c.weather,'wind_speed_10m')&&usable(c.weather,'wind_direction_10m')&&covers(c.marine,pair?.marine,urls.marineFields)&&covers(c.weather,pair?.weather,urls.weatherFields)}
+async function saved(s){
  let pair=null,status='サイト保存予報なし／期限切れ';
  try{
   let a=await json('/data/spot_'+s.id+'.json?ks10_cache='+Date.now(),6500),at=parseStamp(a.updated_at),age=Date.now()-at;
   if(a.spot===s.id&&Number.isFinite(age)&&age>=-300000&&age<86400000&&(usable(a.marine,'wave_height')||usable(a.weather,'wind_speed_10m'))){
-   pair={marine:a.marine,weather:a.weather};status='サイト保存予報 '+a.updated_at+' JST';
+   pair={marine:a.marine,weather:a.weather,at};status='サイト保存予報 '+a.updated_at+' JST';
   }
  }catch(e){status='サイト保存予報の取得不可'}
- let rows=calculate(s,pair?.marine,pair?.weather);records.set(s.id,{rows,status});draw();
- if(!extended)return;
- const params='latitude='+s.cfg.LAT+'&longitude='+s.cfg.LNG+'&timezone=Asia%2FTokyo&forecast_days=10';
- const marineFields=['wave_height','wave_period','wave_direction'].concat(s.id==='isonoura'?['swell_wave_height','swell_wave_period','swell_wave_direction']:[]);
- const weatherFields=['weather_code','wind_speed_10m','wind_direction_10m'];
- const [m,w]=await Promise.allSettled([json('https://marine-api.open-meteo.com/v1/marine?'+params+'&hourly='+marineFields.join(',')),json('https://api.open-meteo.com/v1/forecast?'+params+'&hourly='+weatherFields.join(',')+'&wind_speed_unit=ms')]);
- const a=m.status==='fulfilled'?m.value:null,b=w.status==='fulfilled'?w.value:null;
- if(usable(a,'wave_height')&&usable(b,'wind_speed_10m')&&usable(b,'wind_direction_10m')&&covers(a,pair?.marine,marineFields)&&covers(b,pair?.weather,weatherFields)){
-  rows=calculate(s,a,b);status='長期モデル予報 '+new Date().toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'})+' JST';
- }else if(pair){status+='／長期取得不足'}
- else {status='長期予報取得不可'}
- records.set(s.id,{rows,status});draw();
+ const rows=calculate(s,pair?.marine,pair?.weather);records.set(s.id,{rows,status,pair});draw();
 }
-async function load(extended=false){
- if(busy)return;busy=true;dates=dateKeys();$('reload').disabled=$('extend').disabled=true;
- try{
-  let next=0;const worker=async()=>{while(next<SPOTS.length){let s=SPOTS[next++];try{await one(s,extended)}catch(e){records.set(s.id,{rows:[],status:'取得・計算不可'});draw()}}};
-  await Promise.all([worker(),worker(),worker()]);
- }finally{busy=false;$('reload').disabled=$('extend').disabled=false;draw()}
+async function extend(s,force){
+ const rec=records.get(s.id)||{},pair=rec.pair,urls=forecastUrls(s),cached=readLong(s);
+ let candidate=null;
+ if(!force&&cached&&(!pair||cached.at>=pair.at)&&accepted(cached,pair,urls))candidate=cached;
+ if(!candidate){
+  const [m,w]=await Promise.allSettled([json(urls.marine),json(urls.weather)]);
+  const c={marine:m.status==='fulfilled'?m.value:null,weather:w.status==='fulfilled'?w.value:null,at:Date.now()};
+  if(accepted(c,pair,urls)&&(!cached||!accepted(cached,pair,urls)||accepted(c,cached,urls))){candidate=c;writeLong(s,c)}
+  else if(cached&&(!pair||cached.at>=pair.at)&&accepted(cached,pair,urls))candidate=cached;
+ }
+ if(candidate){const rows=calculate(s,candidate.marine,candidate.weather);records.set(s.id,{rows,pair,status:'長期モデル予報 '+new Date(candidate.at).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'})+' JST'})}
+ else records.set(s.id,{...rec,status:(rec.status||'予報取得不可')+'／長期取得不足'});
+ draw();
+}
+async function workers(fn){let next=0;const worker=async()=>{while(next<SPOTS.length){const s=SPOTS[next++];try{await fn(s)}catch(e){const rec=records.get(s.id)||{rows:[]};records.set(s.id,{...rec,status:'取得・計算不可'});draw()}}};await Promise.all([worker(),worker(),worker()])}
+async function load(force=false){
+ if(busy)return;busy=true;const nextDates=dateKeys();if(nextDates[0]!==dates[0]){chosen=0;records.clear()}dates=nextDates;$('reload').disabled=$('extend').disabled=true;draw();
+ try{await workers(saved);await workers(s=>extend(s,force))}
+ finally{busy=false;$('reload').disabled=$('extend').disabled=false;draw()}
 }
 $('dates').addEventListener('click',e=>{const b=e.target.closest('button[data-index]');if(b){chosen=Number(b.dataset.index);draw();$('dates').querySelector('[aria-pressed=true]')?.focus({preventScroll:true})}});
 $('day').onclick=()=>{mode='day';draw()};$('all').onclick=()=>{mode='all';draw()};$('sort').onchange=draw;
-$('reload').onclick=()=>load(false);$('extend').onclick=()=>load(true);
+$('reload').onclick=()=>load(true);$('extend').onclick=()=>load(true);
 draw();load(false);
