@@ -6,12 +6,12 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>小松海岸 波情報・波予想｜関西サーファーKS</title>
-<meta name="description" content="小松海岸（徳島）の波情報と波予想。今日の波高・風、時間別・週間予報、現地の最新波動画をまとめて確認できます。"/>
+<title>小松海岸の波情報・波予想・現地波動画｜関西サーファーKS</title>
+<meta name="description" content="徳島・小松海岸の今日・明日の波予想。沖合波高・風向・潮位・10日間予報・現地波動画を無料で確認できます。"/>
 <link rel="canonical" href="https://kansai.rss7.net/komatsu.html">
 <meta property="og:type" content="website">
-<meta property="og:title" content="小松海岸 波情報・波予想｜関西サーファーKS">
-<meta property="og:description" content="小松海岸（徳島）の波情報と波予想。今日の波高・風、時間別・週間予報、現地の最新波動画をまとめて確認できます。">
+<meta property="og:title" content="小松海岸の波情報・波予想・現地波動画｜関西サーファーKS">
+<meta property="og:description" content="徳島・小松海岸の今日・明日の波予想。沖合波高・風向・潮位・10日間予報・現地波動画を無料で確認できます。">
 <meta property="og:url" content="https://kansai.rss7.net/komatsu.html">
 <meta property="og:site_name" content="関西サーファーKS">
 <meta name="twitter:card" content="summary">
@@ -226,7 +226,7 @@ a.ks-guide-glow:focus-visible { outline: 2px solid #b6eaff; outline-offset: 3px;
         <span><i class="fa-solid fa-location-crosshairs"></i>徳島エリア</span>
       </div>
       <h1 class="spot-title" style="font-size:clamp(3rem, 6vw, 5.4rem); overflow-wrap:anywhere;"><span style="white-space:nowrap">小松海岸の</span><wbr><span style="white-space:nowrap">波情報</span><wbr><span style="white-space:nowrap">・波予想</span></h1><span class="spot-title-en">Komatsu Beach</span>
-      <p class="spot-intro">徳島市のビーチブレイク。北Pはパワー、南Pはメロー。初心者〜上級者まで対応する万能ポイント。</p>
+      <p class="spot-intro">徳島市のビーチブレイク。北側・南側ともに地形やうねりで波質が変化します。入水前に現地の波・流れを確認してください。</p>
     </div>
     <div class="stats-card">
       <div class="stats-grid">
@@ -256,22 +256,25 @@ a.ks-guide-glow:focus-visible { outline: 2px solid #b6eaff; outline-offset: 3px;
 
 
 <section class="section cam-section">
-  <h2 class="section-title"><span class="no">03</span><i class="fa-solid fa-video ico"></i>ライブカメラ</h2>
-  <p class="cam-intro">小松海岸の波情報は複数サービスで配信されています。<strong>遠征前は必ず複数チェック</strong>するのが鉄則です。</p>
+  <h2 class="section-title"><span class="no">02</span><i class="fa-solid fa-video ico"></i>現地波動画（YouTube）</h2>
+  <p class="cam-intro">現地チャンネルの投稿動画です。ライブ映像ではありません。撮影日時を確認し、遠征前は最新の波情報も確認してください。</p>
   <div class="cam-link-grid">
     <div class="cam-link featured" style="grid-column:1/-1;">
       <div class="head-row"><div class="ico-box"><i class="fa-brands fa-youtube"></i></div><span class="badge" style="background:rgba(255,0,0,0.15);color:#ff4444;">最新動画</span></div>
       <div class="name">小松海岸 最新動画<span class="en">@glare036 自動更新</span></div>
       <div style="margin-top:14px;position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:6px;">
-        <iframe title="小松海岸の現地波動画" src="https://www.youtube.com/embed/videoseries?list=UU9-tq80snWstHhVyKfR1GaQ" style="position:absolute;top:0;left:0;width:100%;height:100%;border:none;" allowfullscreen loading="lazy"></iframe>
+        <button type="button" id="ks-komatsu-video-play" style="position:absolute;inset:0;width:100%;height:100%;border:1px solid var(--line);background:#082331;color:white;font:700 16px sans-serif;cursor:pointer;"><i class="fa-solid fa-play" aria-hidden="true"></i> 最新波動画を読み込む</button>
       </div>
-      <div class="meta" style="margin-top:10px;"><span>チャンネル最新動画を自動表示</span><a href="https://www.youtube.com/@glare036" target="_blank" rel="noopener" style="color:var(--coral);">チャンネルへ →</a></div>
+      <div class="meta" style="margin-top:10px;"><span>再生ボタンでYouTubeを読み込み</span><a href="https://www.youtube.com/@glare036" target="_blank" rel="noopener" style="color:var(--coral);">チャンネルへ →</a></div>
     </div>
   </div>
 </section>
+<script>
+(function(){var b=document.getElementById("ks-komatsu-video-play");if(!b)return;b.addEventListener("click",function(){var f=document.createElement("iframe");f.title="小松海岸の現地波動画";f.src="https://www.youtube.com/embed/videoseries?list=UU9-tq80snWstHhVyKfR1GaQ";f.style.cssText="position:absolute;inset:0;width:100%;height:100%;border:none";f.allowFullscreen=true;f.allow="encrypted-media; picture-in-picture";b.replaceWith(f);f.focus();},{once:true});})();
+</script>
 
 <section class="section" id="komatsu-hourly-section">
-  <h2 class="section-title"><span class="no">04</span><i class="fa-solid fa-chart-line ico"></i>波・風</h2>
+  <h2 class="section-title"><span class="no">03</span><i class="fa-solid fa-chart-line ico"></i>波・風</h2>
   <div class="ks-hourly4">
     <p style="font-size:11px;text-align:right;margin:0 0 7px;color:#b4d5e4">グラフが表示されない場合は
       <a href="komatsu-hourly/index.html?v=20261127-1" target="_blank" rel="noopener noreferrer" style="color:#7de2f5;text-decoration:underline">別画面で開く</a>
@@ -334,7 +337,7 @@ a.ks-guide-glow:focus-visible { outline: 2px solid #b6eaff; outline-offset: 3px;
 
 <section class="section ks10-section" id="ks10-forecast" aria-labelledby="ks10-title">
   <div class="ks10-heading">
-    <h2 class="section-title ks10-title" id="ks10-title"><span class="no">05</span><i class="fa-solid fa-calendar-week ico" aria-hidden="true"></i>10日間の波・風予報</h2>
+    <h2 class="section-title ks10-title" id="ks10-title"><span class="no">04</span><i class="fa-solid fa-calendar-week ico" aria-hidden="true"></i>10日間の波・風予報</h2>
     <span class="ks10-subtitle">小松海岸｜5:00〜17:00</span>
   </div>
   <div class="ks10-table-wrap">
@@ -748,11 +751,11 @@ a.ks-guide-glow:focus-visible { outline: 2px solid #b6eaff; outline-offset: 3px;
 
 <section class="section">
   <h2 class="section-title">
-    <span class="no">02</span><i class="fa-solid fa-camera-retro ico"></i>現地波レポート
+    <span class="no">05</span><i class="fa-solid fa-camera-retro ico"></i>現地波レポート（過去の投稿を含む）
   </h2>
   <div class="wave-report-box" style="margin:0;">
     <div class="wave-report-head" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;margin-bottom:16px;">
-      <p style="margin:0;font-size:0.95rem;color:var(--cream-soft,#e2d9c8);">LINEで届いた現地の写真・動画から、管理者OK済みだけを掲載します。</p>
+      <p style="margin:0;font-size:0.95rem;color:var(--cream-soft,#e2d9c8);">LINEで届いた現地の写真・動画から、管理者確認済みの投稿を掲載します。撮影・投稿日時を確認してください。今日の波とは限りません。</p>
       <a href="https://kansai.rss7.net/line/" target="_blank" rel="noopener"
          style="display:inline-flex;align-items:center;gap:8px;background:#00c300;color:#fff;padding:12px 20px;border-radius:999px;font-weight:900;font-size:0.9rem;text-decoration:none;white-space:nowrap;box-shadow:0 8px 22px rgba(0,0,0,0.18);">
         <i class="fa-brands fa-line"></i> 現地投稿に参加する（β版）
@@ -785,9 +788,9 @@ a.ks-guide-glow:focus-visible { outline: 2px solid #b6eaff; outline-offset: 3px;
         var media=p.file||'',type=p.type||'',name=escHtml(p.name||'現地サーファー'),time=escHtml(p.created_at||'');
         var comment=escHtml(p.text||'現地レポートが届きました。').replace(/\n/g,'<br>');
         var mediaHtml=isVideo(media,type)
-          ?'<div class="wave-report-media"><video src="'+escHtml(media)+'" controls playsinline preload="metadata"></video></div>'
+          ?'<div class="wave-report-media"><video src="'+escHtml(media)+'" controls playsinline preload="none"></video></div>'
           :'<div class="wave-report-media"><img src="'+escHtml(media)+'" alt="小松海岸 現地投稿" loading="lazy"></div>';
-        return '<article class="wave-report-card">'+mediaHtml+'<div class="wave-report-body"><div class="wave-report-meta"><span>'+name+'</span><span>'+time+'</span></div><h3 class="wave-report-title">小松海岸</h3><p class="wave-report-comment">'+comment+'</p></div></article>';
+        var date=String(p.created_at||'').slice(0,10);var today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());var status=date===today?'本日の投稿':date?'過去の投稿':'投稿日時不明';return '<article class="wave-report-card">'+mediaHtml+'<div class="wave-report-body"><div class="wave-report-meta"><span>'+name+'</span><span>'+time+'</span></div><h3 class="wave-report-title">小松海岸 · '+status+'</h3><p class="wave-report-comment">'+comment+'</p></div></article>';
       }).join('');
     })
     .catch(function(){
@@ -801,13 +804,13 @@ a.ks-guide-glow:focus-visible { outline: 2px solid #b6eaff; outline-offset: 3px;
   <h2 class="section-title"><span class="no">06</span><i class="fa-solid fa-circle-info ico"></i>スポット情報</h2>
   <div class="profile-grid">
     <ul class="profile-list">
-      <li><div class="label"><i class="fa-solid fa-umbrella-beach"></i>ブレイク</div><div class="val"><strong>北側P＝パワー波・速くて掘れる（上級向け）</strong>、<strong>南側P＝メローで乗りやすい（初心者・ロング向き）</strong>。サンドビーチで複数ピーク。</div></li>
+      <li><div class="label"><i class="fa-solid fa-umbrella-beach"></i>ブレイク</div><div class="val">サンドビーチで複数ピーク。北側・南側ともに波質は地形・うねり・潮位で変化。初心者は穏やかな小波の日に、流れや障害物のない場所を選ぶこと。</div></li>
       <li><div class="label"><i class="fa-solid fa-compass"></i>ビーチ方位</div><div class="val"><strong>東南東</strong>向き。</div></li>
       <li><div class="label"><i class="fa-solid fa-wind"></i>ベスト風向</div><div class="val"><strong>西〜北西</strong>のオフショア。</div></li>
       <li><div class="label"><i class="fa-solid fa-water"></i>サイズ帯</div><div class="val"><strong>胸〜頭がベストサイズ</strong>。台風・低気圧でサイズアップ。</div></li>
       <li><div class="label"><i class="fa-solid fa-leaf"></i>ベストシーズン</div><div class="val"><strong>夏〜秋（台風・低気圧）</strong>がベスト。</div></li>
       <li><div class="label"><i class="fa-solid fa-users"></i>レベル</div><div class="val">初級〜上級まで対応（ポイントで使い分け）。</div></li>
-      <li><div class="label"><i class="fa-solid fa-car"></i>アクセス</div><div class="val">関西から車で約3時間。<strong>和歌山からフェリーアクセスも可</strong>。</div></li>
+      <li><div class="label"><i class="fa-solid fa-car"></i>アクセス</div><div class="val">大阪方面からの所要時間は出発地・交通状況によって異なります。<strong>和歌山からフェリーアクセスも可</strong>。</div></li>
     </ul>
   </div>
 </section>
@@ -835,7 +838,7 @@ a.ks-guide-glow:focus-visible { outline: 2px solid #b6eaff; outline-offset: 3px;
 <!-- Elfsight Instagram Feed -->
 <div class="context-call">
   <div class="head"><i class="fa-solid fa-circle-info"></i> ポイントの性格</div>
-  <div class="body">徳島市の太平洋に面したビーチブレイク。<strong>東〜南東うねりに強い</strong>万能ポイントで、ベストサイズは胸〜頭。北側（北P）はパワー波で上級者向け、南側（南P）はメローで初心者向けと、<strong>使い分けができる関西最強クラスのバランス型ポイント</strong>。和歌山からフェリーアクセス可。オフショアは<strong>西〜北西</strong>。</div>
+  <div class="body">徳島市の太平洋に面したビーチブレイク。<strong>東〜南東うねりに強い</strong>万能ポイントで、ベストサイズは胸〜頭。北側・南側に複数のピークがあり、波質は地形や潮位、うねりによって変化します。<strong>場所だけで安全性を判断せず、現地の状況を確認してください。</strong>和歌山からフェリーアクセス可。オフショアは<strong>西〜北西</strong>。</div>
 </div>
 
 <section class="section" style="background:var(--ink-deep);">
@@ -1039,8 +1042,8 @@ const SPOT_CONFIG = {
   TIP_FLAT: '<strong>うねり弱め</strong>（{wave}m）。小松はうねりに敏感。フラット日は厳しい。',
   TIP_BLOWN: '<strong>{dir}のオンショア{ws}m/s</strong>。海面が荒れ気味。',
   TIP_PERFECT: '<strong>絶好のコンディション</strong>。{dir}オフショア{ws}m/s、周期{p}秒。<strong>今が狙い目</strong>。',
-  TIP_BIG: '<strong>サイズアップ中</strong>（{wave}m／{label}）。北Pは上級者のみ、南Pなら初級OK。',
-  TIP_NORMAL: '{label}。{condText}。北P=パワー、南P=メロー、レベルで使い分け。',
+  TIP_BIG: '<strong>サイズアップ中</strong>（{wave}m／{label}）。初心者は入水を見合わせ、波・流れ・障害物を確認してください。',
+  TIP_NORMAL: '{label}。{condText}。地形・潮位・流れを確認して、無理のないピークを選んでください。',
 };
 </script>
 <script src="nami_spot_current.js?v=20261126-1"></script>
