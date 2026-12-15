@@ -35,7 +35,16 @@ def main():
     mode=sys.argv[1]; base=baseline(); p=Path(SPOT)
     if mode=='source': p.write_bytes(patch(p.read_bytes(),base))
     elif mode=='test':
-        assert norm(patch(base,base))==norm(p.read_bytes())
+        current=p.read_bytes()
+        expected=patch(base,base)
+        # Compare the original pilot's exact heading and motion style, not unrelated HTML.
+        assert norm(unique(STYLE,expected))==norm(unique(STYLE,current))
+        assert norm(unique(HEAD,expected))==norm(unique(HEAD,current))
+        old_style=unique(STYLE,base)
+        current_style=unique(STYLE,current)
+        # Reapply to the current document and prove all surrounding bytes survive.
+        restored=current.replace(current_style,old_style,1)
+        assert norm(patch(restored,base))==norm(current)
         assert unique(HEAD,base)==unique(HEAD,p.read_bytes())
         for altered in [base.replace(b'background:currentColor;border-radius:1px',b'background:red;border-radius:1px'),p.read_bytes()]:
             try: patch(altered,base)
