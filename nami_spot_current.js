@@ -169,6 +169,35 @@
     } finally { currentRequestRunning=false; if (updateEl) setTimeout(() => updateEl.classList.remove('syncing'), 600); }
   }
 
+  // Optional spot-specific daylight filter. JST solar approximation with 30 min margin.
+  function isDaylightCandidate(raw, weather, cfg, nowMs) {
+    const at = parseJst(raw);
+    if (!Number.isFinite(at)) return false;
+    const local = new Date(at + 9 * 3600000), now = new Date(nowMs + 9 * 3600000);
+    const day = local.toISOString().slice(0, 10);
+    if (day !== now.toISOString().slice(0, 10) || at + 3600000 <= nowMs) return false;
+    const d = weather.daily || {}, di = Array.isArray(d.time) ? d.time.indexOf(day) : -1;
+    let rise = di >= 0 ? parseJst(d.sunrise?.[di]) : NaN;
+    let set = di >= 0 ? parseJst(d.sunset?.[di]) : NaN;
+    if (!Number.isFinite(rise) || !Number.isFinite(set) || rise >= set) {
+      const lat = Number(cfg.LAT), lng = Number(cfg.LNG);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
+      const n = Math.floor((Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()) -
+        Date.UTC(local.getUTCFullYear(), 0, 1)) / 86400000) + 1;
+      const g = 2 * Math.PI / 365 * (n - 1);
+      const eq = 229.18 * (0.000075 + 0.001868*Math.cos(g) - 0.032077*Math.sin(g) - 0.014615*Math.cos(2*g) - 0.040849*Math.sin(2*g));
+      const dec = 0.006918 - 0.399912*Math.cos(g) + 0.070257*Math.sin(g) - 0.006758*Math.cos(2*g) + 0.000907*Math.sin(2*g) - 0.002697*Math.cos(3*g) + 0.00148*Math.sin(3*g);
+      const phi = lat * Math.PI / 180;
+      const cosH = (Math.cos(90.833*Math.PI/180)-Math.sin(phi)*Math.sin(dec))/(Math.cos(phi)*Math.cos(dec));
+      if (cosH < -1 || cosH > 1) return false;
+      const half = Math.acos(cosH)*180/Math.PI*4, noon = 720 - 4*lng - eq + 540;
+      const midnight = Date.parse(day + 'T00:00:00+09:00');
+      rise = midnight + (noon-half)*60000; set = midnight + (noon+half)*60000;
+    }
+    // Require the proposed hour to start after sunrise margin and before sunset margin.
+    return at >= rise + 1800000 && Math.max(at, nowMs) <= set - 1800000;
+  }
+
   function renderEverything(marine, weather) {
     if (!marine || !weather || !marine.hourly || !weather.hourly) throw new Error('invalid API data');
     const cfg = getSpotConfig(); const mIdx = findCurrentHourIdx(marine.hourly.time);
@@ -195,12 +224,13 @@
     setText('scoreNum', score.toFixed(1)); setHTML('verdictText', `<span class="emoji">${verdict.emoji}</span>${verdict.text}`); setText('verdictStars', stars);
     let bestScore = 0, bestIdx = -1; const corrWave = marine._correctedWaveHeight || marine.hourly.wave_height;
     for (let i = mIdx; i < Math.min(mIdx + 24, marine.hourly.time.length); i++) {
+      if (cfg?.DAYLIGHT_BEST_ONLY && !isDaylightCandidate(marine.hourly.time[i], weather, cfg, Date.now())) continue;
       const wi=weather.hourly.time.indexOf(marine.hourly.time[i]);
       if(wi<0||!validNumber(corrWave[i])||!validNumber(weather.hourly.wind_speed_10m[wi])||!validNumber(weather.hourly.wind_direction_10m[wi]))continue;
       const s = calcScore(safeNum(corrWave[i]), safeNum(marine.hourly.wave_period[i]), safeNum(weather.hourly.wind_speed_10m[wi]), safeNum(weather.hourly.wind_direction_10m[wi]), safeNum(marine.hourly.swell_wave_direction?.[i]));
       if (bestIdx<0||s > bestScore) { bestScore = s; bestIdx = i; }
     }
-    const bestTime = bestIdx>=0?new Date(parseJst(marine.hourly.time[bestIdx])):null; setText('bestTime',bestTime?jstHour(bestTime)+'時 ('+bestScore.toFixed(1)+'点)':'--');
+    const bestTime = bestIdx>=0?new Date(parseJst(marine.hourly.time[bestIdx])):null; setText('bestTime',bestTime?jstHour(bestTime)+'時 ('+bestScore.toFixed(1)+'点)':cfg?.DAYLIGHT_BEST_ONLY?'本日の候補なし':'--');
     renderHourly(marine, weather, mIdx, bestIdx); renderWeekly(marine, weather); renderTodayTip(waveH, waveP, windSpeed, windDir, bestTime, bestScore);
   }
 
