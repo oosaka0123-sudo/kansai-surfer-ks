@@ -1,0 +1,96 @@
+name: Deploy Takahama quality patch only
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: kansai-surfer-production-deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+      FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+      SITE: https://kansai.rss7.net
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Prepare and validate scoped patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y lftp
+          W="$RUNNER_TEMP/takahama-quality-323"
+          mkdir -p "$W"/{before,after,verify}/takahama-hourly
+          echo "W=$W" >> "$GITHUB_ENV"
+          files=(takahama-hourly/app.js takahama-hourly/adapter.js takahama-hourly/index.html takahama.html)
+          sha=d72a02a29e02c52f67dd396355dfdf2b434c0574
+          git diff --no-color "$sha^" "$sha" -- "${files[@]}" > "$W/patch"
+          test -s "$W/patch"
+          test -n "$FTP_USER" && test -n "$FTP_PASS"
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          echo "::add-mask::$encoded"
+          opts='set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;'
+          ftp() { { printf '%s\n' "$opts" "open --env-password ftp://$encoded@ftp.lolipop.jp"; cat; echo bye; } | lftp; }
+          for f in "${files[@]}"; do
+            printf 'get /kansai/%s -o "%s/before/%s"\n' "$f" "$W" "$f" | ftp
+            curl -4 -fsSL --retry 2 "$SITE/$f?before=$GITHUB_RUN_ID" -o "$W/http"
+            cmp "$W/before/$f" "$W/http"
+            cp "$W/before/$f" "$W/after/$f"
+          done
+          (cd "$W/after"; git apply --check "$W/patch"; git apply "$W/patch")
+          node --check "$W/after/takahama-hourly/adapter.js"
+          node --check "$W/after/takahama-hourly/app.js"
+          python3 - <<'PY'
+          import os,pathlib,re,subprocess
+          w=pathlib.Path(os.environ['RUNNER_TEMP'])/'takahama-quality-323'
+          for file in ['takahama.html','takahama-hourly/index.html']:
+              text=(w/'after'/file).read_text()
+              for attrs,js in re.findall(r'<script([^>]*)>(.*?)</script>',text,re.S):
+                  if 'application/ld+json' not in attrs and 'src=' not in attrs:
+                      subprocess.run(['node','--check'],input=js.encode(),check=True)
+          assert '推定波高' in (w/'after/takahama.html').read_text()
+          assert '20261215-quality' in (w/'after/takahama-hourly/index.html').read_text()
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: takahama-quality-before
+          path: ${{ runner.temp }}/takahama-quality-323/before
+          retention-days: 14
+      - name: Publish four Takahama files and verify or roll back
+        shell: bash
+        run: |
+          set -euo pipefail
+          files=(takahama-hourly/app.js takahama-hourly/adapter.js takahama-hourly/index.html takahama.html)
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          echo "::add-mask::$encoded"
+          opts='set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;'
+          ftp() { { printf '%s\n' "$opts" "open --env-password ftp://$encoded@ftp.lolipop.jp"; cat; echo bye; } | lftp; }
+          for f in "${files[@]}"; do
+            printf 'get /kansai/%s -o "%s/verify/%s"\n' "$f" "$W" "$f" | ftp
+            cmp "$W/before/$f" "$W/verify/$f"
+          done
+          rollback() {
+            trap - ERR
+            set +e
+            for f in "${files[@]}"; do
+              printf 'put "%s/before/%s" -o /kansai/%s\n' "$W" "$f" "$f" | ftp
+              curl -4 -fsSL --retry 2 "$SITE/$f?rollback=$GITHUB_RUN_ID" -o "$W/http" && cmp "$W/before/$f" "$W/http"
+            done
+            exit 1
+          }
+          trap rollback ERR
+          for f in "${files[@]}"; do
+            printf 'put "%s/after/%s" -o /kansai/%s\n' "$W" "$f" "$f" | ftp
+            curl -4 -fsSL --retry 3 "$SITE/$f?verify=$GITHUB_RUN_ID" -o "$W/http"
+            cmp "$W/after/$f" "$W/http"
+          done
+          trap - ERR
+          echo 'VERIFIED: four Takahama files only'
