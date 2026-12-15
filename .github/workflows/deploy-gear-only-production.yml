@@ -1,111 +1,82 @@
-name: Deploy gear-only page to Kansai production
-
+name: Guarded one-off KS forecast-10day release PR 311
 on:
   workflow_dispatch:
-
 permissions:
   contents: read
-
 concurrency:
   group: kansai-surfer-production-deploy
   cancel-in-progress: false
-
 jobs:
-  gear-only:
-    if: github.ref == 'refs/heads/main'
+  scoped-release:
+    if: github.ref == 'refs/heads/ops/forecast-10day-release-311-20261215' && github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 8
     env:
-      FTP_HOST: ftp.lolipop.jp
-      PROD_ROOT: /kansai
-      GEAR_URL: https://kansai.rss7.net/gear/
-
+      FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+      FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
     steps:
-      - name: Checkout audited gear source
-        uses: actions/checkout@v4
-
-      - name: Validate exact scope and static content
-        shell: bash
+      - uses: actions/checkout@v4
+        with:
+          ref: 8845d424717849ae3ecc85c5c0abef148fe8e49c
+          persist-credentials: false
+      - name: Verify pinned approved files and live dependencies
         run: |
           set -euo pipefail
-          test "$FTP_HOST" = 'ftp.lolipop.jp'
-          test "$PROD_ROOT" = '/kansai'
-          test "$GEAR_URL" = 'https://kansai.rss7.net/gear/'
-          test -s gear/index.html
-          test -s gear/gear.css
-          test "$(find gear/images -maxdepth 1 -type f -name '*.jpg' | wc -l)" -eq 10 || { echo '::error::Expected exactly 10 gear images'; exit 1; }
-          grep -q 'Amazonサーフギア' gear/index.html
-          grep -q 'surf73-22' gear/index.html
-          test "$(find gear/images -maxdepth 1 -type f -name '*.webp' | wc -l)" -ge 6 || { echo '::error::Missing category-matched assets'; exit 1; }
-          test "$(grep -o 'src="images/[0-9][0-9].webp"' gear/index.html | wc -l)" -eq 6
-          test "$(grep -o 'class="amazon-link"' gear/index.html | wc -l)" -eq 10
-          ! grep -Eqi '(password|secret_key|api_token)\s*=' gear/index.html
-          echo 'Validated 2-file gear-only deployment source.'
-
-      - name: Build gear page with current production navigation
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/gear-publish"
-          curl --fail --silent --show-error --location --retry 4 "https://kansai.rss7.net/index.html?gear_shell=$GITHUB_RUN_ID" -o "$RUNNER_TEMP/ks-live-home.html"
-          node scripts/build_gear_live_shell.cjs "$RUNNER_TEMP/ks-live-home.html" gear/index.html "$RUNNER_TEMP/gear-publish/index.html"
-          cp gear/gear.css "$RUNNER_TEMP/gear-publish/gear.css"
-          grep -q 'class="top-bar"' "$RUNNER_TEMP/gear-publish/index.html"
-          grep -q 'class="footer-links"' "$RUNNER_TEMP/gear-publish/index.html"
-
-      - name: Install FTPS client
-        run: sudo apt-get update -qq && sudo apt-get install -y lftp
-
-      - name: Deploy only gear HTML and stylesheet
-        shell: bash
-        env:
-          FTP_USERNAME: ${{ secrets.KS_NAMI_FTP_USER }}
-          FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
-        run: |
-          set -euo pipefail
-          set +x
-          test -n "$FTP_USERNAME" || { echo '::error::FTP username missing'; exit 1; }
-          test -n "$FTP_PASSWORD" || { echo '::error::FTP password missing'; exit 1; }
-          # Existing production-only manual LINE workflow uses these same hosting account credentials.
-          # This job writes exclusively to /kansai/gear and never mirrors/deletes files.
-          lftp <<LFTP_EOF
-          set cmd:fail-exit true
-          set ftp:ssl-force true
-          set ftp:ssl-protect-data true
-          set ftp:passive-mode true
-          set net:timeout 25
-          set net:max-retries 3
-          open -u "$FTP_USERNAME","$FTP_PASSWORD" "$FTP_HOST"
-          cd "$PROD_ROOT/gear"
-          put "$RUNNER_TEMP/gear-publish/index.html" -o "index.html"
-          put "$RUNNER_TEMP/gear-publish/gear.css" -o "gear.css"
-          mirror --reverse --verbose=0 --no-perms "gear/images" "images"
-          bye
-          LFTP_EOF
-
-      - name: Verify live HTML and stylesheet
-        shell: bash
-        run: |
-          set -euo pipefail
-          curl --fail --silent --show-error --location --retry 5 --retry-delay 3 "$GEAR_URL?rev=$GITHUB_RUN_ID" -o /tmp/ks-gear.html
-          curl --fail --silent --show-error --location --retry 5 --retry-delay 3 "${GEAR_URL}gear.css?rev=$GITHUB_RUN_ID" -o /tmp/ks-gear.css
-          grep -q 'Amazonサーフギア' /tmp/ks-gear.html
-          grep -q 'surf73-22' /tmp/ks-gear.html
-          grep -q 'gear-item' /tmp/ks-gear.css
-          grep -q 'class="top-bar"' /tmp/ks-gear.html
-          grep -q 'class="footer-links"' /tmp/ks-gear.html
-          grep -q 'id="mobileMenu"' /tmp/ks-gear.html
-          test "$(grep -o 'class="amazon-link"' /tmp/ks-gear.html | wc -l)" -eq 10
-          test "$(grep -o 'class="gear-photo' /tmp/ks-gear.html | wc -l)" -eq 10
-          for i in $(seq -w 1 10); do
-            curl --fail --silent --show-error --location --retry 3 --retry-delay 2 "${GEAR_URL}images/${i}.jpg?rev=$GITHUB_RUN_ID" -o "/tmp/gear-${i}.jpg"
-            test "$(wc -c < "/tmp/gear-${i}.jpg")" -gt 6000
+          test "$(git rev-parse HEAD)" = 8845d424717849ae3ecc85c5c0abef148fe8e49c
+          test -s forecast-10day/index.html
+          node --check forecast-10day/app.js
+          curl --fail --silent --show-error --max-time 15 https://kansai.rss7.net/isonoura-beach-wave.js -o /tmp/ks-beach.js
+          cmp /tmp/ks-beach.js isonoura-beach-wave.js
+          curl --fail --silent --show-error --max-time 15 https://kansai.rss7.net/img/logo-ks-white.png -o /tmp/ks-logo.png
+          for spot in isonoura kounohama ikumi komatsu irago shizunami hamadutu takahama hakuto; do
+            curl --fail --silent --show-error --max-time 15 "https://kansai.rss7.net/data/spot_${spot}.json" -o "/tmp/ks-${spot}.json"
+            python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["spot"]==sys.argv[2]; assert d["marine"]["hourly"]["time"] and d["weather"]["hourly"]["time"]' "/tmp/ks-${spot}.json" "$spot"
           done
-          test "$(grep -o 'AI生成の参考イメージ' /tmp/ks-gear.html | wc -l)" -eq 6
-          for i in 02 03 04 06 08 10; do
-            grep -q "src=\"images/${i}.webp\"" /tmp/ks-gear.html
-            curl --fail --silent --show-error --location --retry 3 --retry-delay 2 "${GEAR_URL}images/${i}.webp?rev=$GITHUB_RUN_ID" -o "/tmp/gear-${i}.webp"
-            test "$(wc -c < "/tmp/gear-${i}.webp")" -gt 1000
-            test "$(head -c 4 "/tmp/gear-${i}.webp")" = "RIFF"
+      - name: Release only two new files via existing explicit FTPS
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import ftplib, ssl, os, pathlib, io, hashlib
+          root='/kansai'
+          target='/kansai/forecast-10day'
+          names=('app.js','index.html')
+          assert os.environ.get('FTP_USER') and os.environ.get('FTP_PASS')
+          src={n:pathlib.Path('forecast-10day',n).read_bytes() for n in names}
+          with ftplib.FTP_TLS(context=ssl.create_default_context(),timeout=25) as ftp:
+              ftp.connect('ftp.lolipop.jp',21)
+              ftp.login(os.environ['FTP_USER'],os.environ['FTP_PASS'])
+              ftp.prot_p()
+              ftp.cwd(root)
+              assert ftp.pwd().rstrip('/')==root
+              items={x.rstrip('/').split('/')[-1] for x in ftp.nlst()}
+              if 'forecast-10day' not in items:
+                  ftp.mkd('forecast-10day')
+              ftp.cwd(target)
+              assert ftp.pwd().rstrip('/')==target
+              items={x.rstrip('/').split('/')[-1] for x in ftp.nlst()}
+              # New-file release only: accept exact existing bytes for idempotence;
+              # refuse any conflicting prior file instead of replacing it.
+              for name in names:
+                  if name in items:
+                      buf=io.BytesIO()
+                      ftp.retrbinary('RETR '+name,buf.write)
+                      if buf.getvalue()!=src[name]:
+                          raise RuntimeError('Existing different file: '+name)
+              for name in names:
+                  if name not in items:
+                      ftp.storbinary('STOR '+name,io.BytesIO(src[name]))
+                  buf=io.BytesIO()
+                  ftp.retrbinary('RETR '+name,buf.write)
+                  assert buf.getvalue()==src[name]
+                  print(name,hashlib.sha256(src[name]).hexdigest())
+          PY
+      - name: Verify public HTTPS bytes
+        run: |
+          set -euo pipefail
+          for file in app.js index.html; do
+            curl --fail --silent --show-error --location --retry 3 --retry-delay 2 --max-time 20 "https://kansai.rss7.net/forecast-10day/$file?rev=${GITHUB_RUN_ID}" -o "/tmp/ks-live-$file"
+            cmp "forecast-10day/$file" "/tmp/ks-live-$file"
           done
-          echo 'GEAR_ONLY_PRODUCTION_OK'
+          curl --fail --silent --show-error --location --max-time 20 "https://kansai.rss7.net/forecast-10day/?rev=${GITHUB_RUN_ID}" -o /tmp/ks-live-root.html
+          cmp forecast-10day/index.html /tmp/ks-live-root.html
+          echo 'KS_FORECAST_10DAY_RELEASE_OK'
