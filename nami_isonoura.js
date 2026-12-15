@@ -209,7 +209,7 @@
       if(bestIdx<0||s>bestScore){bestScore=s;bestIdx=i;}
     }
     const bestTime=bestIdx>=0?new Date(marine.hourly.time[bestIdx]+'+09:00'):null;
-    setText('bestTime',bestTime?Number(marine.hourly.time[bestIdx].slice(11,13))+'時 ('+bestScore.toFixed(1)+'点)':'本日の予報時間終了');
+    setText('bestTime',bestTime?(bestScore<4?'狙い目なし':Number(marine.hourly.time[bestIdx].slice(11,13))+'時 ('+bestScore.toFixed(1)+'点)'):'本日の予報時間終了');
     renderHourly(marine, weather, beachWaves, mIdx, bestIdx); renderWeekly(marine, weather, beachWaves); renderTodayTip(waveH, waveP, windSpeed, windDir, bestTime, bestScore);
   }
 
@@ -279,6 +279,7 @@
       const fmt=s=>!s?'':s.replace('{wave}',waveH!=null?waveH.toFixed(1):'--').replace('{p}',waveP!=null?waveP.toFixed(0):'--').replace('{ws}',windSpeed!=null?windSpeed.toFixed(1):'--').replace('{dir}',degToDirJp(windDir)).replace('{label}',waveJpLabel(waveH)).replace('{condText}',ws_<2?'無風で面ツル':offshore?'オフショアで面良好':'やや海面あり');
       let tip='';
       if(waveH==null||windDir==null) tip='<strong>データ取得中</strong>。少し時間をおいて更新ボタンを押してください。';
+      else if(ws_>7 && offshore) tip=`<strong>${degToDirJp(windDir)}の強いオフショア${ws_.toFixed(1)}m/s</strong>。${waveH<0.3?'うねりが弱くサイズ不足です。':'波が抑えられたり、沖へ流されやすくなったりするおそれがあります。'} 現地の風と海面を確認してください。`;
       else if(ws_>7) tip=fmt(cfg?.TIP_BLOWN)||`<strong>${degToDirJp(windDir)}の強風${ws_.toFixed(1)}m/s</strong>。`;
       else if(waveH<0.3) tip=fmt(cfg?.TIP_FLAT)||`<strong>${waveJpLabel(waveH)}</strong>（${waveH.toFixed(1)}m）。`;
       else if((ws_<2||offshore)&&waveH>=0.5&&waveP!=null&&waveP>=8) tip=fmt(cfg?.TIP_PERFECT)||`<strong>良いコンディション</strong>。今が狙い目。`;
