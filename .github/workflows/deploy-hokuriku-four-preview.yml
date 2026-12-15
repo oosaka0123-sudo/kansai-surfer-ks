@@ -1,0 +1,48 @@
+name: Deploy Hokuriku four-spot preview
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/deploy-hokuriku-four-preview.yml']
+permissions:
+  contents: read
+concurrency:
+  group: kansai-surfer-production-deploy
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate exact scope and four-spot browser regression
+        env:
+          BASE: ${{ github.event.before }}
+          HEAD: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git diff --name-status "$BASE" "$HEAD" | python3 -c 'import sys; expected={"M\thokuriku-mikuni-itsuki.html","M\thokuriku/spot-candidates.json",*("A\t"+p for p in ("hokuriku-mikuni-shinko.html","hokuriku-tokumitsu.html","hokuriku-ohama.html","hokuriku/hourly/mikuni-shinko.html","hokuriku/hourly/tokumitsu.html","hokuriku/hourly/ohama.html","hokuriku/tide/T1-2026.json","hokuriku/tide/T1-2027.json","hokuriku/validation-four.json","hokuriku/menu-fragment.html","hokuriku/footer-fragment.html","scripts/hokuriku-home-nav.py","scripts/hokuriku-four-release.py",".github/workflows/deploy-hokuriku-four-preview.yml"))}; actual=set(sys.stdin.read().splitlines()); assert actual==expected,(actual-expected,expected-actual); print("SCOPE_OK")'
+          python3 -m py_compile scripts/hokuriku-home-nav.py scripts/hokuriku-four-release.py
+          node scripts/hokuriku-browser-smoke.cjs
+      - name: Deploy and verify four preview pages
+        env:
+          FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+          FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        run: python3 scripts/hokuriku-four-release.py pages
+      - name: Insert only Hokuriku menu and footer links in live homepage
+        env:
+          FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+          FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        run: python3 scripts/hokuriku-four-release.py home
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hokuriku-four-before
+          path: ${{ runner.temp }}/hokuriku-before/
+          if-no-files-found: ignore
+          retention-days: 7
