@@ -142,7 +142,7 @@
     if(appStarted)return;
     appStarted=true;
     const script=document.createElement("script");
-    script.src="./app.js?v=20261127-1";
+    script.src="./app.js?v=20261215-chart2";
     script.onerror=()=>{if(state)state.textContent="グラフ読み込みに失敗しました";};
     document.body.appendChild(script);
   }

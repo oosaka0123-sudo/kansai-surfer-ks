@@ -25,7 +25,7 @@ body{font-family:"Yu Gothic","Noto Sans JP",sans-serif}
 .forecast-note{padding:0 2px;margin:6px 0;font-size:10px;line-height:1.55}
 @media(max-width:520px){.forecast-shell[data-compact-test] .compact-extras{padding-top:7px}.forecast-shell[data-compact-test] .compact-extra-panel{padding-top:8px}}
 </style>
-<script defer src="./adapter.js?v=20261127-1"></script>
+<script defer src="./adapter.js?v=20261215-resilience"></script>
 </head>
 <body>
 <section class="forecast-section" aria-labelledby="forecast-title">
@@ -38,7 +38,7 @@ body{font-family:"Yu Gothic","Noto Sans JP",sans-serif}
       <button type="button" data-compact-day="2" aria-pressed="false">明後日</button>
     </nav>
     <div class="forecast-legend" aria-label="グラフ凡例">
-      <span><i class="legend-wave"></i><span data-wave-label>沖合モデル波高・推定(m)</span></span>
+      <span><i class="legend-wave"></i><span data-wave-label>波高(m)</span></span>
       <span><i class="legend-wind"></i>風(m/s)</span>
       <span class="data-state" data-state>読み込み中</span>
     </div>
@@ -60,22 +60,25 @@ body{font-family:"Yu Gothic","Noto Sans JP",sans-serif}
           <h3 id="hakuto-tide-rain-title" class="compact-tide-rain-title"><span>潮位</span><i class="tide-line-chip" aria-hidden="true"></i><span class="compact-title-divider">−</span><span>降水量</span><i class="rain-bar-chip" aria-hidden="true"></i></h3>
           <p class="compact-extra-meta" data-rain-info aria-live="polite">予報データ読み込み中</p>
         </div>
+        <div data-tide-axis-wrap style="position:relative">
         <div class="compact-rain-scroll" data-rain-scroll tabindex="0" aria-keyshortcuts="ArrowLeft ArrowRight Home End" aria-label="左右矢印キーで時刻選択。田後の天文潮位・降水量・降水確率・気温。横にスクロールできます">
           <div data-rain-inner>
             <svg data-rain-chart role="img" aria-label="水色の曲線が気象庁田後の天文潮位、青い棒がOpen-Meteoの降水量"></svg>
             <div class="compact-tide-rain-grid" data-tide-rain-grid></div>
           </div>
         </div>
+        </div>
         <p class="compact-tide-phase" data-tide-phase aria-live="polite">潮回り：—</p>
         <p class="compact-extrema" data-tide-info aria-live="polite">満潮・干潮データ読み込み中</p>
         <p class="compact-tide-note">
-          潮位は<a href="https://www.data.jma.go.jp/kaiyou/db/tide/suisan/suisan.php?stn=ZE" target="_blank" rel="noopener noreferrer">気象庁・田後（ZE）の推算潮位</a>（cm）で、白兎の実測潮位ではありません。風・波・降水量はOpen-Meteoのモデル予報です。</p>
+          潮位：<a href="https://www.data.jma.go.jp/kaiyou/db/tide/suisan/suisan.php?stn=ZE" target="_blank" rel="noopener noreferrer">気象庁・田後（ZE）の推算潮位</a>（実測ではありません）
+        </p>
       </section>
     </div>
     <aside class="verified-observation" data-observation hidden aria-live="polite"></aside>
   </div>
 </div>
-<p class="forecast-note" id="forecast-note" data-forecast-note>Open-Meteoの波向・うねりから沖合モデル波高を推定しています。</p>
+<p class="forecast-note" id="forecast-note" data-forecast-note>Open-Meteo：沖合モデル波高・気象予報（実測ではありません）</p>
 </section>
 <script>
 (function(){

@@ -1,0 +1,269 @@
+{
+  "region": "hokuriku",
+  "status": "preview",
+  "includeInKansaiRanking": false,
+  "showScoreOnHome": false,
+  "showRankingOnHome": false,
+  "spots": [
+    {
+      "id": "mikuni-itsuki",
+      "name": "三国五木",
+      "reading": "みくにいつき",
+      "area": "福井市 鷹巣海岸周辺",
+      "page": "hokuriku-mikuni-itsuki.html",
+      "mapName": "鷹巣五木（参考位置）",
+      "beachReference": {
+        "lat": 36.1366,
+        "lon": 136.0724,
+        "verified": false,
+        "source": "https://michihiki.com/spot/takasu/guide",
+        "secondSource": "https://namichu.com/fukui/takasu",
+        "role": "public map reference, not verified access"
+      },
+      "marineProbe": {
+        "lat": 36.15,
+        "lon": 136.05,
+        "approved": false,
+        "test": {
+          "input": [
+            36.15,
+            136.05
+          ],
+          "returnedGrid": [
+            36.125,
+            136.04167
+          ],
+          "validHours": {
+            "wave_height": 225,
+            "wave_period": 228,
+            "wave_direction": 225
+          },
+          "totalHours": 240
+        }
+      },
+      "weatherProbe": {
+        "lat": 36.1366,
+        "lon": 136.0724,
+        "approved": false,
+        "test": {
+          "input": [
+            36.1366,
+            136.0724
+          ],
+          "returnedGrid": [
+            36.15,
+            136.0625
+          ],
+          "validHours": {
+            "wind_speed_10m": 240,
+            "wind_direction_10m": 240,
+            "weather_code": 240,
+            "temperature_2m": 240,
+            "precipitation": 240,
+            "precipitation_probability": 240
+          },
+          "totalHours": 240
+        }
+      },
+      "tideStationCandidate": "ZG",
+      "tideStationName": "三国",
+      "officialCameraPage": null,
+      "cameraPlaybackVerified": false
+    },
+    {
+      "id": "mikuni-shinko",
+      "name": "三国新港",
+      "reading": "みくにしんこう",
+      "area": "福井県 福井市 両橋屋町周辺",
+      "page": "hokuriku-mikuni-shinko.html",
+      "mapName": "三国新港（参考位置）",
+      "beachReference": {
+        "lat": 36.15206,
+        "lon": 136.09031,
+        "source": "https://surf-ok.jp/surf-spot-fukui-takasu-port/",
+        "secondSource": "https://namichu.com/fukui/takasu-shinko",
+        "verified": false,
+        "role": "public map reference, not verified access"
+      },
+      "marineProbe": {
+        "lat": 36.17,
+        "lon": 136.06,
+        "approved": false,
+        "test": {
+          "input": [
+            36.17,
+            136.06
+          ],
+          "returnedGrid": [
+            36.208336,
+            136.04167
+          ],
+          "validHours": {
+            "wave_height": 225,
+            "wave_period": 228,
+            "wave_direction": 225
+          },
+          "totalHours": 240
+        }
+      },
+      "weatherProbe": {
+        "lat": 36.15206,
+        "lon": 136.09031,
+        "approved": false,
+        "test": {
+          "input": [
+            36.15206,
+            136.09031
+          ],
+          "returnedGrid": [
+            36.15,
+            136.0625
+          ],
+          "validHours": {
+            "wind_speed_10m": 240,
+            "wind_direction_10m": 240,
+            "weather_code": 240,
+            "temperature_2m": 240,
+            "precipitation": 240,
+            "precipitation_probability": 240
+          },
+          "totalHours": 240
+        }
+      },
+      "tideStationCandidate": "ZG",
+      "tideStationName": "三国",
+      "officialCameraPage": null,
+      "cameraPlaybackVerified": false
+    },
+    {
+      "id": "tokumitsu",
+      "name": "徳光",
+      "reading": "とくみつ",
+      "area": "石川県 白山市 徳光町周辺",
+      "page": "hokuriku-tokumitsu.html",
+      "mapName": "徳光（参考位置）",
+      "beachReference": {
+        "lat": 36.5415,
+        "lon": 136.5301,
+        "source": "https://michihiki.com/spot/tokumitsu/guide",
+        "secondSource": "https://namichu.com/ishikawa/tokumitsu",
+        "verified": false,
+        "role": "public map reference, not verified access"
+      },
+      "marineProbe": {
+        "lat": 36.56,
+        "lon": 136.51,
+        "approved": false,
+        "test": {
+          "input": [
+            36.56,
+            136.51
+          ],
+          "returnedGrid": [
+            36.541664,
+            136.54167
+          ],
+          "validHours": {
+            "wave_height": 225,
+            "wave_period": 228,
+            "wave_direction": 225
+          },
+          "totalHours": 240
+        }
+      },
+      "weatherProbe": {
+        "lat": 36.5415,
+        "lon": 136.5301,
+        "approved": false,
+        "test": {
+          "input": [
+            36.5415,
+            136.5301
+          ],
+          "returnedGrid": [
+            36.55,
+            136.5
+          ],
+          "validHours": {
+            "wind_speed_10m": 240,
+            "wind_direction_10m": 240,
+            "weather_code": 240,
+            "temperature_2m": 240,
+            "precipitation": 240,
+            "precipitation_probability": 240
+          },
+          "totalHours": 240
+        }
+      },
+      "tideStationCandidate": "T1",
+      "tideStationName": "金沢",
+      "officialCameraPage": null,
+      "cameraPlaybackVerified": false
+    },
+    {
+      "id": "ohama",
+      "name": "大浜（内灘）",
+      "reading": "おおはま（うちなだ）",
+      "area": "石川県 金沢市・内灘周辺",
+      "page": "hokuriku-ohama.html",
+      "mapName": "大浜（内灘）（参考位置）",
+      "beachReference": {
+        "lat": 36.64013,
+        "lon": 136.61304,
+        "source": "https://surf-ok.jp/surf-spot-ishikawa-ohama/",
+        "secondSource": "https://namichu.com/ishikawa/ohama-kanazawa",
+        "verified": false,
+        "role": "public map reference, not verified access"
+      },
+      "marineProbe": {
+        "lat": 36.66,
+        "lon": 136.59,
+        "approved": false,
+        "test": {
+          "input": [
+            36.66,
+            136.59
+          ],
+          "returnedGrid": [
+            36.625,
+            136.54167
+          ],
+          "validHours": {
+            "wave_height": 225,
+            "wave_period": 228,
+            "wave_direction": 225
+          },
+          "totalHours": 240
+        }
+      },
+      "weatherProbe": {
+        "lat": 36.64013,
+        "lon": 136.61304,
+        "approved": false,
+        "test": {
+          "input": [
+            36.64013,
+            136.61304
+          ],
+          "returnedGrid": [
+            36.65,
+            136.625
+          ],
+          "validHours": {
+            "wind_speed_10m": 240,
+            "wind_direction_10m": 240,
+            "weather_code": 240,
+            "temperature_2m": 240,
+            "precipitation": 240,
+            "precipitation_probability": 240
+          },
+          "totalHours": 240
+        }
+      },
+      "tideStationCandidate": "T1",
+      "tideStationName": "金沢",
+      "officialCameraPage": null,
+      "cameraPlaybackVerified": false
+    }
+  ]
+}

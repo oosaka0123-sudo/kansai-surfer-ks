@@ -8,6 +8,12 @@ name: Snapshot site wave data for the daily blog
 # existing wave-data update workflows.
 
 on:
+  # Main trigger: the morning research push to ks-blog-research (~6:45 JST)
+  # finishes the branch's signal workflow, so the data is there before the
+  # 7:05 writer. Pushes made by this job use GITHUB_TOKEN and do not re-trigger.
+  workflow_run:
+    workflows: ["KS article branch push signal"]
+    types: [completed]
   schedule:
     - cron: '15 21 * * *'   # 06:15 JST, ranked for 07:00 (morning article)
     - cron: '40 2 * * *'    # 11:40 JST, ranked for 12:00 (fill-in run)
@@ -27,7 +33,9 @@ concurrency:
 
 jobs:
   snapshot:
-    if: github.ref == 'refs/heads/main'
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.head_branch == 'ks-blog-research')
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
@@ -45,7 +53,11 @@ jobs:
         run: |
           set -euo pipefail
           DATE="$(TZ=Asia/Tokyo date +%F)"
-          HOUR="${INPUT_HOUR:-7}"
+          HOUR="${INPUT_HOUR:-}"
+          if [[ -z "$HOUR" ]]; then
+            NOW_H=$((10#$(TZ=Asia/Tokyo date +%H)))
+            if (( NOW_H < 10 )); then HOUR=7; else HOUR=12; fi
+          fi
           if [[ "$SCHEDULE" == '40 2 * * *' ]]; then HOUR=12; fi
           [[ "$HOUR" =~ ^[0-9]{1,2}$ ]] && (( HOUR <= 23 ))
           NAME="$(printf '%s-%02d00.json' "$DATE" "$HOUR")"

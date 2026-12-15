@@ -15,6 +15,11 @@ on:
     paths:
       - 'scripts/patch-home-daily-blog-link.cjs'
       - 'scripts/publish-home-daily-blog-link.py'
+  # Retry after each successful daily blog publish until the link is in place;
+  # once it is, the job only confirms ALREADY_DONE and writes nothing.
+  workflow_run:
+    workflows: ["Publish Kansai daily blog (Claude / GPT)"]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -25,7 +30,9 @@ concurrency:
 
 jobs:
   homepage:
-    if: github.repository == 'oosaka0123-sudo/kansai-surfer-ks' && github.ref == 'refs/heads/main'
+    if: >-
+      github.repository == 'oosaka0123-sudo/kansai-surfer-ks' && github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:

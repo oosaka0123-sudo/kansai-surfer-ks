@@ -6,11 +6,11 @@
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
-<title>白兎 波情報・波予想｜関西サーファーKS</title>
+<title>白兎 波情報・波予想・ライブカメラ｜関西サーファーKS</title>
 <meta name="description" content="白兎（鳥取）の波情報と波予想。日本海の今日の波高・風向き、時間別予報と週間予報をまとめてチェックできます。"/>
 <link rel="canonical" href="https://kansai.rss7.net/hakuto.html">
 <meta property="og:type" content="website">
-<meta property="og:title" content="白兎 波情報・波予想｜関西サーファーKS">
+<meta property="og:title" content="白兎 波情報・波予想・ライブカメラ｜関西サーファーKS">
 <meta property="og:description" content="白兎（鳥取）の波情報と波予想。日本海の今日の波高・風向き、時間別予報と週間予報をまとめてチェックできます。">
 <meta property="og:url" content="https://kansai.rss7.net/hakuto.html">
 <meta property="og:site_name" content="関西サーファーKS">
@@ -255,6 +255,7 @@ a.ks-guide-glow:focus-visible { outline: 2px solid #b6eaff; outline-offset: 3px;
   <div class="local-tips" style="max-width:720px;">
     <h3><i class="fa-solid fa-lightbulb"></i>今日の狙い方</h3>
     <p id="todayTip"><i class="fa-solid fa-spinner fa-spin"></i> データ取得後に表示されます。</p>
+    <p style="margin-top:12px;font-size:.85rem;line-height:1.7;">波高は沖合モデルの予報値で、実際のブレイクサイズではありません。冬の日本海では強風・離岸流・急なサイズアップに注意。初心者は荒天時の入水を避け、警報・注意報と現地状況を確認してください。</p>
   </div>
 </section>
 
@@ -277,11 +278,14 @@ a.ks-guide-glow:focus-visible { outline: 2px solid #b6eaff; outline-offset: 3px;
       }
       el.innerHTML=items.map(function(p){
         var media=p.file||'',type=p.type||'',name=escHtml(p.name||'現地サーファー'),time=escHtml(p.created_at||'');
-        var comment=escHtml(p.text||'現地レポートが届きました。').replace(/\n/g,'<br>');
+        var rawComment=String(p.text||'');
+        var place=rawComment.match(/^\s*(井手ヶ浜|青谷|白兎|伏野|東浜|浦富|石脇)(?=[\s　：:、]|$)/);
+        var locationLabel=place?place[1]:'鳥取エリア（撮影地点未確認）';
+        var comment=escHtml(rawComment||'現地レポートが届きました。').replace(/\n/g,'<br>');
         var mediaHtml=isVideo(media,type)
-          ?'<div class="wave-report-media"><video src="'+escHtml(media)+'" controls playsinline preload="metadata"></video></div>'
-          :'<div class="wave-report-media"><img src="'+escHtml(media)+'" alt="白兎 現地投稿" loading="lazy"></div>';
-        return '<article class="wave-report-card">'+mediaHtml+'<div class="wave-report-body"><div class="wave-report-meta"><span>'+name+'</span><span>'+time+'</span></div><h3 class="wave-report-title">白兎</h3><p class="wave-report-comment">'+comment+'</p></div></article>';
+          ?'<div class="wave-report-media"><video src="'+escHtml(media)+'" controls playsinline preload="none"></video></div>'
+          :'<div class="wave-report-media"><img src="'+escHtml(media)+'" alt="鳥取エリア 現地投稿" loading="lazy" decoding="async"></div>';
+        return '<article class="wave-report-card">'+mediaHtml+'<div class="wave-report-body"><div class="wave-report-meta"><span>'+name+'</span><span>投稿日：'+(time||'不明')+'</span></div><h3 class="wave-report-title">'+escHtml(locationLabel)+'</h3><p class="wave-report-comment">'+comment+'</p></div></article>';
       }).join('');
     })
     .catch(function(){
@@ -291,47 +295,21 @@ a.ks-guide-glow:focus-visible { outline: 2px solid #b6eaff; outline-offset: 3px;
 })();
 </script>
 
-<section class="section cam-section">
-  <h2 class="section-title"><span class="no">03</span><i class="fa-solid fa-video ico"></i>ライブカメラ</h2>
-  <p class="cam-intro">白兎の波情報は複数サービスで配信されています。<strong>遠征前は必ず複数チェック</strong>するのが鉄則です。</p>
-  <div class="cam-link-grid">
-    <div class="cam-link featured" style="grid-column:1/-1;">
-      <div class="head-row"><div class="ico-box"><i class="fa-brands fa-youtube"></i></div><span class="badge" style="background:rgba(255,0,0,0.15);color:#ff4444;">LIVE</span></div>
-      <div class="name">鳥取市伏野海岸ライブ<span class="en">YouTube ライブ配信</span></div>
-      <div style="margin-top:14px;position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:6px;max-width:100%;">
-        <iframe title="白兎の現地波動画" src="https://www.youtube.com/embed/EX2ujJjoUlU" style="position:absolute;top:0;left:0;width:100%;height:100%;border:none;" allowfullscreen loading="lazy"></iframe>
-      </div>
-    </div>
-    <a href="http://tottori-kaigan.info/location_images.php?camera_id=87_higashihama" target="_blank" rel="noopener" class="cam-link">
-      <div class="head-row"><div class="ico-box"><i class="fa-solid fa-video"></i></div><span class="go-arr">→</span></div>
-      <div class="name">東浜①ライブカメラ<span class="en">岩美町陸上</span></div>
-      <div class="meta"><span>鳥取県</span><span class="badge official">公式</span></div>
-    </a>
-    <a href="http://tottori-kaigan.info/location_images.php?camera_id=88_communitycenter" target="_blank" rel="noopener" class="cam-link">
-      <div class="head-row"><div class="ico-box"><i class="fa-solid fa-video"></i></div><span class="go-arr">→</span></div>
-      <div class="name">東浜②ライブカメラ<span class="en">コミュニティセンター</span></div>
-      <div class="meta"><span>鳥取県</span><span class="badge official">公式</span></div>
-    </a>
-    <a href="http://tottori-kaigan.info/location_images.php?camera_id=86_uradome" target="_blank" rel="noopener" class="cam-link">
-      <div class="head-row"><div class="ico-box"><i class="fa-solid fa-video"></i></div><span class="go-arr">→</span></div>
-      <div class="name">浦富ライブカメラ<span class="en">岩美町浦富</span></div>
-      <div class="meta"><span>鳥取県</span><span class="badge official">公式</span></div>
-    </a>
-    <a href="https://www.bcm-surfpatrol.com/wave-detail/14/1007/" target="_blank" rel="noopener" class="cam-link">
-      <div class="head-row"><div class="ico-box"><i class="fa-solid fa-video"></i></div><span class="go-arr">→</span></div>
-      <div class="name">BCM 白兎<span class="en">BCM 波情報</span></div>
-      <div class="meta"><span>BCM公式</span><span class="badge paid">一部有料</span></div>
-    </a>
-    <a href="https://www.bcm-surfpatrol.com/wave-detail/14/222/" target="_blank" rel="noopener" class="cam-link">
-      <div class="head-row"><div class="ico-box"><i class="fa-solid fa-video"></i></div><span class="go-arr">→</span></div>
-      <div class="name">BCM 石脇<span class="en">BCM 波情報</span></div>
-      <div class="meta"><span>BCM公式</span><span class="badge paid">一部有料</span></div>
-    </a>
-  </div>
+<section class="section cam-section" id="hakuto-camera">
+  <h2 class="section-title"><span class="no">02</span><i class="fa-solid fa-camera ico"></i>白兎海岸ライブカメラ</h2>
+  <p class="cam-intro">国道9号線の道路カメラから白兎海岸周辺を確認できます。波の状態は現地の目視と併せて判断してください。</p>
+  <a href="https://www.cgr.mlit.go.jp/tottori/bousai/image/kamera/kokudo/hakuto.jpg" target="_blank" rel="noopener noreferrer">
+    <img src="https://www.cgr.mlit.go.jp/tottori/bousai/image/kamera/kokudo/hakuto.jpg"
+         alt="白兎海岸周辺の道路カメラ画像（国土交通省）" loading="lazy" decoding="async"
+         style="display:block;width:100%;max-width:800px;border:1px solid var(--line);border-radius:8px;"
+         onerror="this.hidden=true;this.closest('section').querySelector('.hakuto-camera-error').hidden=false">
+  </a>
+  <p class="hakuto-camera-error" hidden role="status">カメラ画像を取得できません。時間をおいて再確認してください。</p>
+  <p style="font-size:0.82rem;color:var(--teal-pale);margin-top:8px;">鳥取河川国道事務所提供 · 国道9号線より · <a href="https://www.cgr.mlit.go.jp/tottori/bousai/image/kamera/kokudo/hakuto.jpg" target="_blank" rel="noopener noreferrer" style="color:var(--coral-soft);">画像を別画面で開く</a></p>
 </section>
 
 <section class="section" id="hakuto-hourly-section">
-  <h2 class="section-title"><span class="no">04</span><i class="fa-solid fa-chart-line ico"></i>波・風</h2>
+  <h2 class="section-title"><span class="no">03</span><i class="fa-solid fa-chart-line ico"></i>波・風</h2>
   <div class="ks-hourly4">
     <p style="font-size:11px;text-align:right;margin:0 0 7px;color:#b4d5e4">グラフが表示されない場合は
       <a href="hakuto-hourly/index.html?v=20261127-1" target="_blank" rel="noopener noreferrer" style="color:#7de2f5;text-decoration:underline">別画面で開く</a>
@@ -394,7 +372,7 @@ a.ks-guide-glow:focus-visible { outline: 2px solid #b6eaff; outline-offset: 3px;
 
 <section class="section ks10-section" id="ks10-forecast" aria-labelledby="ks10-title">
   <div class="ks10-heading">
-    <h2 class="section-title ks10-title" id="ks10-title"><span class="no">05</span><i class="fa-solid fa-calendar-week ico" aria-hidden="true"></i>10日間の波・風予報</h2>
+    <h2 class="section-title ks10-title" id="ks10-title"><span class="no">04</span><i class="fa-solid fa-calendar-week ico" aria-hidden="true"></i>10日間の波・風予報</h2>
     <span class="ks10-subtitle">白兎｜5:00〜17:00</span>
   </div>
   <div class="ks10-table-wrap">
@@ -434,8 +412,10 @@ a.ks-guide-glow:focus-visible { outline: 2px solid #b6eaff; outline-offset: 3px;
     #ks10-forecast .ks10-weather{font-size:17px;line-height:1}
     #ks10-forecast .ks10-track{height:30px;border-radius:7px;background:#183f54;display:flex;position:relative;align-items:center;justify-content:center;overflow:hidden}
     #ks10-forecast .ks10-fill{position:absolute;top:0;bottom:0;left:0;border-radius:7px;width:var(--ks10-fill,0%);max-width:100%;transition:width .35s ease}
-    #ks10-forecast .ks10-wave{background:linear-gradient(90deg,#058cb4,#19d1ed)}
-    #ks10-forecast .ks10-wind{background:linear-gradient(90deg,#b55b0a,#ffa826)}
+    #ks10-forecast .ks10-wave{background:linear-gradient(90deg,#087f99 0%,#0bc9df 70%,#83f5ff 100%);box-shadow:inset 0 0 5px #b1fbff80,2px 0 8px #19d1ed85}
+    #ks10-forecast .ks10-wind{background:linear-gradient(90deg,#b55b0a 0%,#ff9716 70%,#ffdc69 100%);box-shadow:inset 0 0 5px #fff0a680,2px 0 8px #ffa82685}
+    #ks10-forecast .ks10-fill.ks10-over{background:linear-gradient(90deg,#b91c1c,#EF4444 75%,#fca5a5);box-shadow:inset 0 0 5px #fecaca80,2px 0 8px #EF444485}
+    #ks10-forecast .ks10-fill[style*="--ks10-fill:0.0%"]{box-shadow:none}
     #ks10-forecast .ks10-val{position:relative;z-index:1;font-size:9px;line-height:1;white-space:nowrap;font-weight:600;color:#f9fcff;text-shadow:0 1px 2px #031b28}
     #ks10-forecast .ks10-dir{display:flex;gap:0;align-items:center;justify-content:center;white-space:nowrap;font-size:9px;font-weight:600}
     #ks10-forecast .ks10-arrow{font-size:13px;line-height:1}
@@ -610,12 +590,15 @@ a.ks-guide-glow:focus-visible { outline: 2px solid #b6eaff; outline-offset: 3px;
         function track(kind,value,max,text){
       if(value===null)return '<div class="ks10-track"><span class="ks10-val">—</span></div>';
       var pct=max>0?Math.min(100,Math.max(0,100*value/max)):0;
-      return '<div class="ks10-track"><span class="ks10-fill ks10-'+kind+'" style="--ks10-fill:'+pct.toFixed(1)+'%"></span><span class="ks10-val">'+text+'</span></div>';
+      return '<div class="ks10-track"><span class="ks10-fill ks10-'+kind+(value>max?' ks10-over':'')+'" style="--ks10-fill:'+pct.toFixed(1)+'%"></span><span class="ks10-val">'+text+'</span></div>';
     }
     function render(marine,weather){
       var rows=rowsOf(marine,weather);
-      var maxWave=Math.max.apply(null,[0].concat(rows.map(function(r){return r.max||0;})));
-      var maxWind=Math.max.apply(null,[0].concat(rows.map(function(r){return r.speed||0;})));
+      // Share one wave scale across all ten days, with a 2m floor and 3m cap.
+      var maxWave=Math.min(3,Math.max(2,rows.reduce(function(peak,r){
+        return Number.isFinite(r.max)?Math.max(peak,r.max):peak;
+      },0)));
+      var maxWind=10.0;
       body.innerHTML=rows.map(function(r){
         var lab=dateLabel(r.date),wv=r.min!==null&&r.max!==null?r.min.toFixed(1)+'-'+r.max.toFixed(1)+'m':'—';
         var ws=r.speed!==null?r.speed.toFixed(1)+'m/s':'—',sector=r.dir===null?-1:Math.round(r.dir/45)%8;
@@ -750,6 +733,65 @@ a.ks-guide-glow:focus-visible { outline: 2px solid #b6eaff; outline-offset: 3px;
   </script>
 </section>
 
+<section class="section">
+  <h2 class="section-title">
+    <span class="no">05</span><i class="fa-solid fa-camera-retro ico"></i>現地波レポート
+  </h2>
+  <div class="wave-report-box" style="margin:0;">
+    <div class="wave-report-head" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;margin-bottom:16px;">
+      <p style="margin:0;font-size:0.95rem;color:var(--cream-soft,#e2d9c8);">LINEで届いた鳥取エリアの承認済み投稿です。過去の波レポートも含み、現在の波を示すものではありません。撮影地点・撮影日時は投稿内容をご確認ください。</p>
+      <a href="https://kansai.rss7.net/line/" target="_blank" rel="noopener"
+         style="display:inline-flex;align-items:center;gap:8px;background:#00c300;color:#fff;padding:12px 20px;border-radius:999px;font-weight:900;font-size:0.9rem;text-decoration:none;white-space:nowrap;box-shadow:0 8px 22px rgba(0,0,0,0.18);">
+        <i class="fa-brands fa-line"></i> 現地投稿に参加する（β版）
+      </a>
+    </div>
+    <div class="wave-report-grid" id="ks-line-hakuto">
+      <div class="wave-report-empty" style="grid-column:1/-1;">
+        <i class="fa-solid fa-spinner fa-spin"></i> レポートを読み込み中...
+      </div>
+    </div>
+  </div>
+</section>
+
+
+
+<section class="section cam-section" id="hakuto-nearby-cameras">
+  <h2 class="section-title"><span class="no">06</span><i class="fa-solid fa-video ico"></i>周辺カメラ・波情報</h2>
+  <p class="cam-intro">伏野・東浜・浦富は白兎とは異なる地点の参考情報です。<strong>遠征前は白兎の現地状況も必ず確認</strong>してください。</p>
+  <div class="cam-link-grid">
+    <a class="cam-link" href="https://www.youtube.com/watch?v=EX2ujJjoUlU" target="_blank" rel="noopener noreferrer">
+      <div class="head-row"><div class="ico-box"><i class="fa-brands fa-youtube"></i></div><span class="go-arr">→</span></div>
+      <div class="name">鳥取市伏野海岸<span class="en">YouTubeで配信状況を確認</span></div>
+      <div class="meta"><span>周辺地点・配信停止の場合あり</span></div>
+    </a>
+    <a href="http://tottori-kaigan.info/location_images.php?camera_id=87_higashihama" target="_blank" rel="noopener" class="cam-link">
+      <div class="head-row"><div class="ico-box"><i class="fa-solid fa-video"></i></div><span class="go-arr">→</span></div>
+      <div class="name">東浜①ライブカメラ<span class="en">岩美町陸上</span></div>
+      <div class="meta"><span>鳥取県</span><span class="badge official">公式</span></div>
+    </a>
+    <a href="http://tottori-kaigan.info/location_images.php?camera_id=88_communitycenter" target="_blank" rel="noopener" class="cam-link">
+      <div class="head-row"><div class="ico-box"><i class="fa-solid fa-video"></i></div><span class="go-arr">→</span></div>
+      <div class="name">東浜②ライブカメラ<span class="en">コミュニティセンター</span></div>
+      <div class="meta"><span>鳥取県</span><span class="badge official">公式</span></div>
+    </a>
+    <a href="http://tottori-kaigan.info/location_images.php?camera_id=86_uradome" target="_blank" rel="noopener" class="cam-link">
+      <div class="head-row"><div class="ico-box"><i class="fa-solid fa-video"></i></div><span class="go-arr">→</span></div>
+      <div class="name">浦富ライブカメラ<span class="en">岩美町浦富</span></div>
+      <div class="meta"><span>鳥取県</span><span class="badge official">公式</span></div>
+    </a>
+    <a href="https://www.bcm-surfpatrol.com/wave-detail/14/1007/" target="_blank" rel="noopener" class="cam-link">
+      <div class="head-row"><div class="ico-box"><i class="fa-solid fa-video"></i></div><span class="go-arr">→</span></div>
+      <div class="name">BCM 白兎<span class="en">BCM 波情報</span></div>
+      <div class="meta"><span>BCM公式</span><span class="badge paid">一部有料</span></div>
+    </a>
+    <a href="https://www.bcm-surfpatrol.com/wave-detail/14/222/" target="_blank" rel="noopener" class="cam-link">
+      <div class="head-row"><div class="ico-box"><i class="fa-solid fa-video"></i></div><span class="go-arr">→</span></div>
+      <div class="name">BCM 石脇<span class="en">BCM 波情報</span></div>
+      <div class="meta"><span>BCM公式</span><span class="badge paid">一部有料</span></div>
+    </a>
+  </div>
+</section>
+
 <section class="section ks-windy-section" id="hakuto-windy" aria-labelledby="hakuto-windy-title" style="padding-top:34px;padding-bottom:42px;">
   <h2 class="section-title" id="hakuto-windy-title" style="margin-bottom:12px;">
     <i class="fa-solid fa-wind ico" aria-hidden="true"></i>Windy｜風・波マップ
@@ -807,29 +849,7 @@ a.ks-guide-glow:focus-visible { outline: 2px solid #b6eaff; outline-offset: 3px;
 </section>
 
 <section class="section">
-  <h2 class="section-title">
-    <span class="no">02</span><i class="fa-solid fa-camera-retro ico"></i>現地波レポート
-  </h2>
-  <div class="wave-report-box" style="margin:0;">
-    <div class="wave-report-head" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;margin-bottom:16px;">
-      <p style="margin:0;font-size:0.95rem;color:var(--cream-soft,#e2d9c8);">LINEで届いた現地の写真・動画から、管理者OK済みだけを掲載します。</p>
-      <a href="https://kansai.rss7.net/line/" target="_blank" rel="noopener"
-         style="display:inline-flex;align-items:center;gap:8px;background:#00c300;color:#fff;padding:12px 20px;border-radius:999px;font-weight:900;font-size:0.9rem;text-decoration:none;white-space:nowrap;box-shadow:0 8px 22px rgba(0,0,0,0.18);">
-        <i class="fa-brands fa-line"></i> 現地投稿に参加する（β版）
-      </a>
-    </div>
-    <div class="wave-report-grid" id="ks-line-hakuto">
-      <div class="wave-report-empty" style="grid-column:1/-1;">
-        <i class="fa-solid fa-spinner fa-spin"></i> レポートを読み込み中...
-      </div>
-    </div>
-  </div>
-</section>
-
-
-
-<section class="section">
-  <h2 class="section-title"><span class="no">06</span><i class="fa-solid fa-circle-info ico"></i>スポット情報</h2>
+  <h2 class="section-title"><span class="no">07</span><i class="fa-solid fa-circle-info ico"></i>スポット情報</h2>
   <div class="profile-grid">
     <ul class="profile-list">
       <li><div class="label"><i class="fa-solid fa-umbrella-beach"></i>ブレイク</div><div class="val">ビーチブレイク。広い砂浜で複数ピーク。</div></li>
@@ -837,7 +857,7 @@ a.ks-guide-glow:focus-visible { outline: 2px solid #b6eaff; outline-offset: 3px;
       <li><div class="label"><i class="fa-solid fa-wind"></i>ベスト風向</div><div class="val"><strong>南</strong>のオフショア。</div></li>
       <li><div class="label"><i class="fa-solid fa-water"></i>サイズ帯</div><div class="val">腰〜肩。冬の本格スウェルで頭オーバー。</div></li>
       <li><div class="label"><i class="fa-solid fa-leaf"></i>ベストシーズン</div><div class="val">冬（11〜3月）の北西うねり。</div></li>
-      <li><div class="label"><i class="fa-solid fa-users"></i>レベル</div><div class="val">初級〜中級向け。</div></li>
+      <li><div class="label"><i class="fa-solid fa-users"></i>レベル</div><div class="val">穏やかな小波時は初級者も検討可。サイズアップ時は経験者向け。</div></li>
       <li><div class="label"><i class="fa-solid fa-car"></i>アクセス</div><div class="val">関西から車で約3時間半。</div></li>
     </ul>
   </div>
@@ -845,7 +865,7 @@ a.ks-guide-glow:focus-visible { outline: 2px solid #b6eaff; outline-offset: 3px;
 
 <section class="section" style="background:var(--ink-deep);">
   <h2 class="section-title">
-    <span class="no">07</span>
+    <span class="no">08</span>
     <i class="fa-solid fa-map ico"></i>
     広域波高マップ
   </h2>
@@ -872,37 +892,10 @@ a.ks-guide-glow:focus-visible { outline: 2px solid #b6eaff; outline-offset: 3px;
 </div>
 
 <section class="section" style="background:var(--ink-deep);">
-  <h2 class="section-title">
-    <span class="no">08</span>
-    <i class="fa-brands fa-instagram ico"></i>
-    #白兎 SNS投稿
-  </h2>
-  <p style="color:var(--cream-soft); font-size:0.95rem; line-height:1.9; margin-bottom:30px; max-width:680px;">
-    <strong style="color:var(--coral-soft);">#白兎</strong> ハッシュタグの最新投稿を表示しています。
-    地元サーファー・遠征者のリアルタイム情報をチェック。
-  </p>
-  <div class="elfsight-wrapper" style="background: var(--cream); padding: 24px; border-radius: 8px;">
-    <script src="https://elfsightcdn.com/platform.js" async></script>
-    <div class="elfsight-app-4e2f026e-18ca-40ce-a135-6cd2da443ae9" data-elfsight-app-lazy></div>
-  </div>
+  <h2 class="section-title"><span class="no">09</span><i class="fa-brands fa-instagram ico"></i>白兎 SNS投稿</h2>
+  <p style="color:var(--cream-soft);font-size:.95rem;line-height:1.9;">投稿の撮影日や地点を確認して参考にしてください。</p>
+  <a href="https://www.instagram.com/explore/tags/白兎/" target="_blank" rel="noopener noreferrer" style="color:var(--coral-soft);text-decoration:underline;">Instagramで #白兎 の投稿を見る</a>
 </section>
-
-
-
-<!-- 白兎海岸 固定画像 -->
-<section class="section">
-  <h2 class="section-title">
-    <span class="no">🏖</span>
-    <i class="fa-solid fa-camera ico"></i>
-    白兎海岸リアルタイム
-  </h2>
-  <img src="https://www.cgr.mlit.go.jp/tottori/bousai/image/kamera/kokudo/hakuto.jpg"
-       alt="白兎海岸リアルタイム画像 - 鳥取河川国道事務所提供"
-       style="width:100%;max-width:800px;border:1px solid var(--line);border-radius:8px;"
-       loading="lazy" onerror="this.parentElement.style.display='none'">
-  <p style="font-size:0.72rem;color:var(--teal-pale);margin-top:8px;">鳥取河川国道事務所提供 · 国道9号線より</p>
-</section>
-
 
 <a href="https://kansai.rss7.net/line/" target="_blank" rel="noopener" class="floating-line">
   <div class="fl-icon"><i class="fa-brands fa-line"></i></div>
@@ -1246,8 +1239,8 @@ const SPOT_CONFIG = {
   TIP_FLAT: '<strong>うねり弱め</strong>（{wave}m）。白兎は冬の北西うねり待ち。',
   TIP_BLOWN: '<strong>{dir}のオンショア{ws}m/s</strong>。日本海特有の荒れ。',
   TIP_PERFECT: '<strong>絶好のコンディション</strong>。{dir}オフショア{ws}m/s、周期{p}秒。<strong>日本海ベストデイ</strong>。',
-  TIP_BIG: '<strong>サイズアップ中</strong>（{wave}m／{label}）。冬の本格スウェル。',
-  TIP_NORMAL: '{label}。{condText}。白兎らしい波。',
+  TIP_BIG: '<strong>沖合波高 {wave}m</strong>。サイズのある予報です。海面・流れを現地で確認し、無理な入水は避けてください。',
+  TIP_NORMAL: '沖合波高 {wave}m。{condText}。実際のブレイクサイズは現地で確認してください。',
 };
 </script>
 <script src="nami_spot_current.js?v=20261126-1"></script>

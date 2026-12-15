@@ -1,0 +1,83 @@
+name: Deploy Kounohama quality patch only
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: kansai-surfer-production-deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+      FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+      SITE: https://kansai.rss7.net
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Prepare targeted patch and backup
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y lftp
+          W="$RUNNER_TEMP/kounohama-quality-326"; mkdir -p "$W"/{before,after,verify}
+          echo "W=$W" >> "$GITHUB_ENV"
+          git diff --no-color 530287bb34d98e2e875535f29055a785f889acfe 230806666ffdcdf97bd6d308a2aaec58901be8b3 -- kounohama.html > "$W/patch"
+          test -s "$W/patch"
+          test -n "$FTP_USER" && test -n "$FTP_PASS"
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          echo "::add-mask::$encoded"
+          opts='set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;'
+          ftp() { { printf '%s\n' "$opts" "open --env-password ftp://$encoded@ftp.lolipop.jp"; cat; echo bye; } | lftp; }
+          printf 'get /kansai/kounohama.html -o "%s/before/kounohama.html"\n' "$W" | ftp
+          curl -4 -fsSL --retry 2 "$SITE/kounohama.html?quality-before=$GITHUB_RUN_ID" -o "$W/http"
+          cmp "$W/before/kounohama.html" "$W/http"
+          cp "$W/before/kounohama.html" "$W/after/kounohama.html"
+          (cd "$W/after"; git apply --check "$W/patch"; git apply "$W/patch")
+          python3 - <<'PY'
+          import os,pathlib,re,subprocess
+          w=pathlib.Path(os.environ['RUNNER_TEMP'])/'kounohama-quality-326'
+          before=(w/'before/kounohama.html').read_text()
+          after=(w/'after/kounohama.html').read_text()
+          for marker in ['ks-scroll-motion-v1','data-ks-regional-sites','ukibuchi.html']:
+              if marker in before: assert marker in after,marker
+          assert '沖合波高（予報）' in after and '北端には市後浜' not in after
+          assert re.findall(r'class="no">([0-9]+)',after)==[f'{i:02d}' for i in range(1,10)]
+          for attrs,js in re.findall(r'<script([^>]*)>(.*?)</script>',after,re.S):
+              if 'application/ld+json' not in attrs and 'src=' not in attrs:
+                  subprocess.run(['node','--check'],input=js.encode(),check=True)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kounohama-quality-before
+          path: ${{ runner.temp }}/kounohama-quality-326/before
+          retention-days: 14
+      - name: Publish only Kounohama and verify or roll back
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          echo "::add-mask::$encoded"
+          opts='set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;'
+          ftp() { { printf '%s\n' "$opts" "open --env-password ftp://$encoded@ftp.lolipop.jp"; cat; echo bye; } | lftp; }
+          printf 'get /kansai/kounohama.html -o "%s/verify/kounohama.html"\n' "$W" | ftp
+          cmp "$W/before/kounohama.html" "$W/verify/kounohama.html"
+          rollback() {
+            trap - ERR
+            printf 'put "%s/before/kounohama.html" -o /kansai/kounohama.html\n' "$W" | ftp
+            curl -4 -fsSL --retry 2 "$SITE/kounohama.html?quality-rollback=$GITHUB_RUN_ID" -o "$W/http"
+            cmp "$W/before/kounohama.html" "$W/http"
+          }
+          trap rollback ERR
+          printf 'put "%s/after/kounohama.html" -o /kansai/kounohama.html\n' "$W" | ftp
+          curl -4 -fsSL --retry 3 "$SITE/kounohama.html?quality-verify=$GITHUB_RUN_ID" -o "$W/http"
+          cmp "$W/after/kounohama.html" "$W/http"
+          trap - ERR
+          echo 'VERIFIED: kounohama.html only'

@@ -160,15 +160,14 @@ function renderCompactGrid(){
   });
   if(!slots.length){
     grid.innerHTML='<div class="compact-no-data">この日の時間別予報は未取得です</div>';
-    chart.replaceChildren();chartEmpty.hidden=false;chartEmpty.textContent="この日のデータはありません";
-    if(chartInner)chartInner.style.width="100%";
+    renderCompactChart([],selected);chartEmpty.hidden=false;chartEmpty.textContent=source.pending_sources?.includes("model")?"波・風の予報を取得中…":"この日のデータはありません";
     state.textContent=connectionLabel();renderCompactExtras([],selected);return;
   }
   const rows=[
     {label:"時刻",unit:"",html:s=>escapeHtml(fmtTime(s))},
-    {label:"波高",unit:"m",html:s=>escapeHtml(wave(s).main)},
+    {label:"波高",unit:"m",html:s=>escapeHtml(chartWave(s)?.value.toFixed(1)??"--")},
     {label:"周期",unit:"秒",html:s=>escapeHtml(period(s).main)},
-    {label:"風速",unit:"m/s",html:s=>escapeHtml(wind(s).main)},
+    {label:"風速",unit:"m/s",html:s=>escapeHtml(chartWind(s)?.value.toFixed(1)??"--")},
     {label:"風向",unit:"",html:s=>compactArrow(s.wind_direction_label??s.wind?.direction_label)},
 
   ];
@@ -187,55 +186,95 @@ function renderCompactGrid(){
   const targetLeft=compactPreserveScroll?prevLeft:first ? (compactDay===0 ? Math.max(0,(selected-2)*getColWidth()) : 0) : prevLeft;
   requestAnimationFrame(()=>syncCompactScroll(targetLeft));
 }
-function renderCompactChart(slots,selected){
-  const ns="http://www.w3.org/2000/svg";chart.replaceChildren();
-  const waves=slots.map(s=>numeric(s.wave_height_m??s.model_wave_height_m??s.wave?.height_m));
-  const winds=slots.map(s=>numeric(s.wind_speed_ms??s.wind?.speed_ms));
-  const hasWave=waves.some(Number.isFinite),hasWind=winds.some(Number.isFinite);
-  chartEmpty.hidden=hasWave||hasWind;
-  const col=getColWidth(),label=getLabelWidth(),width=Math.max(label+slots.length*col,(chartScroll?.clientWidth||320)),height=190,top=42,bottom=184,usable=bottom-top;
+// The axis caps constrain geometry only. Keep the original numeric text for readers.
+const WAVE_CAP_M=3,WIND_CAP_MS=15,OVER_WAVE_COLOR="#EF4444",OVER_WIND_COLOR="#EF4444";
+function chartMeasure(raw){
+  const label=typeof raw==="string"?raw.trim():typeof raw==="number"?String(raw):"";
+  if(!/^[+]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(label))return null;
+  const value=Number(label);
+  return Number.isFinite(value)&&value>=0?{value,label}:null;
+}
+const chartWave=s=>chartMeasure(s.wave_height_m??s.model_wave_height_m??s.wave?.height_m);
+const chartWind=s=>chartMeasure(s.wind_speed_ms??s.wind?.speed_ms);
+function renderCompactChart(slots,selected){renderFixedWaveWind(slots,selected,true);}
+function renderFixedWaveWind(slots,selected,compact){
+  const ns="http://www.w3.org/2000/svg";
+  const add=(parent,tag,attrs,content)=>{
+    const el=document.createElementNS(ns,tag);
+    for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));
+    if(content!==undefined)el.textContent=content;
+    parent.appendChild(el);return el;
+  };
+  const wave=slots.map(chartWave),wind=slots.map(chartWind);
+  chart.replaceChildren();
+  chartEmpty.hidden=wave.some(Boolean)||wind.some(Boolean);
+  if(!chartEmpty.hidden)chartEmpty.textContent=source.pending_sources?.includes("model")?"波・風の予報を取得中…":"波・風の予報を取得できません（欠損値は補完しません）";
+  const col=getColWidth(),label=getLabelWidth();
+  const width=Math.max(label+slots.length*col,chartScroll.clientWidth||320);
+  const height=compact?190:240,top=compact?42:28,bottom=compact?184:228,usable=bottom-top;
   chart.setAttribute("viewBox","0 0 "+width+" "+height);
   chart.setAttribute("width",String(width));chart.setAttribute("height",String(height));
   if(chartInner)chartInner.style.width=width+"px";
-  if(!hasWave&&!hasWind)return;
   const x=i=>label+i*col+col/2;
-  const add=(tag,attrs,content)=>{
-    const el=document.createElementNS(ns,tag);
-    for(const [k,v] of Object.entries(attrs))el.setAttribute(k,String(v));
-    if(content!==undefined)el.textContent=content;chart.appendChild(el);return el;
-  };
+  const y=(v,cap)=>bottom-usable*Math.min(v/cap,1);
+  const draw=(tag,attrs,content)=>add(chart,tag,attrs,content);
+
+  const wrap=chartScroll.parentElement;
+  let axis=wrap.querySelector("[data-fixed-wave-wind-axis]");
+  if(!axis){
+    axis=add(wrap,"svg",{"data-fixed-wave-wind-axis":"","aria-hidden":"true",preserveAspectRatio:"none"});
+    Object.assign(axis.style,{position:"absolute",top:"0",left:"0",pointerEvents:"none",zIndex:"1",display:"block"});
+    const original=chart.getAttribute("aria-label")||"波高と風速";
+    chart.setAttribute("aria-label",original+"。波高0〜3m、風速0〜15m/s。赤い棒は3m超過、赤い風速点は15m/s超過");
+  }
+  axis.replaceChildren();
+  axis.setAttribute("viewBox","0 0 "+label+" "+height);
+  axis.style.width=label+"px";
+  // Match the SVG drawing surface; the wrapper border can reduce its percentage height.
+  axis.style.height=(chart.getBoundingClientRect().height||height)+"px";
+  add(axis,"rect",{width:label,height,fill:"#082331"});
+  add(axis,"line",{x1:label-1,x2:label-1,y1:top,y2:bottom,stroke:"#8fb5c4",opacity:".4"});
+  const tick=(str,xt,yt,fill,size)=>add(axis,"text",{x:xt,y:yt,"text-anchor":"middle","dominant-baseline":"middle","font-size":size,fill,"font-family":"system-ui,sans-serif"},str);
+  const waveColumn=label*.24,windColumn=label*.72;
+  tick("m",waveColumn,top-12,"#9aeaff",9);
+  tick("m/s",windColumn,top-12,"#ffc08a",9);
   if(selected>=0){
-    add("rect",{x:label+selected*col,y:0,width:col,height:height,fill:"#f45d43",opacity:".12"});
-    add("line",{x1:x(selected),x2:x(selected),y1:35,y2:bottom,stroke:"#f4efe6","stroke-dasharray":"3 6",opacity:".7"});
+    draw("rect",{x:label+selected*col,y:0,width:col,height,fill:"#f45d43",opacity:".12"});
+    draw("line",{x1:x(selected),x2:x(selected),y1:35,y2:bottom,stroke:"#f4efe6","stroke-dasharray":"3 6",opacity:".7"});
   }
   for(let i=0;i<slots.length;i++){
-    add("line",{x1:x(i),x2:x(i),y1:top,y2:bottom,stroke:"#8fb5c4",opacity:".14"});
-    add("text",{x:x(i),y:24,"text-anchor":"middle","font-size":16},compactWeather(slots[i]));
+    draw("line",{x1:x(i),x2:x(i),y1:top,y2:bottom,stroke:"#8fb5c4",opacity:".14"});
+    if(compact)draw("text",{x:x(i),y:24,"text-anchor":"middle","font-size":16},compactWeather(slots[i]));
   }
-  for(let j=1;j<=3;j++)add("line",{x1:label,x2:width,y1:top+usable*j/4,y2:top+usable*j/4,stroke:"#8fb5c4",opacity:".16","stroke-dasharray":"3 5"});
-  const days = new Set([0, 1, 2].map(day => dateKey(new Date(Date.now() + day * 86400000))));
-  const heights = getSlots().filter(slot => {
-    const time = slotDate(slot);
-    if (!time || !days.has(dateKey(time))) return false;
-    const hour = Number(getJst(time).hour);
-    return hour >= 4 && hour <= 20;
-  }).map(slot => numeric(slot.wave_height_m));
-  const maxWave = Math.max(1, ...heights.filter(Number.isFinite));
-  const maxWind = Math.max(6, ...winds.filter(Number.isFinite));
-  waves.forEach((v,i)=>{
-    if(!Number.isFinite(v))return;const barW=Math.min(col-6,29);
-    const h=Math.max(v===0?0:2,Math.max(0,v)*usable/maxWave);
-    const past=compactDay===0&&slotDate(slots[i])?.getTime()<Date.now();
-    add("rect",{x:x(i)-barW/2,y:bottom-h,width:barW,height:h,rx:2,fill:i===selected?"#22bddd":"#0b8ca3",opacity:past?".46":".92"});
+  for(let i=0;i<=6;i++){
+    const w=i/2,yt=y(w,WAVE_CAP_M);
+    tick(w.toFixed(1),waveColumn,yt,"#9aeaff",10);
+    tick(String(i*2.5),windColumn,yt,"#ffc08a",10);
+    draw("line",{x1:label,x2:width,y1:yt,y2:yt,stroke:"#8fb5c4",opacity:".23","stroke-dasharray":"3 5"});
+  }
+  wave.forEach((sample,i)=>{
+    if(!sample)return;
+    const {value,label:text}=sample,barW=Math.min(col-6,29),yt=y(value,WAVE_CAP_M);
+    const past=compact&&compactDay===0&&slotDate(slots[i])?.getTime()<Date.now();
+    const fill=value>WAVE_CAP_M?OVER_WAVE_COLOR:i===selected?"#22bddd":"#0b8ca3";
+    const bar=draw("rect",{x:x(i)-barW/2,y:yt,width:barW,height:bottom-yt,rx:2,fill,opacity:value>WAVE_CAP_M?"1":past?".46":".92","data-wave-value":text});
+    add(bar,"title",{},text+"m");
   });
   let run=[];
-  const flush=()=>{if(run.length>1)add("polyline",{points:run.join(" "),fill:"none",stroke:"#f67a3a","stroke-width":3,"stroke-linejoin":"round","stroke-linecap":"round"});run=[];};
-  winds.forEach((v,i)=>{if(!Number.isFinite(v)){flush();return;}run.push(x(i)+","+(bottom-usable*v/maxWind));});flush();
-  if(selected>=0&&Number.isFinite(winds[selected])){
-    const y=bottom-usable*winds[selected]/maxWind;
-    add("circle",{cx:x(selected),cy:y,r:4.5,fill:"#f67a3a",stroke:"#fff","stroke-width":1.5});
-    add("text",{x:x(selected),y:Math.max(38,y-10),"text-anchor":"middle","font-size":11,"font-weight":"bold",fill:"#fcebcf"},fmt(winds[selected])+"m/s");
-  }
+  const flush=()=>{if(run.length>1)draw("polyline",{points:run.join(" "),fill:"none",stroke:"#f67a3a","stroke-width":3,"stroke-linejoin":"round","stroke-linecap":"round", "data-wind-line":""});run=[];};
+  wind.forEach((sample,i)=>{if(!sample){flush();return;}run.push(x(i)+","+y(sample.value,WIND_CAP_MS));});
+  flush();
+  wind.forEach((sample,i)=>{
+    if(i>0&&sample&&wind[i-1]&&sample.value>WIND_CAP_MS&&wind[i-1].value>WIND_CAP_MS)
+      draw("line",{x1:x(i-1),x2:x(i),y1:top,y2:top,stroke:OVER_WIND_COLOR,"stroke-width":3,"stroke-linecap":"round"});
+  });
+  wind.forEach((sample,i)=>{
+    if(!sample)return;
+    const dot=draw("circle",{cx:x(i),cy:y(sample.value,WIND_CAP_MS),r:i===selected?4:2,fill:sample.value>WIND_CAP_MS?OVER_WIND_COLOR:"#f67a3a",stroke:i===selected?"#fff":"none","stroke-width":1.5,"data-wind-value":sample.label});
+    add(dot,"title",{},sample.label+"m/s");
+    if(compact&&i===selected)
+      draw("text",{x:x(i),y:Math.max(38,y(sample.value,WIND_CAP_MS)-10),"text-anchor":"middle","font-size":11,"font-weight":"bold",fill:sample.value>WIND_CAP_MS?OVER_WIND_COLOR:"#fcebcf","pointer-events":"none"},sample.value.toFixed(1)+"m/s");
+  });
 }
 
 function compactSvgAdd(svg,tag,attributes,content){
@@ -258,7 +297,7 @@ function renderCompactExtras(slots,selected){
   const target=dateKey(new Date(Date.now()+compactDay*86400000));
   const tide=Array.isArray(source.tide?.days)?source.tide.days.find(item=>item.date===target):null;
   const hours=slots.map(slot=>{const d=slotDate(slot);return d?Number(getJst(d).hour):-1;});
-  const rain=slots.map(slot=>numeric(slot.precipitation_1h_mm));
+  const rain=slots.map(slot=>chartMeasure(slot.precipitation_1h_mm)?.value??NaN);
   const chance=slots.map(slot=>numeric(slot.precipitation_probability_pct));
   const levels=hours.map(h=>h>=0&&h<=23&&Array.isArray(tide?.hourly_cm)?numeric(tide.hourly_cm[h]):NaN);
   const completeDay=Array.isArray(tide?.hourly_cm)&&tide.hourly_cm.length===24&&tide.hourly_cm.every(v=>Number.isFinite(numeric(v)));
@@ -267,7 +306,7 @@ function renderCompactExtras(slots,selected){
   const lows=Array.isArray(tide?.low)?tide.low:[];
   const events=items=>items.map(e=>e.time+" "+e.height_cm+"cm").join("・");
   tideInfo.textContent=(Number(target.slice(5,7))+"月"+Number(target.slice(8,10))+"日")+"　満潮 "+(events(highs)||"—")+"　干潮 "+(events(lows)||"—")+
-    (!completeDay?"　潮位データ未取得":"");
+    (!completeDay?(levels.some(Number.isFinite)||(Array.isArray(tide?.hourly_cm)&&tide.hourly_cm.some(v=>Number.isFinite(numeric(v))))?"　潮位データ一部欠損":"　潮位データ未取得"):"");
   const numericRain=rain.filter(Number.isFinite);
   const availableRain=numericRain.length===slots.length&&slots.length>0;
   const total=numericRain.reduce((a,b)=>a+b,0);
@@ -322,16 +361,35 @@ function renderCompactExtras(slots,selected){
     compactSvgAdd(svg,"line",{x1:x(i),x2:x(i),y1:42,y2:184,stroke:"#8fb5c4",opacity:".11"});
   }
   const bottom=182,top=45,height=bottom-top;
-  const dayLevels=completeDay?tide.hourly_cm.map(numeric):[];
-  const allTideLevels=dayLevels.concat(highs.map(e=>numeric(e.height_cm)),lows.map(e=>numeric(e.height_cm))).filter(Number.isFinite);
+  const dayLevels=Array.isArray(tide?.hourly_cm)?tide.hourly_cm.map(numeric):[];
+  const allTideLevels=dayLevels.concat(levels,highs.map(e=>numeric(e.height_cm)),lows.map(e=>numeric(e.height_cm))).filter(Number.isFinite);
   const minTide=allTideLevels.length?Math.min(...allTideLevels)-8:0;
   const maxTide=allTideLevels.length?Math.max(...allTideLevels)+8:150;
   const range=Math.max(10,maxTide-minTide);
   const yTide=v=>bottom-(v-minTide)/range*height;
+  let tideWrap=svg.closest("[data-tide-axis-wrap]");
+  if(!tideWrap){
+    const rs=svg.closest("[data-rain-scroll]");
+    tideWrap=document.createElement("div");
+    tideWrap.setAttribute("data-tide-axis-wrap","");
+    tideWrap.style.position="relative";
+    rs.before(tideWrap);tideWrap.appendChild(rs);
+  }
+  let tideAxis=tideWrap.querySelector("[data-fixed-tide-axis]");
+  if(!tideAxis){
+    tideAxis=compactSvgAdd(tideWrap,"svg",{"data-fixed-tide-axis":"","aria-hidden":"true",preserveAspectRatio:"none"});
+    Object.assign(tideAxis.style,{position:"absolute",top:"0",left:"0",pointerEvents:"none",zIndex:"2",display:"block"});
+  }
+  tideAxis.replaceChildren();
+  tideAxis.setAttribute("viewBox","0 0 "+label+" 200");
+  tideAxis.style.width=label+"px";
+  tideAxis.style.height=(svg.getBoundingClientRect().height||200)+"px";
+  compactSvgAdd(tideAxis,"rect",{width:label,height:200,fill:"#082331"});
+  compactSvgAdd(tideAxis,"text",{x:label-4,y:top-12,"text-anchor":"end","font-size":"9",fill:"#89b7c6"},"cm");
   for(let i=0;i<3;i++){
     const value=minTide+range*i/2,y=yTide(value);
     compactSvgAdd(svg,"line",{x1:label,x2:width,y1:y,y2:y,stroke:"#8fb5c4",opacity:".18","stroke-dasharray":"3 5"});
-    compactSvgAdd(svg,"text",{x:label-4,y:y+3,"text-anchor":"end","font-size":"9",fill:"#89b7c6"},Math.round(value));
+    compactSvgAdd(tideAxis,"text",{x:label-4,y:y+3,"text-anchor":"end","font-size":"9",fill:"#89b7c6"},Math.round(value));
   }
   const hasTide=levels.every(Number.isFinite)&&levels.length>0;
   if(hasTide){
@@ -347,6 +405,17 @@ function renderCompactExtras(slots,selected){
     const bw=Math.min(col-10,28);
     compactSvgAdd(svg,"rect",{x:x(i)-bw/2,y:bottom-bh,width:bw,height:bh,rx:2,fill:"#479be4",opacity:".86"});
   });
+  if(!hasTide){
+    // Draw only known contiguous samples; never bridge a missing hour.
+    let run=[];
+    const flush=()=>{
+      if(run.length>1)compactSvgAdd(svg,"polyline",{points:run.map(i=>x(i)+","+yTide(levels[i])).join(" "),fill:"none",stroke:"#53d0df","stroke-width":3,"stroke-linejoin":"round","stroke-linecap":"round","data-tide-partial":""});
+      else if(run.length===1)compactSvgAdd(svg,"circle",{cx:x(run[0]),cy:yTide(levels[run[0]]),r:2.5,fill:"#53d0df","data-tide-partial":""});
+      run=[];
+    };
+    levels.forEach((v,i)=>{if(Number.isFinite(v))run.push(i);else flush();});
+    flush();
+  }
   if(hasTide){
     const points=levels.map((v,i)=>[x(i),yTide(v)]);
     const now=new Date(),jstNow=getJst(now);
@@ -405,25 +474,26 @@ function renderCompactExtras(slots,selected){
     compactSvgAdd(svg,"text",{x:tx+29,y:21,"text-anchor":"middle","font-size":"11","font-weight":"700",fill:"#062a37"},tideText);
     compactSvgAdd(svg,"rect",{x:tx+62,y:5,width:62,height:24,rx:5,fill:"#77b8f3"});
     compactSvgAdd(svg,"text",{x:tx+93,y:21,"text-anchor":"middle","font-size":"11","font-weight":"700",fill:"#062a37"},rainText);
-    if(hasTide)compactSvgAdd(svg,"circle",{cx:x(selected),cy:yTide(levels[selected]),r:4.3,fill:"#36d0e5",stroke:"#fff","stroke-width":1.6});
+    if(Number.isFinite(levels[selected]))compactSvgAdd(svg,"circle",{cx:x(selected),cy:yTide(levels[selected]),r:4.3,fill:"#36d0e5",stroke:"#fff","stroke-width":1.6});
   }
 }
 
 // Three views share precisely the same hour/column origin: wave, table, and rain.
 const rainScroll=compactTest?root.querySelector("[data-rain-scroll]"):null;
-let compactSyncInFlight=false;
+let compactSyncTarget=0;
+const compactScrollable=el=>el&&el.clientWidth>0&&el.getClientRects().length>0&&el.scrollWidth-el.clientWidth>.5;
 function syncCompactScroll(requested){
   if(!compactTest)return;
-  const views=[scroll,chartScroll,rainScroll].filter(Boolean);
+  const views=[scroll,chartScroll,rainScroll].filter(compactScrollable);
+  if(!views.length)return;
   const maximum=Math.min(...views.map(el=>Math.max(0,el.scrollWidth-el.clientWidth)));
   const safe=Math.max(0,Math.min(Number(requested)||0,maximum));
-  compactSyncInFlight=true;
+  compactSyncTarget=safe;
   for(const el of views)if(Math.abs(el.scrollLeft-safe)>.5)el.scrollLeft=safe;
-  requestAnimationFrame(()=>{compactSyncInFlight=false;});
 }
 if(compactTest){
   for(const el of [scroll,chartScroll,rainScroll].filter(Boolean)){
-    el.addEventListener("scroll",()=>{if(!compactSyncInFlight)syncCompactScroll(el.scrollLeft);},{passive:true});
+    el.addEventListener("scroll",()=>{if(compactScrollable(el)&&Math.abs(el.scrollLeft-compactSyncTarget)>.5)syncCompactScroll(el.scrollLeft);},{passive:true});
     el.addEventListener("keydown",event=>{
       if(event.target!==el||!["ArrowLeft","ArrowRight","Home","End"].includes(event.key)||event.altKey||event.ctrlKey||event.metaKey)return;
       const slots=compactSlots();if(!slots.length)return;event.preventDefault();
@@ -446,6 +516,7 @@ if(compactTest){
     if(index>=0&&index<compactSlots().length){compactSelected=index;renderGrid();}
   });
   chart.addEventListener("click",event=>{
+    if(event.clientX<chartScroll.getBoundingClientRect().left+getLabelWidth())return;
     const left=event.clientX-chart.getBoundingClientRect().left;
     const index=Math.floor((left-getLabelWidth())/getColWidth());
     if(index>=0&&index<compactSlots().length){compactSelected=index;renderGrid();}
@@ -462,17 +533,7 @@ function renderGrid(){
   requestAnimationFrame(()=>{if(nowIndex>=0){const col=parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--col"))||96;scroll.scrollLeft=Math.max(0,(nowIndex-1)*col)}});
   renderChart(slots);state.textContent=connectionLabel();
 }
-function renderChart(slots){
-  const ns="http://www.w3.org/2000/svg";chart.replaceChildren();
-  const waves=slots.map(s=>numeric(s.wave_height_m??s.model_wave_height_m??s.wave?.height_m)),winds=slots.map(s=>numeric(s.wind_speed_ms??s.wind?.speed_ms));
-  const hasWave=waves.some(Number.isFinite),hasWind=winds.some(Number.isFinite);chartEmpty.hidden=hasWave||hasWind;if(!hasWave&&!hasWind)return;
-  const col=getColWidth(),label=getLabelWidth(),slotCount=Math.max(slots.length,1),width=Math.max(label+slotCount*col,(chartScroll?.clientWidth||scroll?.clientWidth||320)),height=240,top=22,bottom=32,usable=height-top-bottom;
-  chart.setAttribute("viewBox",`0 0 ${width} ${height}`);chart.setAttribute("width",String(width));chart.setAttribute("height",String(height));if(chartInner)chartInner.style.width=`${width}px`;
-  const xAt=i=>label+i*col+col/2,maxWave=Math.max(1,...waves.filter(Number.isFinite)),maxWind=Math.max(6,...winds.filter(Number.isFinite));
-  for(let i=0;i<slotCount;i++){const x=xAt(i),guide=document.createElementNS(ns,"line");guide.setAttribute("x1",String(x));guide.setAttribute("x2",String(x));guide.setAttribute("y1",String(top));guide.setAttribute("y2",String(top+usable));guide.setAttribute("stroke","rgba(255,255,255,.08)");guide.setAttribute("stroke-width","1");chart.appendChild(guide)}
-  if(hasWind)winds.forEach((v,i)=>{if(!Number.isFinite(v))return;const rect=document.createElementNS(ns,"rect"),barW=Math.min(28,Math.max(10,col*.28)),x=xAt(i)-barW/2,y=top+usable*(1-v/maxWind);rect.setAttribute("x",String(x));rect.setAttribute("y",String(y));rect.setAttribute("width",String(barW));rect.setAttribute("height",String(usable*v/maxWind));rect.setAttribute("rx","2");rect.setAttribute("fill","#2d7281");rect.setAttribute("opacity",".75");chart.appendChild(rect)});
-  if(hasWave){const points=waves.map((v,i)=>Number.isFinite(v)?`${xAt(i)},${top+usable*(1-v/maxWave)}`:null).filter(Boolean);if(points.length>1){const poly=document.createElementNS(ns,"polyline");poly.setAttribute("points",points.join(" "));poly.setAttribute("fill","none");poly.setAttribute("stroke","#f45d43");poly.setAttribute("stroke-width","4");poly.setAttribute("vector-effect","non-scaling-stroke");chart.appendChild(poly)}waves.forEach((v,i)=>{if(!Number.isFinite(v))return;const dot=document.createElementNS(ns,"circle");dot.setAttribute("cx",String(xAt(i)));dot.setAttribute("cy",String(top+usable*(1-v/maxWave)));dot.setAttribute("r","3.5");dot.setAttribute("fill","#f45d43");chart.appendChild(dot)})}
-}
+function renderChart(slots){renderFixedWaveWind(slots,-1,false);}
 function renderObservation(){
   const list=Array.isArray(source.verified_observations)?[...source.verified_observations].sort((a,b)=>String(b.observed_at||"").localeCompare(String(a.observed_at||""))):[];
   if(!observationBox||!list.length){if(observationBox)observationBox.hidden=true;return}
@@ -539,8 +600,7 @@ selectMode();
 state.textContent="読み込み中";
 loadSource().then(data=>{
   source=window.KANTO_FORECAST_DATA||data||{};
-  if(waveLabel)waveLabel.textContent=`${source.wave_metric_label||"モデル波高"}(m)`;
-  if(notice&&source.model_notice)notice.textContent=source.model_notice;
+  if(waveLabel)waveLabel.textContent="波高(m)";
   renderObservation();
   const spotName=document.querySelector("[data-spot-name]");if(spotName&&source.spot?.name)spotName.textContent=source.spot.name;
   panel.setAttribute("aria-busy","false");
@@ -548,8 +608,7 @@ loadSource().then(data=>{
   function applySource(next){
     if(!next||typeof next!=="object"||source===next)return;
     source=next;
-    if(waveLabel)waveLabel.textContent=`${source.wave_metric_label||"モデル波高"}(m)`;
-    if(notice&&source.model_notice)notice.textContent=source.model_notice;
+    if(waveLabel)waveLabel.textContent="波高(m)";
     compactPreserveScroll=true;
     try{renderObservation();renderGrid();renderDaily();}finally{compactPreserveScroll=false;}
   }
