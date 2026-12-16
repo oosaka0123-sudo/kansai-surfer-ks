@@ -98,6 +98,7 @@ function addCell(fragment,className,html,current=false,ariaCurrent=false){
   if(ariaCurrent)div.setAttribute("aria-current","time");fragment.appendChild(div);
 }
 function connectionLabel(){
+  if(source.forecast_status)return source.forecast_status;
   if(source.pending_sources?.length)return"予報取得中（取得済みデータを表示）";
   if(source.status==="model_plus_verified_observation")return"モデル＋検証済み実波";
   if(source.status==="model_only")return"モデル予報";
@@ -218,21 +219,6 @@ function renderFixedWaveWind(slots,selected,compact){
   const y=(v,cap)=>bottom-usable*Math.min(v/cap,1);
   const draw=(tag,attrs,content)=>add(chart,tag,attrs,content);
 
-  const legend=root.querySelector(".forecast-legend");
-  if(legend&&!legend.querySelector("[data-wave-over-legend]")){
-    const badge=document.createElement("span"),swatch=document.createElement("i");
-    badge.setAttribute("data-wave-over-legend","");
-    badge.style.whiteSpace="nowrap";
-    swatch.style.background=OVER_WAVE_COLOR;
-    swatch.setAttribute("aria-hidden","true");
-    badge.append(swatch,document.createTextNode("3m超過"));
-    legend.insertBefore(badge,legend.querySelector("[data-state]"));
-    legend.style.flexWrap="wrap";
-    const windBadge=document.createElement("span"),windSwatch=document.createElement("i");
-    windBadge.style.whiteSpace="nowrap";windSwatch.style.background=OVER_WIND_COLOR;
-    windSwatch.setAttribute("aria-hidden","true");windBadge.append(windSwatch,document.createTextNode("15m/s超過"));
-    legend.insertBefore(windBadge,legend.querySelector("[data-state]"));
-  }
   const wrap=chartScroll.parentElement;
   let axis=wrap.querySelector("[data-fixed-wave-wind-axis]");
   if(!axis){
