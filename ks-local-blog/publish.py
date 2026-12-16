@@ -106,7 +106,7 @@ def changed(files: dict[str, bytes], fetch=public) -> list[str]:
         if fetch(path, allow_missing=True) != files[path]:
             out.append(path)
     # The list and the index go last, after the pages they point to.
-    tail = ["local-blog/posts.json", "local-blog/index.html"]
+    tail = ["local-blog/sitemap.xml", "local-blog/posts.json", "local-blog/index.html"]
     return [p for p in out if p not in tail] + [p for p in tail if p in out]
 
 
