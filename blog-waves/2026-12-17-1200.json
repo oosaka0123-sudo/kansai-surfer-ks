@@ -2,7 +2,7 @@
  "schema": "ks-daily-waves-v1",
  "date": "2026-12-17",
  "rank_time": "12:00",
- "generated_at": "2026-12-17T10:47:58+09:00",
+ "generated_at": "2026-12-17T12:11:46+09:00",
  "basis": "サイトの地点別予報データ（Open-Meteo）と既存のKS評価ロジック。サイズは波高からの目安で実測ではない。",
  "complete": true,
  "spots": [
@@ -10,7 +10,7 @@
    "key": "ikumi",
    "spot": "生見",
    "source": "https://kansai.rss7.net/data/spot_ikumi.json",
-   "updated_at": "2026-12-17 10:05:09",
+   "updated_at": "2026-12-17 12:05:09",
    "main": {
     "time": "2026-12-17T12:00:00+09:00",
     "wave_height_m": 1.68,
@@ -74,7 +74,7 @@
    "key": "irago",
    "spot": "伊良湖",
    "source": "https://kansai.rss7.net/data/spot_irago.json",
-   "updated_at": "2026-12-17 10:05:14",
+   "updated_at": "2026-12-17 12:05:14",
    "main": {
     "time": "2026-12-17T12:00:00+09:00",
     "wave_height_m": 1.48,
@@ -138,7 +138,7 @@
    "key": "isonoura",
    "spot": "磯ノ浦",
    "source": "https://kansai.rss7.net/data/spot_isonoura.json",
-   "updated_at": "2026-12-17 10:05:04",
+   "updated_at": "2026-12-17 12:05:04",
    "main": {
     "time": "2026-12-17T12:00:00+09:00",
     "wave_height_m": 0.7,
@@ -202,7 +202,7 @@
    "key": "shizunami",
    "spot": "静波",
    "source": "https://kansai.rss7.net/data/spot_shizunami.json",
-   "updated_at": "2026-12-17 10:05:16",
+   "updated_at": "2026-12-17 12:05:16",
    "main": {
     "time": "2026-12-17T12:00:00+09:00",
     "wave_height_m": 0.84,
@@ -266,7 +266,7 @@
    "key": "komatsu",
    "spot": "小松海岸",
    "source": "https://kansai.rss7.net/data/spot_komatsu.json",
-   "updated_at": "2026-12-17 10:05:11",
+   "updated_at": "2026-12-17 12:05:11",
    "main": {
     "time": "2026-12-17T12:00:00+09:00",
     "wave_height_m": 0.72,
@@ -330,7 +330,7 @@
    "key": "kounohama",
    "spot": "国府の浜",
    "source": "https://kansai.rss7.net/data/spot_kounohama.json",
-   "updated_at": "2026-12-17 10:05:06",
+   "updated_at": "2026-12-17 12:05:06",
    "main": {
     "time": "2026-12-17T12:00:00+09:00",
     "wave_height_m": 1.64,
@@ -394,7 +394,7 @@
    "key": "hamadutu",
    "spot": "浜詰",
    "source": "https://kansai.rss7.net/data/spot_hamadutu.json",
-   "updated_at": "2026-12-17 10:05:19",
+   "updated_at": "2026-12-17 12:05:19",
    "main": {
     "time": "2026-12-17T12:00:00+09:00",
     "wave_height_m": 0.58,
@@ -458,7 +458,7 @@
    "key": "takahama",
    "spot": "高浜",
    "source": "https://kansai.rss7.net/data/spot_takahama.json",
-   "updated_at": "2026-12-17 10:05:22",
+   "updated_at": "2026-12-17 12:05:21",
    "main": {
     "time": "2026-12-17T12:00:00+09:00",
     "wave_height_m": 0.52,
@@ -522,7 +522,7 @@
    "key": "hakuto",
    "spot": "白兎",
    "source": "https://kansai.rss7.net/data/spot_hakuto.json",
-   "updated_at": "2026-12-17 10:05:24",
+   "updated_at": "2026-12-17 12:05:24",
    "main": {
     "time": "2026-12-17T12:00:00+09:00",
     "wave_height_m": 0.98,
