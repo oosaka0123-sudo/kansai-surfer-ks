@@ -87,7 +87,11 @@ def repo_files() -> list[pathlib.Path]:
     names = subprocess.run(
         ["git", "ls-files", "*.html", "*.php"], cwd=root, check=True, capture_output=True, text=True
     ).stdout.split()
-    return [root / n for n in names if not n.startswith(("prototype/", "blog-posts", "line-preview/"))]
+    # Shimane pages and rider/common.php are guarded by their own CI (scope
+    # check / pinned blob), so their committed copies stay as they are; the
+    # production workflow still adds the link to the live files.
+    skip = ("prototype/", "blog-posts", "line-preview/", "shimane", "rider/")
+    return [root / n for n in names if not n.startswith(skip)]
 
 
 def patch_repo() -> list[str]:
