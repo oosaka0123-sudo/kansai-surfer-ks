@@ -220,7 +220,7 @@ def test_build_gate_and_output():
     for path, raw in after.items():
         if path.endswith(".html"):
             text = raw.decode()
-            ok(text.count('content="noindex,follow"') == 1, "generated pages stay out of search for now: " + path)
+            ok(text.count('content="index,follow"') == 1 and "noindex" not in text, "generated pages are search-visible: " + path)
             ok(text.count('data-ks-local-blog-link') == 1 and text.count('data-ks-local-blog-legal') == 1, "menu and footer link: " + path)
             # The site's shared shell: header, mobile menu and footer from rider/common.php, and the site colours.
             ok(head in text and foot in text, "the production shared header and footer are on the page: " + path)
@@ -241,6 +241,26 @@ def test_build_gate_and_output():
     blocked = dict(CFG, blocked_slugs=[p["slug"]])
     out = lb.build({p["_id"]: p}, blocked, {}, now=dt.datetime.fromisoformat("2026-12-13T12:00:00+09:00"), log=lambda m: None)
     ok(f'local-blog/{p["_id"]}/index.html' not in out, "blocked slugs are not built")
+
+
+def test_search_sitemap():
+    import xml.etree.ElementTree as ET
+    old, new, later = sample("2026-12-11", "older-post"), sample("2026-12-12"), sample("2026-12-13", "tomorrow-post")
+    files = build([old, new, later], "2026-12-12T12:00:00+09:00")
+    raw = files["local-blog/sitemap.xml"]
+    ns = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
+    locs = [u.findtext(ns + "loc") for u in ET.fromstring(raw).findall(ns + "url")]
+    site = "https://kansai.rss7.net/local-blog/"
+    ok(locs == [site, site + new["_id"] + "/", site + old["_id"] + "/"], "sitemap lists the list page and shown posts, newest first: " + repr(locs))
+    ok(later["_id"] not in raw.decode(), "a post that is not shown yet stays out of the sitemap")
+    publish.safe_path("local-blog/sitemap.xml")
+    try:
+        publish.safe_path("sitemap.xml")
+        ok(False, "the site-wide sitemap must stay out of the local blog's write scope")
+    except publish.Stop:
+        pass
+    order = publish.changed(files, fetch=lambda path, allow_missing=False: None)
+    ok(order[-3:] == ["local-blog/sitemap.xml", "local-blog/posts.json", "local-blog/index.html"], "sitemap, posts.json and the list page go last")
 
 
 def test_escaping():
