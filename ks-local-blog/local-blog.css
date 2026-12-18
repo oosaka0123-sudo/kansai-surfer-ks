@@ -48,7 +48,8 @@ body.klb-body{background:var(--ink,#0b1d2a);color:var(--cream,#f2ead9);font-fami
 .klb-block h2{margin:0 0 .35rem;font-size:1.15rem}
 .klb-block-lead{margin:0 0 .85rem;font-size:.85rem;color:var(--teal-pale,#88b1b6);line-height:1.7}
 .klb-block-list:empty{display:none}
-.klb-block .klb-more{margin-top:1rem}
+.klb-block-links{display:flex;flex-wrap:wrap;gap:.6rem;margin:1rem 0 0}
+.klb-block .klb-more{margin-top:0}
 @media (max-width:40rem){.klb-list{grid-template-columns:1fr}.klb-facts div{grid-template-columns:5.5rem 1fr}}
 .klb-share{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem;margin:1.5rem 0}
 .klb-share button{display:inline-flex;align-items:center;gap:.5rem;min-height:44px;padding:0 1rem;border:1px solid var(--line,rgba(136,177,182,.25));border-radius:.625rem;background:var(--ink-deep,#061220);color:var(--cream,#f2ead9);font:inherit;cursor:pointer}
