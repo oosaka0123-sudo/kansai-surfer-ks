@@ -719,16 +719,21 @@ def build(posts: dict[str, dict], cfg: dict, images: dict[str, bytes], now: dt.d
 
 
 def card_block(cfg: dict, area_key: str, version: str) -> str:
-    """The block placed just before the footer of spot and guide pages."""
+    """「関連記事」: the block placed just before the footer of spot and guide pages.
+    local-blog.js fills it from posts.json on every view (same area first, then the same region tag,
+    then the newest posts), so new posts show up without touching the page again."""
     area = cfg["areas"].get(area_key) if area_key else None
-    region = cfg["regions"][area["region"]] if area else ""
+    label = area["region"] if area else ""
+    region = cfg["regions"][label] if area else ""
+    more = (f'<a class="klb-more" href="/local-blog/?region={E(region)}">#{E(label)}の記事をもっと見る →</a>'
+            if region else "")
     return ('<!--ks-local-blog-cards--><section class="klb-block" data-klb-cards'
             f' data-area="{E(area_key)}" data-region="{E(region)}" aria-labelledby="klb-block-title">'
             f'<link rel="stylesheet" href="/local-blog/local-blog.css?v={version}">'
-            '<h2 id="klb-block-title">関西の地域ブログ</h2>'
-            '<p class="klb-block-lead">海の近くのイベント・グルメ・季節の話題を毎日お届けします。</p>'
+            '<h2 id="klb-block-title">関連記事</h2>'
+            '<p class="klb-block-lead">関西の地域ブログから、この海の近くのイベント・グルメ・季節の話題を新しい順にお届けします。</p>'
             '<ul class="klb-list klb-block-list" data-klb-cards-list></ul>'
-            '<a class="klb-more" href="/local-blog/">地域ブログをもっと見る →</a>'
+            '<p class="klb-block-links">' + more + '<a class="klb-more" href="/local-blog/">地域ブログの一覧へ →</a></p>'
             f'<script src="/local-blog/local-blog.js?v={version}" defer></script>'
             "</section><!--/ks-local-blog-cards-->")
 

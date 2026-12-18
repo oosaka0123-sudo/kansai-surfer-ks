@@ -1,0 +1,137 @@
+name: Add 関連記事 (local blog) block to spot and guide pages (production)
+
+# PRs: tests, plus 500px-wide screenshots of patched pages (artifact) to check the look on phones.
+# Manual dispatch on main: puts the 「関連記事」 block just before the footer of every
+# production spot page (/キー.html) and guide page (/キー_guide.html). The block is filled
+# by /local-blog/local-blog.js from posts.json, so new posts appear without another run.
+# Run again after local-blog.css/js change to refresh the version in the block.
+# Originals are kept as an artifact and restored if verification fails.
+on:
+  pull_request:
+    paths:
+      - ks-local-blog/**
+      - .github/workflows/add-local-blog-related.yml
+  workflow_dispatch: {}
+permissions:
+  contents: read
+concurrency:
+  group: ks-footer-production
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test the 関連記事 block
+        run: |
+          python3 -E ks-local-blog/related_block.py test
+          python3 -E ks-local-blog/test_local_blog.py
+          node --check ks-local-blog/local-blog.js
+      - name: Screenshots at phone width
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          S="$RUNNER_TEMP/site"; mkdir -p "$S" "$RUNNER_TEMP/shots"
+          git fetch --depth=1 origin kansai-local-blog
+          mkdir -p "$RUNNER_TEMP/content" && git --work-tree="$RUNNER_TEMP/content" checkout origin/kansai-local-blog -- content
+          python3 -E ks-local-blog/localblog.py build "$S" --dir="$RUNNER_TEMP/content/content/local-blog/posts" --images="$RUNNER_TEMP/content/content/local-blog/images"
+          cp -r hokuriku "$S/" && cp ./*.html "$S/"
+          curl -fsS https://kansai.rss7.net/nami_common.css -o "$S/nami_common.css" || true
+          (cd "$S" && python3 -m http.server 8765 >/dev/null 2>&1 &) ; sleep 2
+          for p in hokuriku-mikuni-itsuki hakuto_guide isonoura; do
+            google-chrome --headless=new --no-sandbox --disable-gpu --hide-scrollbars --virtual-time-budget=8000 \
+              --window-size=500,12000 --screenshot="$RUNNER_TEMP/shots/$p.png" "http://127.0.0.1:8765/$p.html" || true
+          done
+          ls -la "$RUNNER_TEMP/shots"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request'
+        with:
+          name: related-block-shots-${{ github.run_id }}
+          path: ${{ runner.temp }}/shots
+          retention-days: 7
+  deploy:
+    needs: test
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      FTP_HOST: ftp.lolipop.jp
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y lftp
+      - name: Download production spot and guide pages and add the 関連記事 block
+        shell: bash
+        env:
+          FTP_USERNAME: ${{ secrets.KS_NAMI_FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          set +x
+          test -n "$FTP_USERNAME" && test -n "$FTP_PASSWORD"
+          W="$RUNNER_TEMP/local-blog-related"; O="$W/orig"; P="$W/patched"; B="$W/backup"
+          mkdir -p "$O" "$P" "$B"
+          lftp <<LFTP_EOF
+          set cmd:fail-exit true
+          set ftp:ssl-force true
+          set ftp:ssl-protect-data true
+          set ftp:passive-mode true
+          open -u "$FTP_USERNAME","$FTP_PASSWORD" "$FTP_HOST"
+          mirror --verbose=0 --parallel=8 --no-recursion --include-glob '*.html' /kansai "$O"
+          bye
+          LFTP_EOF
+          python3 -E ks-local-blog/related_block.py tree "$O" "$P"
+          while IFS= read -r rel; do
+            mkdir -p "$(dirname "$B/$rel")"; cp -p "$O/$rel" "$B/$rel"
+                      done < "$P/_changed.txt"
+      - name: Keep original pages
+        uses: actions/upload-artifact@v4
+        with:
+          name: local-blog-related-before-${{ github.run_id }}
+          path: ${{ runner.temp }}/local-blog-related/backup
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Upload and verify exact files
+        shell: bash
+        env:
+          FTP_USERNAME: ${{ secrets.KS_NAMI_FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          set +x
+          W="$RUNNER_TEMP/local-blog-related"; P="$W/patched"; B="$W/backup"; V="$W/verify"
+          mkdir -p "$V"
+          [ -s "$P/_changed.txt" ] || { echo RELATED_BLOCK_ALREADY_PRESENT; exit 0; }
+          rollback(){
+            echo "::warning::Restoring originals after failed verification."
+            lftp -u "$FTP_USERNAME","$FTP_PASSWORD" "$FTP_HOST" -e "set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ftp:passive-mode true; mirror -R --verbose=0 --parallel=8 --no-recursion --include-glob '*.html' \"$B\" /kansai; bye" || true
+          }
+          trap rollback ERR
+          lftp <<LFTP_EOF
+          set cmd:fail-exit true
+          set ftp:ssl-force true
+          set ftp:ssl-protect-data true
+          set ftp:passive-mode true
+          open -u "$FTP_USERNAME","$FTP_PASSWORD" "$FTP_HOST"
+          mirror -R --verbose=0 --parallel=8 --no-recursion --include-glob '*.html' --exclude-glob '_changed.txt' "$P" /kansai
+          bye
+          LFTP_EOF
+          { echo 'set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ftp:passive-mode true;'
+            echo "open -u \"$FTP_USERNAME\",\"$FTP_PASSWORD\" \"$FTP_HOST\""
+            while IFS= read -r rel; do mkdir -p "$(dirname "$V/$rel")"; echo "get \"/kansai/$rel\" -o \"$V/$rel\""; done < "$P/_changed.txt"
+            echo bye; } | lftp
+          while IFS= read -r rel; do cmp -s "$P/$rel" "$V/$rel"; done < "$P/_changed.txt"
+          for rel in isonoura.html hokuriku-mikuni-itsuki.html hakuto_guide.html; do
+            grep -qxF "$rel" "$P/_changed.txt" || continue
+            u="${rel%index.html}"
+            curl --fail --silent --show-error --location -H 'Cache-Control: no-cache' "https://kansai.rss7.net/$u?v=$GITHUB_RUN_ID" -o "$W/page.html"
+            grep -q 'data-ks-local-blog-related' "$W/page.html"
+            grep -q 'data-ks-local-blog-legal' "$W/page.html"
+          done
+          trap - ERR
+          echo "RELATED_BLOCK_OK files=$(wc -l < "$P/_changed.txt")"
