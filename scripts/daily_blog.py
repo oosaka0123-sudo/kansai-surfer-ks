@@ -295,7 +295,7 @@ def post_path(day: str, version: str) -> str:
     return f"{BASE_PATH}{day}/" + ("" if version == "claude" else f"{version}/")
 
 
-def render_post(post: dict, version: str, other: dict | None, has_image: bool = False) -> str:
+def render_post(post: dict, version: str, other: dict | None, has_image: bool = False, image_day: str | None = None) -> str:
     day = dt.date.fromisoformat(post["date"])
     updated = dt.datetime.fromisoformat(post["updated_at"]).astimezone(dt.timezone(dt.timedelta(hours=9)))
     meta = f"{jp_date(day)}｜{html.escape(post['place'])}｜{VERSIONS[version]}"
@@ -305,7 +305,7 @@ def render_post(post: dict, version: str, other: dict | None, has_image: bool = 
     if other:
         links.insert(0, f"<a href=\"{post_path(post['date'], other['version'])}\">同じ日の{VERSIONS[other['version']]}を読む</a>")
     links.append(f"<a href=\"{SITE}/\">トップページ</a>")
-    image_src = f"{BASE_PATH}{post['date']}/{hero_img.IMAGE_NAME}" if has_image else None
+    image_src = f"{BASE_PATH}{image_day or post['date']}/{hero_img.IMAGE_NAME}" if has_image else None
     hero = hero_img.hero_html(post["date"], post["title"], image_src)
     inner = (
         f"<p class=\"eyebrow\">KANSAI SURF DIARY</p><p class=\"meta\">{meta}</p><h1>{html.escape(post['title'])}</h1>"
@@ -419,6 +419,17 @@ def build_index(posts_dir: pathlib.Path, gpt_dir: pathlib.Path, pages: pathlib.P
     return sum(len(v) for v in days.values())
 
 
+def diary_image_day(day: str, available: set[str]) -> str | None:
+    """Keep original photos and rotate older images after the last original."""
+    if day in available:
+        return day
+    pool = sorted(d for d in available if d < day)
+    if not pool:
+        return None
+    offset = (dt.date.fromisoformat(day) - dt.date.fromisoformat(pool[-1])).days
+    return pool[(offset - 1) % len(pool)]
+
+
 def build(posts_dir: pathlib.Path, gpt_dir: pathlib.Path, out: pathlib.Path,
           images_dir: pathlib.Path | None = None, image_dates: set[str] | None = None) -> list[str]:
     """images_dir holds new DATE/hero.jpg (and DATE/hero-attempt.txt) files to publish;
@@ -455,7 +466,8 @@ def build(posts_dir: pathlib.Path, gpt_dir: pathlib.Path, out: pathlib.Path,
             rel = post_path(day, version)[len(BASE_PATH):] + "index.html"
             target = out / rel
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(render_post(post, version, other, day in with_image), encoding="utf-8")
+            photo = diary_image_day(day, with_image)
+            target.write_text(render_post(post, version, other, bool(photo), photo), encoding="utf-8")
             written.append(rel)
     (out / "index.html").write_text(render_index(days), encoding="utf-8")
     written.append("index.html")
