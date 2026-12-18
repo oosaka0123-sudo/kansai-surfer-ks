@@ -1,0 +1,117 @@
+name: Add 地域ブログ link to menu and footer (production)
+
+# PRs: run the patch self test only (no FTP).
+# Manual dispatch on main: adds 「地域ブログ」 (/local-blog/) right after the
+# 「ブログ」 link in the mobile menu and footer of every production page
+# (including /line/index.html, the canonical footer used by "Unify production
+# footer from LINE page", so a later unify run keeps the link). /blog/, /daily/
+# and /local-blog/ are left alone. Pages that already have it are not touched.
+# Originals are kept as an artifact and restored if verification fails.
+on:
+  pull_request:
+    paths:
+      - scripts/local_blog_nav_link.py
+      - .github/workflows/add-local-blog-nav-link.yml
+  workflow_dispatch: {}
+permissions:
+  contents: read
+concurrency:
+  group: ks-footer-production
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test the 地域ブログ link patch
+        run: |
+          python3 -m py_compile scripts/local_blog_nav_link.py
+          python3 scripts/local_blog_nav_link.py test
+          python3 scripts/footer_nakama_link.py test
+  deploy:
+    needs: test
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      FTP_HOST: ftp.lolipop.jp
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y lftp
+      - name: Download production pages and build menu/footer patch
+        shell: bash
+        env:
+          FTP_USERNAME: ${{ secrets.KS_NAMI_FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          set +x
+          test -n "$FTP_USERNAME" && test -n "$FTP_PASSWORD"
+          W="$RUNNER_TEMP/local-blog-link"; O="$W/orig"; P="$W/patched"; B="$W/backup"
+          mkdir -p "$O/line" "$P" "$B"
+          lftp <<LFTP_EOF
+          set cmd:fail-exit true
+          set ftp:ssl-force true
+          set ftp:ssl-protect-data true
+          set ftp:passive-mode true
+          open -u "$FTP_USERNAME","$FTP_PASSWORD" "$FTP_HOST"
+          mirror --verbose=0 --parallel=8 --include-glob '*.html' --include-glob '*.php' --exclude-glob 'admin/**' --exclude-glob 'data/**' --exclude-glob 'uploads/**' --exclude-glob 'line-bot/**' --exclude-glob 'line/**' --exclude-glob 'blog/**' --exclude-glob 'daily/**' --exclude-glob 'local-blog/**' --exclude-glob 'img/**' --exclude-glob 'secret/**' /kansai "$O"
+          get /kansai/line/index.html -o "$O/line/index.html"
+          bye
+          LFTP_EOF
+          python3 scripts/local_blog_nav_link.py tree "$O" "$P"
+          while IFS= read -r rel; do
+            mkdir -p "$(dirname "$B/$rel")"; cp -p "$O/$rel" "$B/$rel"
+            case "$rel" in *.php) php -l "$P/$rel" >/dev/null;; esac
+          done < "$P/_changed.txt"
+      - name: Keep original pages
+        uses: actions/upload-artifact@v4
+        with:
+          name: local-blog-link-before-${{ github.run_id }}
+          path: ${{ runner.temp }}/local-blog-link/backup
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Upload and verify exact files
+        shell: bash
+        env:
+          FTP_USERNAME: ${{ secrets.KS_NAMI_FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          set +x
+          W="$RUNNER_TEMP/local-blog-link"; P="$W/patched"; B="$W/backup"; V="$W/verify"
+          mkdir -p "$V"
+          [ -s "$P/_changed.txt" ] || { echo LOCAL_BLOG_LINK_ALREADY_PRESENT; exit 0; }
+          rollback(){
+            echo "::warning::Restoring originals after failed verification."
+            lftp -u "$FTP_USERNAME","$FTP_PASSWORD" "$FTP_HOST" -e "set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ftp:passive-mode true; mirror -R --verbose=0 --parallel=8 --include-glob '*.html' --include-glob '*.php' \"$B\" /kansai; bye" || true
+          }
+          trap rollback ERR
+          lftp <<LFTP_EOF
+          set cmd:fail-exit true
+          set ftp:ssl-force true
+          set ftp:ssl-protect-data true
+          set ftp:passive-mode true
+          open -u "$FTP_USERNAME","$FTP_PASSWORD" "$FTP_HOST"
+          mirror -R --verbose=0 --parallel=8 --include-glob '*.html' --include-glob '*.php' --exclude-glob '_changed.txt' "$P" /kansai
+          bye
+          LFTP_EOF
+          { echo 'set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ftp:passive-mode true;'
+            echo "open -u \"$FTP_USERNAME\",\"$FTP_PASSWORD\" \"$FTP_HOST\""
+            while IFS= read -r rel; do mkdir -p "$(dirname "$V/$rel")"; echo "get \"/kansai/$rel\" -o \"$V/$rel\""; done < "$P/_changed.txt"
+            echo bye; } | lftp
+          while IFS= read -r rel; do cmp -s "$P/$rel" "$V/$rel"; done < "$P/_changed.txt"
+          for rel in index.html line/index.html isonoura.html hokuriku-mikuni-itsuki.html; do
+            grep -qxF "$rel" "$P/_changed.txt" || continue
+            u="${rel%index.html}"
+            curl --fail --silent --show-error --location -H 'Cache-Control: no-cache' "https://kansai.rss7.net/$u?v=$GITHUB_RUN_ID" -o "$W/page.html"
+            grep -q 'data-ks-local-blog-link' "$W/page.html"
+            grep -q 'data-ks-local-blog-legal' "$W/page.html"
+          done
+          trap - ERR
+          echo "LOCAL_BLOG_LINK_OK files=$(wc -l < "$P/_changed.txt")"
