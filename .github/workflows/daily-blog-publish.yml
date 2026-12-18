@@ -7,17 +7,7 @@ name: Publish Kansai daily blog (Claude / GPT)
 # builds static pages and uploads them to /kansai/daily/ (Claude version at
 # /daily/YYYY-MM-DD/, GPT version at /daily/YYYY-MM-DD/gpt/, both listed side by
 # side on /daily/). No Claude API, no Haiku and no search API is called here.
-# Header image: at most ONE Gemini image (gemini-2.5-flash-image, about 6 yen)
-# per day, for today's Claude post, shared by both versions of the day. The
-# attempt marker DATE/hero-attempt.txt is uploaded BEFORE the call, so later
-# runs that day never call Gemini again, even after a failure. With no
-# GEMINI_API_KEY, or on any failure, the page uses an inline SVG instead.
-# Files are only added or replaced under /kansai/daily/; nothing is deleted.
-# /daily/index.json (the shared diary index read by the blog list and the spot
-# pages through /daily/ks-daily-links.js) is built in its own step and uploaded
-# last, only after every article URL has been verified: it goes up under a
-# temporary name, is read back, and only then replaces index.json. Any index
-# problem leaves the previous index.json in place and never stops the articles.
+# Reuse existing diary photos. No image API calls.
 
 on:
   # GitHub runs scheduled jobs here only a few times a day, so the main trigger
@@ -138,13 +128,12 @@ jobs:
           echo "::error::lftp could not be installed after three attempts; no files were deployed."
           exit 1
 
-      - name: Header image (at most one Gemini image per day)
+      - name: List existing diary images
         if: steps.build.outputs.upload == 'true'
         shell: bash
         env:
           FTP_USERNAME: ${{ secrets.KS_NAMI_FTP_USER }}
           FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           set -euo pipefail
           set +x
@@ -155,7 +144,7 @@ jobs:
           mkdir -p "$IMG"
           : > "$RUNNER_TEMP/image-dates.txt"
           TODAY=$(TZ=Asia/Tokyo date +%F)
-          # The server listing is the once-a-day record and says which days
+          # The server listing says which days
           # already have hero.jpg. If it cannot be read, articles are still
           # published: each day's hero.jpg is checked over HTTPS instead and no
           # image is generated this run. A day whose image cannot be confirmed
@@ -187,44 +176,8 @@ jobs:
             done
             exit 0
           fi
-          plan=$(python3 scripts/daily_blog_image.py plan --listing "$RUNNER_TEMP/remote-listing.txt" \
-            --posts-dir article-inputs/blog-posts --today "$TODAY" --dates-out "$RUNNER_TEMP/image-dates.txt")
-          echo "$plan"
-          if [[ "$plan" != "GENERATE=yes" ]]; then exit 0; fi
-          if [[ -z "$GEMINI_API_KEY" ]]; then
-            echo "::notice::GEMINI_API_KEY is not set; today's post uses the SVG image."
-            exit 0
-          fi
-          if ! python3 -m pip install --quiet --disable-pip-version-check 'pillow>=10,<13'; then
-            echo "::warning::Pillow could not be installed; today's post uses the SVG image."
-            exit 0
-          fi
-          mkdir -p "$IMG/$TODAY"
-          echo "attempted $(TZ=Asia/Tokyo date -Iseconds)" > "$IMG/$TODAY/hero-attempt.txt"
-          # Record the attempt on the server first: a failed upload means no call.
-          if ! lftp <<LFTP_EOF
-          set cmd:fail-exit true
-          set ftp:ssl-force true
-          set ftp:ssl-protect-data true
-          set ftp:passive-mode true
-          open -u "$FTP_USERNAME","$FTP_PASSWORD" "$FTP_HOST"
-          # Lolipop answers 550 when the folder already exists; only this line may fail.
-          set cmd:fail-exit false
-          mkdir -p "$REMOTE_DIR/$TODAY"
-          set cmd:fail-exit true
-          put "$IMG/$TODAY/hero-attempt.txt" -o "$REMOTE_DIR/$TODAY/hero-attempt.txt"
-          bye
-          LFTP_EOF
-          then
-            echo "::warning::Could not record the attempt; Gemini is not called."
-            exit 0
-          fi
-          if python3 scripts/daily_blog_image.py generate \
-              --post "article-inputs/blog-posts/$TODAY.md" --out "$IMG/$TODAY/hero.jpg"; then
-            echo "::notice::Gemini header image made for $TODAY."
-          else
-            echo "::warning::Gemini image failed for $TODAY; the SVG image is used (no retry today)."
-          fi
+          python3 scripts/daily_blog_image.py plan --listing "$RUNNER_TEMP/remote-listing.txt" \
+            --posts-dir article-inputs/blog-posts --today "$TODAY" --dates-out "$RUNNER_TEMP/image-dates.txt" > /dev/null
 
       - name: Build pages
         if: steps.build.outputs.upload == 'true'

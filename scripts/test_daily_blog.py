@@ -13,6 +13,16 @@ FIX = pathlib.Path(__file__).resolve().parent / "fixtures" / "daily-blog"
 GOOD = (FIX / "claude" / "2026-12-11.md").read_text(encoding="utf-8")
 
 
+class DiaryPhotoTest(unittest.TestCase):
+    def test_rotation(self):
+        pool = {"2026-12-09", "2026-12-10"}
+        self.assertIsNone(db.diary_image_day("2026-12-08", pool))
+        self.assertEqual(db.diary_image_day("2026-12-10", pool), "2026-12-10")
+        self.assertEqual(db.diary_image_day("2026-12-11", pool), "2026-12-09")
+        self.assertEqual(db.diary_image_day("2026-12-12", pool), "2026-12-10")
+        self.assertIsNone(db.diary_image_day("2026-12-11", set()))
+
+
 def problems(text, name="2026-12-11.md"):
     return db.validate(db.parse(text, name), name)
 
