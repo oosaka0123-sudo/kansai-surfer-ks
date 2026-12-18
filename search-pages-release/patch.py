@@ -70,8 +70,7 @@ def transform_robots(raw):
     """Add the two sitemap lines right after the site-wide one; refuse anything unexpected."""
     text = raw.decode('utf-8')
     nl = '\r\n' if '\r\n' in text else '\n'
-    lines = text.split(nl)
-    check(text.endswith(nl) and lines[-1] == '', 'robots.txt must end with a newline')
+    lines = text.split(nl)  # the live file has no final newline; either form is kept as it is
     check(lines.count(MAIN_LINE) == 1, 'robots.txt site sitemap line changed')
     check(not any(l.strip().lower().startswith('disallow:') and l.split(':', 1)[1].strip() for l in lines), 'robots.txt has a Disallow rule')
     others = [l for l in lines if l.lower().startswith('sitemap:') and l != MAIN_LINE]
@@ -110,4 +109,6 @@ def already_done(live):
         return False
     text = live[ROBOTS].decode('utf-8', 'replace')
     nl = '\r\n' if '\r\n' in text else '\n'
-    return nl.join((MAIN_LINE,) + NEW_LINES) + nl in text
+    lines = text.split(nl)
+    at = lines.index(MAIN_LINE) if MAIN_LINE in lines else -1
+    return at >= 0 and tuple(lines[at + 1:at + 1 + len(NEW_LINES)]) == NEW_LINES

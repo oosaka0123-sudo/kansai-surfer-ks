@@ -67,7 +67,10 @@ def main():
     refuses(lambda: patch.transform({**live(), patch.SITEMAP: b'<urlset/>'}), 'another file at sitemap-pages.xml')
     refuses(lambda: patch.transform({**live(), patch.ROBOTS: b'User-agent: *\nDisallow: /\nSitemap: https://kansai.rss7.net/sitemap.xml\n'}), 'Disallow rule')
     refuses(lambda: patch.transform({**live(), patch.ROBOTS: b'User-agent: *\nAllow: /\n'}), 'missing site sitemap line')
-    refuses(lambda: patch.transform({**live(), patch.ROBOTS: LIVE_ROBOTS.rstrip(b'\n')}), 'no final newline')
+    bare = LIVE_ROBOTS.rstrip(b'\n')  # production has no final newline
+    ok(patch.transform({**live(), patch.ROBOTS: bare})[patch.ROBOTS] == bare + b'\nSitemap: https://kansai.rss7.net/sitemap-pages.xml'
+       b'\nSitemap: https://kansai.rss7.net/local-blog/sitemap.xml', 'robots.txt without a final newline keeps that form')
+    ok(patch.already_done({**out, patch.ROBOTS: patch.transform({**live(), patch.ROBOTS: bare})[patch.ROBOTS]}), 'done is recognised without a final newline')
     refuses(lambda: patch.transform({patch.ROBOTS: LIVE_ROBOTS, patch.SITEMAP: None}), 'wrong scope')
     refuses(lambda: patch.transform({**live(), patch.SHIMANE[1]: SHIMANE_PAGE.replace(patch.LABEL, b'')}), 'a page without the label')
     refuses(lambda: patch.transform({**live(), patch.SHIMANE[2]: SHIMANE_PAGE.replace(b'</p>', b'</p>' + SHIMANE_PAGE)}), 'a page with the label twice')
