@@ -167,8 +167,8 @@ jobs:
             grep -qxF "$rel" "$P/_changed.txt" || continue
             u="${rel%index.html}"
             curl --fail --silent --show-error --location -H 'Cache-Control: no-cache' "https://kansai.rss7.net/$u?v=$GITHUB_RUN_ID" -o "$W/page.html"
-            grep -q 'data-ks-local-blog-related' "$W/page.html"
-            grep -q 'data-ks-local-blog-legal' "$W/page.html"
+            grep -qF '<!--ks-local-blog-cards-->' "$W/page.html"
+            grep -qF 'data-klb-cards' "$W/page.html"
           done
           trap - ERR
           echo "RELATED_BLOCK_OK files=$(wc -l < "$P/_changed.txt")"
