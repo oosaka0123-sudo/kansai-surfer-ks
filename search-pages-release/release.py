@@ -24,7 +24,8 @@ def public(path, allow_missing=False):
             header = r.headers.get('X-Robots-Tag') or ''
             raw = r.read(2 * 1024 * 1024 + 1)
     except HTTPError as exc:
-        if allow_missing and exc.code == 404:
+        # This server answers a missing file with 404 or 500. Missing is confirmed over FTPS before any write.
+        if allow_missing and exc.code in (404, 500):
             return None, ''
         raise RuntimeError(f'HTTP {exc.code}: {path}') from None
     check(len(raw) < 2 * 1024 * 1024, 'Unexpected file size: ' + path)
