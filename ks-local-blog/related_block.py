@@ -104,6 +104,9 @@ def self_test() -> None:
         assert spot in areas, f"{spot}: no area"
     assert page_area("hokuriku-mikuni-itsuki.html", areas) == "mikuni"
     assert page_area("hakuto_guide.html", areas) == "hakuto"
+    # Shimane pages get the block in production (tree), not in the repo.
+    for spot in ("koura", "kumura", "hane", "senjo", "otsuka"):
+        assert page_area(f"shimane-{spot}.html", areas) == "shimane"
     assert page_area("index.html", areas) is None and page_area("blog/x.html", areas) is None
     block = localblog.card_block(cfg, "mikuni", ver)
     assert 'data-area="mikuni"' in block and 'data-region="hokuriku"' in block

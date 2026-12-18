@@ -39,7 +39,9 @@ jobs:
           git fetch --depth=1 origin kansai-local-blog
           mkdir -p "$RUNNER_TEMP/content" && git --work-tree="$RUNNER_TEMP/content" checkout origin/kansai-local-blog -- content
           python3 -E ks-local-blog/localblog.py build "$S" --dir="$RUNNER_TEMP/content/content/local-blog/posts" --images="$RUNNER_TEMP/content/content/local-blog/images"
-          cp -r hokuriku "$S/" && cp ./*.html "$S/"
+          cp -r hokuriku shimane "$S/" && cp ./*.html "$S/"
+          # Shimane pages are kept out of the repo patch (their own scope check), so patch the copies like production.
+          python3 -E ks-local-blog/related_block.py tree "$S" "$S"
           curl -fsS https://kansai.rss7.net/nami_common.css -o "$S/nami_common.css" || true
           (cd "$S" && python3 -m http.server 8765 >/dev/null 2>&1 &) ; sleep 2
           (cd "$RUNNER_TEMP" && npm init -y >/dev/null && npm install --silent puppeteer-core@23)
@@ -47,7 +49,7 @@ jobs:
           const puppeteer = require(process.env.RUNNER_TEMP + "/node_modules/puppeteer-core");
           (async () => {
             const b = await puppeteer.launch({executablePath: "/usr/bin/google-chrome", args: ["--no-sandbox"]});
-            for (const p of ["hokuriku-mikuni-itsuki", "hakuto_guide", "isonoura"]) {
+            for (const p of ["hokuriku-mikuni-itsuki", "hakuto_guide", "isonoura", "shimane-koura"]) {
               const pg = await b.newPage();
               pg.on("console", m => { if (m.type() === "error") console.log(p, "console:", m.text()); });
               await pg.setViewport({width: 500, height: 900, deviceScaleFactor: 1, isMobile: true, hasTouch: true});
@@ -161,7 +163,7 @@ jobs:
             while IFS= read -r rel; do mkdir -p "$(dirname "$V/$rel")"; echo "get \"/kansai/$rel\" -o \"$V/$rel\""; done < "$P/_changed.txt"
             echo bye; } | lftp
           while IFS= read -r rel; do cmp -s "$P/$rel" "$V/$rel"; done < "$P/_changed.txt"
-          for rel in isonoura.html hokuriku-mikuni-itsuki.html hakuto_guide.html; do
+          for rel in isonoura.html hokuriku-mikuni-itsuki.html hakuto_guide.html shimane-koura.html shimane-otsuka.html; do
             grep -qxF "$rel" "$P/_changed.txt" || continue
             u="${rel%index.html}"
             curl --fail --silent --show-error --location -H 'Cache-Control: no-cache' "https://kansai.rss7.net/$u?v=$GITHUB_RUN_ID" -o "$W/page.html"
