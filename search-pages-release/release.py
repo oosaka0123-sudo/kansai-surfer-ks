@@ -26,7 +26,7 @@ def public(path, allow_missing=False):
     except HTTPError as exc:
         if allow_missing and exc.code == 404:
             return None, ''
-        raise
+        raise RuntimeError(f'HTTP {exc.code}: {path}') from None
     check(len(raw) < 2 * 1024 * 1024, 'Unexpected file size: ' + path)
     return raw, header
 
