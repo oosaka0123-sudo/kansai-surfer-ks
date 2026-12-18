@@ -130,6 +130,10 @@ def self_test() -> None:
         want = localblog.card_block(cfg, page_area(f.name, areas), ver)
         assert text.count(want) == 1, f"{f.name}: 関連記事 block missing or stale"
         assert text.index(want) < FOOTER_RX.search(text).start(), f"{f.name}: block not before the footer"
+    # The production check greps for markers that the block really carries.
+    wf = (HERE.parent / ".github/workflows/add-local-blog-related.yml").read_text(encoding="utf-8")
+    marks = re.findall(r"grep -qF '([^']+)' \"\$W/page.html\"", wf)
+    assert marks and all(m in block for m in marks), f"production check markers not in block: {marks}"
     print("PASS: 関連記事 block placement, refresh, idempotence and repo pages")
 
 
