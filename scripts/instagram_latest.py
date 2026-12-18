@@ -84,7 +84,32 @@ def api_get(token,version):
         require(isinstance(out,dict) and "error" not in out,"Instagram API returned an error")
         return out
     return get
+def check_refresh(token,out):
+    """Validate a refresh_access_token answer without ever exposing the token."""
+    require(isinstance(out,dict) and isinstance(out.get("access_token"),str) and out["access_token"],"Malformed token refresh answer")
+    life=out.get("expires_in")
+    require(isinstance(life,int) and not isinstance(life,bool) and life>86400,"Token refresh did not extend lifetime")
+    require(out["access_token"]==token,"Instagram returned a different token; generate a new token and register it as KS_INSTAGRAM_ACCESS_TOKEN")
+    return life//86400
+def refresh_token(token):
+    """Extend a long-lived Instagram Login token (valid 60 days from refresh)."""
+    require(token,"Instagram access token missing")
+    req=Request("https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token",headers={"Authorization":"Bearer "+token,"Accept":"application/json"})
+    try:
+        with build_opener(NoRedirect).open(req,timeout=15) as res:
+            raw=res.read(100_001)
+        require(len(raw)<=100_000,"Oversize API response")
+        out=json.loads(raw)
+    except Failure:
+        raise
+    except Exception:
+        raise Failure("Instagram token refresh failed; token may be expired or younger than 24 hours") from None
+    return check_refresh(token,out)
 def main():
+    if sys.argv[1:]==["--refresh-token"]:
+        days=refresh_token(os.getenv("KS_INSTAGRAM_ACCESS_TOKEN"))
+        print("Token lifetime extended; valid for about %d days."%days)
+        return
     require(len(sys.argv)==2,"Usage: instagram_latest.py OUTPUT_JSON")
     result=collect(api_get(os.getenv("KS_INSTAGRAM_ACCESS_TOKEN"),os.getenv("KS_INSTAGRAM_API_VERSION")),lambda:dt.datetime.now(dt.timezone.utc))
     p=Path(sys.argv[1]);p.parent.mkdir(parents=True,exist_ok=True)
