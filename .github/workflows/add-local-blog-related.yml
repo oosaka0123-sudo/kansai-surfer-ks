@@ -44,9 +44,21 @@ jobs:
           (cd "$S" && python3 -m http.server 8765 >/dev/null 2>&1 &) ; sleep 2
           for p in hokuriku-mikuni-itsuki hakuto_guide isonoura; do
             google-chrome --headless=new --no-sandbox --disable-gpu --hide-scrollbars --virtual-time-budget=8000 \
-              --window-size=500,12000 --screenshot="$RUNNER_TEMP/shots/$p.png" "http://127.0.0.1:8765/$p.html" || true
+              --window-size=500,1400 --screenshot="$RUNNER_TEMP/shots/$p.png" "http://127.0.0.1:8765/$p.html#klb-block-title" || true
           done
           ls -la "$RUNNER_TEMP/shots"
+          # Small JPEGs in the log too, so the look can be checked where artifacts cannot be downloaded.
+          python3 -m pip install --quiet pillow
+          python3 - "$RUNNER_TEMP/shots" <<'PY'
+          import base64, io, pathlib, sys
+          from PIL import Image
+          for f in sorted(pathlib.Path(sys.argv[1]).glob("*.png")):
+              buf = io.BytesIO()
+              Image.open(f).convert("RGB").save(buf, "JPEG", quality=55)
+              print(f"SHOT-BEGIN {f.stem}")
+              print(base64.b64encode(buf.getvalue()).decode())
+              print(f"SHOT-END {f.stem}")
+          PY
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'pull_request'
         with:
