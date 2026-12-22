@@ -1,0 +1,148 @@
+name: Publish Kansai evening wave forecast (15:00 JST)
+
+# 夕刊「明日の波予想」記事1本だけを /kansai/blog/posts/<slug>.php と
+# /kansai/blog/articles.json へ安全に公開する専用ワークフロー。
+# トップHTML・他記事・波予報ロジック・採点・グラフ・他サイトには一切触れない。
+# 毎日 15:00 JST (06:00 UTC) に当日分があれば公開、手動起動 (workflow_dispatch) にも対応。
+
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+    inputs:
+      slug:
+        description: '公開するスラッグ（空欄なら本日JST分 YYYY-MM-DD-wave-forecast-YYYYMMDD）'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kansai-evening-forecast-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+      FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+      SITE: https://kansai.rss7.net
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Resolve target evening forecast article
+        id: target
+        shell: bash
+        env:
+          INPUT_SLUG: ${{ github.event.inputs.slug }}
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/publish_evening_forecast.py
+          python3 -m unittest scripts/test_publish_evening_forecast.py
+          if [ -n "$INPUT_SLUG" ]; then
+            SLUG="$INPUT_SLUG"
+          else
+            SLUG="$(python3 scripts/publish_evening_forecast.py default-slug)"
+          fi
+          if [[ ! "$SLUG" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}-wave-forecast-[0-9]{8}$ ]]; then
+            echo "::error::Invalid evening forecast slug: $SLUG"
+            exit 1
+          fi
+          ARTICLE="blog-evening/${SLUG}.json"
+          echo "slug=$SLUG" >> "$GITHUB_OUTPUT"
+          echo "article=$ARTICLE" >> "$GITHUB_OUTPUT"
+          if [ ! -f "$ARTICLE" ]; then
+            echo "::notice::No staged evening forecast found at $ARTICLE; skipping without touching production."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          python3 scripts/publish_evening_forecast.py validate --article "$ARTICLE"
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - name: Backup articles.json and build single post
+        if: steps.target.outputs.ready == 'true'
+        shell: bash
+        env:
+          SLUG: ${{ steps.target.outputs.slug }}
+          ARTICLE: ${{ steps.target.outputs.article }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y lftp
+          W="$RUNNER_TEMP/ks-evening-forecast"
+          echo "W=$W" >> "$GITHUB_ENV"
+          mkdir -p "$W"/{before,after,verify}
+          test -n "$FTP_USER" && test -n "$FTP_PASS"
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          echo "::add-mask::$encoded"
+          opts='set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;'
+          ftp() { { printf '%s\n' "$opts" "open --env-password ftp://$encoded@ftp.lolipop.jp"; cat; echo bye; } | lftp; }
+
+          printf 'get /kansai/blog/articles.json -o "%s/before/articles.json"\n' "$W" | ftp
+          curl -4 -fsSL --retry 2 "$SITE/blog/articles.json?evening-pre=$GITHUB_RUN_ID" -o "$W/http-articles.json"
+          cmp "$W/before/articles.json" "$W/http-articles.json"
+
+          THUMB=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["thumb"])' "$ARTICLE")
+          thumb_code=$(curl -4 -sS -o /dev/null -w '%{http_code}' -I "$SITE/blog/$THUMB")
+          test "$thumb_code" = "200" || { echo "::error::Existing thumbnail not reachable ($thumb_code): $SITE/blog/$THUMB"; exit 1; }
+
+          python3 scripts/publish_evening_forecast.py build \
+            --article "$ARTICLE" \
+            --articles-in "$W/before/articles.json" \
+            --post-out "$W/after/${SLUG}.php" \
+            --articles-out "$W/after/articles.json"
+
+      - uses: actions/upload-artifact@v4
+        if: steps.target.outputs.ready == 'true'
+        with:
+          name: ks-evening-articles-before-${{ steps.target.outputs.slug }}
+          path: ${{ runner.temp }}/ks-evening-forecast/before/articles.json
+          retention-days: 14
+
+      - name: Publish single article and articles.json with rollback
+        if: steps.target.outputs.ready == 'true'
+        shell: bash
+        env:
+          SLUG: ${{ steps.target.outputs.slug }}
+          ARTICLE: ${{ steps.target.outputs.article }}
+        run: |
+          set -euo pipefail
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          echo "::add-mask::$encoded"
+          opts='set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;'
+          ftp() { { printf '%s\n' "$opts" "open --env-password ftp://$encoded@ftp.lolipop.jp"; cat; echo bye; } | lftp; }
+
+          # Re-verify articles.json did not change between prepare and publish (TOCTOU guard)
+          printf 'get /kansai/blog/articles.json -o "%s/verify/articles.json"\n' "$W" | ftp
+          cmp "$W/before/articles.json" "$W/verify/articles.json"
+
+          rollback() {
+            trap - ERR
+            printf 'put "%s/before/articles.json" -o /kansai/blog/articles.json\n' "$W" | ftp || true
+            curl -4 -fsSL --retry 2 "$SITE/blog/articles.json?evening-rollback=$GITHUB_RUN_ID" -o "$W/http-rollback.json" || true
+          }
+          trap rollback ERR
+
+          # 1. Upload only the single post .php and verify over HTTPS
+          printf 'put "%s/after/%s.php" -o "/kansai/blog/posts/%s.php"\n' "$W" "$SLUG" "$SLUG" | ftp
+          curl -4 -fsSL --retry 3 "$SITE/blog/posts/${SLUG}.php?evening-verify=$GITHUB_RUN_ID" -o "$W/http-post.html"
+          cmp "$W/after/${SLUG}.php" "$W/http-post.html"
+
+          # 2. Upload updated articles.json and verify lossless merge + live blog index
+          printf 'put "%s/after/articles.json" -o /kansai/blog/articles.json\n' "$W" | ftp
+          curl -4 -fsSL --retry 3 "$SITE/blog/articles.json?evening-verify=$GITHUB_RUN_ID" -o "$W/http-articles-after.json"
+          cmp "$W/after/articles.json" "$W/http-articles-after.json"
+
+          curl -4 -fsSL --retry 3 "$SITE/blog/index.php?evening-verify=$GITHUB_RUN_ID" -o "$W/http-blog-index.html"
+          grep -q "posts/${SLUG}.php" "$W/http-blog-index.html"
+
+          trap - ERR
+          echo "VERIFIED: published $SITE/blog/posts/${SLUG}.php and updated /kansai/blog/articles.json only"
