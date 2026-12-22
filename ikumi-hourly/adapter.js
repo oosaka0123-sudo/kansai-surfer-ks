@@ -39,6 +39,8 @@
       const mi=mIndex.get(key), wi=wIndex.get(key), pi=pIndex.get(key);
       const dir=take(weather,"wind_direction_10m",wi), code=take(weather,"weather_code",wi);
       const modelWave=take(marine,"wave_height",mi);
+      const rainVal=take(precipitation,"precipitation",pi);
+      const probVal=take(precipitation,"precipitation_probability",pi);
       // Open-Meteo times are explicitly JST; do not interpret them as UTC.
       return {
         time:key+":00+09:00",
@@ -48,8 +50,8 @@
         wind_direction_label:direction(dir),
         weather_label:weatherLabel(code),
         temperature_c:take(weather,"temperature_2m",wi),
-        precipitation_1h_mm:take(precipitation,"precipitation",pi),
-        precipitation_probability_pct:take(precipitation,"precipitation_probability",pi)
+        precipitation_1h_mm:rainVal!==null&&rainVal>=0&&rainVal<=500?rainVal:null,
+        precipitation_probability_pct:probVal!==null&&probVal>=0&&probVal<=100?probVal:null
       };
     });
     return {
@@ -70,20 +72,33 @@
       return await res.json();
     } finally {clearTimeout(id);}
   }
+  const rainFallbackURL = () => "./rain.php?hourly_rain=" + Date.now();
+  function validateRain(json) {
+    const raw = json?.hourly;
+    if(!Array.isArray(raw?.time)||!Array.isArray(raw?.precipitation)||!Array.isArray(raw?.precipitation_probability))
+      throw new Error("Rain data missing hourly arrays");
+    if(raw.time.length!==raw.precipitation.length||raw.time.length!==raw.precipitation_probability.length)
+      throw new Error("Rain data array length mismatch");
+    // Accept values only when source matches intended model location (nearest grid may differ).
+    const lat=nullNum(json.latitude),lng=nullNum(json.longitude);
+    if(lat===null||lng===null||Math.abs(lat-forecastCoords.latitude)>0.2||Math.abs(lng-forecastCoords.longitude)>0.2)
+      throw new Error("Rain model returned unexpected geographic region");
+    if(!usable(json,"precipitation")&&!usable(json,"precipitation_probability"))
+      throw new Error("Rain data has no usable values in 3-day JST window");
+    return json;
+  }
   async function rainData() {
     const params = new URLSearchParams({
       latitude:String(forecastCoords.latitude),longitude:String(forecastCoords.longitude),
       hourly:"precipitation,precipitation_probability",
       timezone:"Asia/Tokyo",forecast_days:"4"
     });
-    const json = await fetchJSON("https://api.open-meteo.com/v1/forecast?"+params.toString());
-    const raw = json?.hourly;
-    if(!Array.isArray(raw?.time))throw new Error("Rain data missing time axis");
-    // Accept values only when source matches intended model location (nearest grid may differ).
-    const lat=nullNum(json.latitude),lng=nullNum(json.longitude);
-    if(lat===null||lng===null||Math.abs(lat-forecastCoords.latitude)>0.2||Math.abs(lng-forecastCoords.longitude)>0.2)
-      throw new Error("Rain model returned unexpected geographic region");
-    return json;
+    try {
+      return validateRain(await fetchJSON("https://api.open-meteo.com/v1/forecast?"+params.toString(),8000));
+    } catch (directError) {
+      console.warn("Direct Open-Meteo rain unavailable; trying same-origin fallback",directError);
+      return validateRain(await fetchJSON(rainFallbackURL(),10000));
+    }
   }
   async function loadKannoura() {
     const years=[...new Set([0,1,2].map(offset=>dateJst(offset).slice(0,4)))];
