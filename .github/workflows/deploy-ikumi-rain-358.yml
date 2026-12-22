@@ -1,0 +1,135 @@
+name: Deploy Ikumi rain fallback #358 only
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: kansai-surfer-production-deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+      FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+      SITE: https://kansai.rss7.net
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Run pre-deploy Ikumi rain checks and prepare backup
+        shell: bash
+        run: |
+          set -euo pipefail
+          php -l ikumi-hourly/rain.php
+          php tests/ikumi-rain-fallback.test.php
+          node --check ikumi-hourly/adapter.js
+          node --test tests/ikumi-rain-fallback.test.cjs tests/ikumi-unify-20261126.test.cjs tests/progressive-hourly-168.test.cjs
+          sudo apt-get update -qq && sudo apt-get install -y lftp
+          W="$RUNNER_TEMP/ikumi-rain-358"
+          echo "W=$W" >> "$GITHUB_ENV"
+          mkdir -p "$W"/{before,after,verify}/ikumi-hourly
+          printf '%s\n' ikumi-hourly/adapter.js ikumi-hourly/index.html ikumi.html > "$W/manifest"
+          test -n "$FTP_USER" && test -n "$FTP_PASS"
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          echo "::add-mask::$encoded"
+          opts='set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;'
+          ftp() { { printf '%s\n' "$opts" "open --env-password ftp://$encoded@ftp.lolipop.jp"; cat; echo bye; } | lftp; }
+          while read -r p; do
+            printf 'get "/kansai/%s" -o "%s/before/%s"\n' "$p" "$W" "$p"
+          done < "$W/manifest" | ftp
+          while read -r p; do
+            curl -4 -fsSL --retry 2 "$SITE/$p?rain-pre=$GITHUB_RUN_ID" -o "$W/http"
+            cmp "$W/before/$p" "$W/http"
+          done < "$W/manifest"
+          git show 391d7aa6063dc1c50b5600ea4fbf1c2e177345b2:ikumi-hourly/adapter.js > "$W/base-adapter.js"
+          cmp "$W/before/ikumi-hourly/adapter.js" "$W/base-adapter.js"
+          cp ikumi-hourly/rain.php "$W/after/ikumi-hourly/rain.php"
+          cp ikumi-hourly/adapter.js "$W/after/ikumi-hourly/adapter.js"
+          python3 - <<'PY'
+          import os, pathlib, re, subprocess
+          w = pathlib.Path(os.environ['RUNNER_TEMP']) / 'ikumi-rain-358'
+          edits = {
+              'ikumi-hourly/index.html': [(b'./adapter.js?v=20261215-resilience', b'./adapter.js?v=20261222-rain', 1)],
+              'ikumi.html': [(b'ikumi-hourly/index.html?v=20261127-1', b'ikumi-hourly/index.html?v=20261222-rain', 2)],
+          }
+          for p, patches in edits.items():
+              before = (w / 'before' / p).read_bytes()
+              after = before
+              for old, new, n in patches:
+                  assert after.count(old) == n, (p, old, after.count(old))
+                  assert pathlib.Path(p).read_bytes().count(new) == n, (p, new)
+                  after = after.replace(old, new)
+              (w / 'after' / p).write_bytes(after)
+          before_ikumi = (w / 'before/ikumi.html').read_text(encoding='utf-8')
+          after_ikumi = (w / 'after/ikumi.html').read_text(encoding='utf-8')
+          for marker in ['ks-scroll-motion-v1', 'data-ks-regional-sites', 'ukibuchi.html']:
+              if marker in before_ikumi:
+                  assert marker in after_ikumi, marker
+          for attrs, js in re.findall(r'<script([^>]*)>(.*?)</script>', after_ikumi, re.S):
+              if 'application/ld+json' not in attrs and 'src=' not in attrs:
+                  subprocess.run(['node', '--check'], input=js.encode(), check=True)
+          PY
+          node --check "$W/after/ikumi-hourly/adapter.js"
+          php -l "$W/after/ikumi-hourly/rain.php"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ikumi-rain-358-before
+          path: ${{ runner.temp }}/ikumi-rain-358/before
+          retention-days: 14
+      - name: Publish Ikumi rain fallback and verify or roll back
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          echo "::add-mask::$encoded"
+          opts='set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;'
+          ftp() { { printf '%s\n' "$opts" "open --env-password ftp://$encoded@ftp.lolipop.jp"; cat; echo bye; } | lftp; }
+          while read -r p; do
+            printf 'get "/kansai/%s" -o "%s/verify/%s"\n' "$p" "$W" "$p"
+          done < "$W/manifest" | ftp
+          while read -r p; do
+            cmp "$W/before/$p" "$W/verify/$p"
+          done < "$W/manifest"
+          rollback() {
+            trap - ERR
+            while read -r p; do
+              printf 'put "%s/before/%s" -o "/kansai/%s"\n' "$W" "$p" "$p"
+            done < "$W/manifest" | ftp
+            printf 'rm -f /kansai/ikumi-hourly/rain.php\n' | ftp || true
+            while read -r p; do
+              curl -4 -fsSL --retry 2 "$SITE/$p?rain-rollback=$GITHUB_RUN_ID" -o "$W/http"
+              cmp "$W/before/$p" "$W/http"
+            done < "$W/manifest"
+          }
+          trap rollback ERR
+          printf 'put "%s/after/ikumi-hourly/rain.php" -o "/kansai/ikumi-hourly/rain.php"\n' "$W" | ftp
+          curl -4 -fsSL --retry 3 "$SITE/ikumi-hourly/rain.php?deploy_verify=$GITHUB_RUN_ID" -o "$W/rain.json"
+          python3 - <<'PY'
+          import json, os, pathlib
+          w = pathlib.Path(os.environ['RUNNER_TEMP']) / 'ikumi-rain-358'
+          d = json.loads((w / 'rain.json').read_text(encoding='utf-8'))
+          assert d.get('spot') == 'ikumi', d.get('spot')
+          assert d.get('timezone') == 'Asia/Tokyo' and d.get('utc_offset_seconds') == 32400
+          assert abs(float(d['latitude']) - 33.5) <= 0.2 and abs(float(d['longitude']) - 134.3) <= 0.2
+          h = d['hourly']
+          assert len(h['time']) >= 72 and len(h['time']) == len(h['precipitation']) == len(h['precipitation_probability'])
+          print('VERIFIED rain.php GET 200:', len(h['time']), 'hours')
+          PY
+          post_code=$(curl -4 -sS -o /dev/null -w '%{http_code}' -X POST "$SITE/ikumi-hourly/rain.php")
+          test "$post_code" = "405"
+          while read -r p; do
+            printf 'put "%s/after/%s" -o "/kansai/%s"\n' "$W" "$p" "$p"
+          done < "$W/manifest" | ftp
+          while read -r p; do
+            curl -4 -fsSL --retry 3 "$SITE/$p?rain-verify=$GITHUB_RUN_ID" -o "$W/http"
+            cmp "$W/after/$p" "$W/http"
+            echo "VERIFIED $p"
+          done < "$W/manifest"
+          trap - ERR
+          echo 'VERIFIED: Ikumi rain fallback #358 published (4 files only)'
