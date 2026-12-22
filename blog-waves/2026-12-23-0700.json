@@ -2,7 +2,7 @@
  "schema": "ks-daily-waves-v1",
  "date": "2026-12-23",
  "rank_time": "07:00",
- "generated_at": "2026-12-23T06:07:19+09:00",
+ "generated_at": "2026-12-23T06:42:52+09:00",
  "basis": "サイトの地点別予報データ（Open-Meteo）と既存のKS評価ロジック。サイズは波高からの目安で実測ではない。",
  "complete": true,
  "spots": [
