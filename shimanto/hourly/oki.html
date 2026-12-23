@@ -25,7 +25,8 @@ body{font-family:"Yu Gothic","Noto Sans JP",sans-serif}
 .forecast-note{padding:0 2px;margin:6px 0;font-size:10px;line-height:1.55}
 @media(max-width:520px){.forecast-shell[data-compact-test] .compact-extras{padding-top:7px}.forecast-shell[data-compact-test] .compact-extra-panel{padding-top:8px}}
 </style>
-<script defer src="./adapter.js?v=20261213-axisrollout"></script>
+<script defer src="../forecast.js?v=20261217"></script>
+<script defer src="./forecast-adapter.js?v=20261217"></script>
 </head>
 <body>
 <section class="forecast-section" aria-labelledby="forecast-title">
@@ -38,10 +39,10 @@ body{font-family:"Yu Gothic","Noto Sans JP",sans-serif}
       <button type="button" data-compact-day="2" aria-pressed="false">明後日</button>
     </nav>
     <div class="forecast-legend" aria-label="グラフ凡例">
-      <span><i class="legend-wave"></i><span data-wave-label>沖合モデル波高・推定(m)</span></span>
+      <span><i class="legend-wave"></i><span data-wave-label>波高(m)</span></span>
       <span><i class="legend-wind"></i>風(m/s)</span>
-      <span class="data-state" data-state>読み込み中</span>
     </div>
+    <div class="data-state" style="white-space:normal" role="status" data-state>読み込み中</div>
     <div class="chart-wrap" aria-label="大岐の浜の沖合モデル波高の推定と風速の推移">
       <div class="chart-scroll" data-chart-scroll tabindex="0" aria-keyshortcuts="ArrowLeft ArrowRight Home End" aria-label="左右矢印キーで時刻選択。波・風グラフ。左右へスクロールできます">
         <div class="chart-inner" data-chart-inner>
