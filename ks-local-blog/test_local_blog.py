@@ -413,6 +413,24 @@ def test_image_rules():
         ok(res.startswith("failed") and len(n) == 1 and not (images / f'{p["_id"]}.webp').exists(), "an unusable 200 answer is never retried")
 
 
+def test_weekly_batch_dates():
+    """Saturday's batch: posts up to 8 days ahead pass, sources checked on Saturday pass, and they stay hidden until their own noon."""
+    real = lb.now_jst
+    try:
+        lb.now_jst = lambda: dt.datetime(2026, 12, 26, 9, 0, tzinfo=lb.JST)  # Saturday
+        ahead = sample(date="2027-01-02", slug="weekly-batch-ahead",
+                       sources=[{"title": "観光案内", "publisher": "観光協会", "url": "https://example.jp/weekly", "checked": "2026-12-26"}])
+        ahead["_id"] = "2027-01-02-weekly-batch-ahead"
+        ok(not lb.validate_post(ahead, CFG), "a source checked 7 days before the post date must pass: " + str(lb.validate_post(ahead, CFG)))
+        ok(not [e for e in lb.validate_new(ahead, {}, CFG) if "dated today" in e], "a post 7 days ahead must pass the date check")
+        far = dict(ahead, date="2027-01-06", slug="weekly-batch-far", _id="2027-01-06-weekly-batch-far")
+        ok([e for e in lb.validate_new(far, {}, CFG) if "dated today" in e], "a post 11 days ahead must be refused")
+        ok(not lb.is_visible(ahead, CFG, dt.datetime(2027, 1, 2, 11, 59, tzinfo=lb.JST)), "a batch post stays hidden before its own noon")
+        ok(lb.is_visible(ahead, CFG, dt.datetime(2027, 1, 2, 12, 0, tzinfo=lb.JST)), "a batch post shows from its own noon")
+    finally:
+        lb.now_jst = real
+
+
 def main():
     for name, fn in list(globals().items()):
         if name.startswith("test_") and callable(fn):
