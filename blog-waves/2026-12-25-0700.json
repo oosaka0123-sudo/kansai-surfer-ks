@@ -1,0 +1,587 @@
+{
+ "schema": "ks-daily-waves-v1",
+ "date": "2026-12-25",
+ "rank_time": "07:00",
+ "generated_at": "2026-12-25T06:42:02+09:00",
+ "basis": "サイトの地点別予報データ（Open-Meteo）と既存のKS評価ロジック。サイズは波高からの目安で実測ではない。",
+ "complete": true,
+ "spots": [
+  {
+   "key": "hamadutu",
+   "spot": "浜詰",
+   "source": "https://kansai.rss7.net/data/spot_hamadutu.json",
+   "updated_at": "2026-12-25 06:05:18",
+   "main": {
+    "time": "2026-12-25T07:00:00+09:00",
+    "wave_height_m": 1.04,
+    "wave_period_s": 6.45,
+    "size": "ハラ〜ムネ",
+    "swell_dir": "北北西",
+    "wind_dir": "南",
+    "wind_speed_ms": 2.7,
+    "wind_kind": "オフショア",
+    "score": 5.8
+   },
+   "hours": {
+    "06:00": {
+     "time": "2026-12-25T06:00:00+09:00",
+     "wave_height_m": 1.06,
+     "wave_period_s": 6.45,
+     "size": "ハラ〜ムネ",
+     "swell_dir": "北北西",
+     "wind_dir": "南南東",
+     "wind_speed_ms": 2.96,
+     "wind_kind": "オフショア",
+     "score": 5.8
+    },
+    "09:00": {
+     "time": "2026-12-25T09:00:00+09:00",
+     "wave_height_m": 1.0,
+     "wave_period_s": 6.45,
+     "size": "ハラ〜ムネ",
+     "swell_dir": "北北西",
+     "wind_dir": "南",
+     "wind_speed_ms": 1.2,
+     "wind_kind": "ほぼ無風",
+     "score": 5.8
+    },
+    "12:00": {
+     "time": "2026-12-25T12:00:00+09:00",
+     "wave_height_m": 0.94,
+     "wave_period_s": 6.45,
+     "size": "コシ〜ハラ",
+     "swell_dir": "北北西",
+     "wind_dir": "南南西",
+     "wind_speed_ms": 3.59,
+     "wind_kind": "オフショア",
+     "score": 4.8
+    },
+    "15:00": {
+     "time": "2026-12-25T15:00:00+09:00",
+     "wave_height_m": 0.98,
+     "wave_period_s": 5.65,
+     "size": "コシ〜ハラ",
+     "swell_dir": "北北西",
+     "wind_dir": "西南西",
+     "wind_speed_ms": 3.7,
+     "wind_kind": "サイド",
+     "score": 3.8
+    }
+   },
+   "rank": 1
+  },
+  {
+   "key": "irago",
+   "spot": "伊良湖",
+   "source": "https://kansai.rss7.net/data/spot_irago.json",
+   "updated_at": "2026-12-25 06:05:13",
+   "main": {
+    "time": "2026-12-25T07:00:00+09:00",
+    "wave_height_m": 0.68,
+    "wave_period_s": 7.35,
+    "size": "モモ〜コシ",
+    "swell_dir": "東南東",
+    "wind_dir": "北北西",
+    "wind_speed_ms": 3.55,
+    "wind_kind": "オフショア",
+    "score": 5.3
+   },
+   "hours": {
+    "06:00": {
+     "time": "2026-12-25T06:00:00+09:00",
+     "wave_height_m": 0.66,
+     "wave_period_s": 7.55,
+     "size": "モモ〜コシ",
+     "swell_dir": "南東",
+     "wind_dir": "北西",
+     "wind_speed_ms": 3.55,
+     "wind_kind": "オフショア",
+     "score": 5.3
+    },
+    "09:00": {
+     "time": "2026-12-25T09:00:00+09:00",
+     "wave_height_m": 0.74,
+     "wave_period_s": 6.9,
+     "size": "モモ〜コシ",
+     "swell_dir": "東南東",
+     "wind_dir": "北",
+     "wind_speed_ms": 2.0,
+     "wind_kind": "オフショア",
+     "score": 4.8
+    },
+    "12:00": {
+     "time": "2026-12-25T12:00:00+09:00",
+     "wave_height_m": 0.74,
+     "wave_period_s": 6.6,
+     "size": "モモ〜コシ",
+     "swell_dir": "東南東",
+     "wind_dir": "北北東",
+     "wind_speed_ms": 3.18,
+     "wind_kind": "オフショア",
+     "score": 4.8
+    },
+    "15:00": {
+     "time": "2026-12-25T15:00:00+09:00",
+     "wave_height_m": 0.76,
+     "wave_period_s": 6.4,
+     "size": "モモ〜コシ",
+     "swell_dir": "東南東",
+     "wind_dir": "北北西",
+     "wind_speed_ms": 5.24,
+     "wind_kind": "オフショア",
+     "score": 4.6
+    }
+   },
+   "rank": 2
+  },
+  {
+   "key": "hakuto",
+   "spot": "白兎",
+   "source": "https://kansai.rss7.net/data/spot_hakuto.json",
+   "updated_at": "2026-12-25 06:05:23",
+   "main": {
+    "time": "2026-12-25T07:00:00+09:00",
+    "wave_height_m": 0.96,
+    "wave_period_s": 6.3,
+    "size": "コシ〜ハラ",
+    "swell_dir": "北北西",
+    "wind_dir": "南",
+    "wind_speed_ms": 2.83,
+    "wind_kind": "オフショア",
+    "score": 4.8
+   },
+   "hours": {
+    "06:00": {
+     "time": "2026-12-25T06:00:00+09:00",
+     "wave_height_m": 0.98,
+     "wave_period_s": 6.25,
+     "size": "コシ〜ハラ",
+     "swell_dir": "北",
+     "wind_dir": "南",
+     "wind_speed_ms": 3.93,
+     "wind_kind": "オフショア",
+     "score": 4.8
+    },
+    "09:00": {
+     "time": "2026-12-25T09:00:00+09:00",
+     "wave_height_m": 0.94,
+     "wave_period_s": 6.35,
+     "size": "コシ〜ハラ",
+     "swell_dir": "北北西",
+     "wind_dir": "南",
+     "wind_speed_ms": 2.5,
+     "wind_kind": "オフショア",
+     "score": 4.8
+    },
+    "12:00": {
+     "time": "2026-12-25T12:00:00+09:00",
+     "wave_height_m": 0.9,
+     "wave_period_s": 6.35,
+     "size": "コシ〜ハラ",
+     "swell_dir": "北",
+     "wind_dir": "西南西",
+     "wind_speed_ms": 2.24,
+     "wind_kind": "サイド",
+     "score": 4.6
+    },
+    "15:00": {
+     "time": "2026-12-25T15:00:00+09:00",
+     "wave_height_m": 1.04,
+     "wave_period_s": 5.1,
+     "size": "ハラ〜ムネ",
+     "swell_dir": "北",
+     "wind_dir": "西",
+     "wind_speed_ms": 11.71,
+     "wind_kind": "サイド",
+     "score": 2.3
+    }
+   },
+   "rank": 3
+  },
+  {
+   "key": "takahama",
+   "spot": "高浜",
+   "source": "https://kansai.rss7.net/data/spot_takahama.json",
+   "updated_at": "2026-12-25 06:05:21",
+   "main": {
+    "time": "2026-12-25T07:00:00+09:00",
+    "wave_height_m": 0.88,
+    "wave_period_s": 6.25,
+    "size": "コシ〜ハラ",
+    "swell_dir": "北北西",
+    "wind_dir": "南南東",
+    "wind_speed_ms": 2.86,
+    "wind_kind": "オフショア",
+    "score": 4.8
+   },
+   "hours": {
+    "06:00": {
+     "time": "2026-12-25T06:00:00+09:00",
+     "wave_height_m": 0.9,
+     "wave_period_s": 6.25,
+     "size": "コシ〜ハラ",
+     "swell_dir": "北北西",
+     "wind_dir": "南南東",
+     "wind_speed_ms": 2.18,
+     "wind_kind": "オフショア",
+     "score": 4.8
+    },
+    "09:00": {
+     "time": "2026-12-25T09:00:00+09:00",
+     "wave_height_m": 0.84,
+     "wave_period_s": 6.3,
+     "size": "コシ〜ハラ",
+     "swell_dir": "北北西",
+     "wind_dir": "南東",
+     "wind_speed_ms": 1.78,
+     "wind_kind": "オフショア",
+     "score": 4.8
+    },
+    "12:00": {
+     "time": "2026-12-25T12:00:00+09:00",
+     "wave_height_m": 0.78,
+     "wave_period_s": 6.35,
+     "size": "モモ〜コシ",
+     "swell_dir": "北北西",
+     "wind_dir": "南",
+     "wind_speed_ms": 1.8,
+     "wind_kind": "オフショア",
+     "score": 4.8
+    },
+    "15:00": {
+     "time": "2026-12-25T15:00:00+09:00",
+     "wave_height_m": 0.72,
+     "wave_period_s": 6.35,
+     "size": "モモ〜コシ",
+     "swell_dir": "北北西",
+     "wind_dir": "南西",
+     "wind_speed_ms": 3.05,
+     "wind_kind": "サイド",
+     "score": 3.8
+    }
+   },
+   "rank": 4
+  },
+  {
+   "key": "kounohama",
+   "spot": "国府の浜",
+   "source": "https://kansai.rss7.net/data/spot_kounohama.json",
+   "updated_at": "2026-12-25 06:05:06",
+   "main": {
+    "time": "2026-12-25T07:00:00+09:00",
+    "wave_height_m": 0.76,
+    "wave_period_s": 8.3,
+    "size": "モモ〜コシ",
+    "swell_dir": "東南東",
+    "wind_dir": "北北西",
+    "wind_speed_ms": 3.42,
+    "wind_kind": "サイド",
+    "score": 4.2
+   },
+   "hours": {
+    "06:00": {
+     "time": "2026-12-25T06:00:00+09:00",
+     "wave_height_m": 0.72,
+     "wave_period_s": 8.65,
+     "size": "モモ〜コシ",
+     "swell_dir": "東南東",
+     "wind_dir": "北北西",
+     "wind_speed_ms": 4.79,
+     "wind_kind": "サイド",
+     "score": 4.2
+    },
+    "09:00": {
+     "time": "2026-12-25T09:00:00+09:00",
+     "wave_height_m": 0.86,
+     "wave_period_s": 7.4,
+     "size": "コシ〜ハラ",
+     "swell_dir": "東",
+     "wind_dir": "北北東",
+     "wind_speed_ms": 3.35,
+     "wind_kind": "サイド",
+     "score": 4.2
+    },
+    "12:00": {
+     "time": "2026-12-25T12:00:00+09:00",
+     "wave_height_m": 0.86,
+     "wave_period_s": 7.3,
+     "size": "コシ〜ハラ",
+     "swell_dir": "東",
+     "wind_dir": "北",
+     "wind_speed_ms": 6.58,
+     "wind_kind": "サイド",
+     "score": 3.2
+    },
+    "15:00": {
+     "time": "2026-12-25T15:00:00+09:00",
+     "wave_height_m": 1.32,
+     "wave_period_s": 6.5,
+     "size": "ムネ〜カタ",
+     "swell_dir": "南",
+     "wind_dir": "北北西",
+     "wind_speed_ms": 9.87,
+     "wind_kind": "サイド",
+     "score": 1.6
+    }
+   },
+   "rank": 5
+  },
+  {
+   "key": "ikumi",
+   "spot": "生見",
+   "source": "https://kansai.rss7.net/data/spot_ikumi.json",
+   "updated_at": "2026-12-25 06:05:08",
+   "main": {
+    "time": "2026-12-25T07:00:00+09:00",
+    "wave_height_m": 0.92,
+    "wave_period_s": 8.8,
+    "size": "コシ〜ハラ",
+    "swell_dir": "東南東",
+    "wind_dir": "北",
+    "wind_speed_ms": 5.61,
+    "wind_kind": "サイド",
+    "score": 4.2
+   },
+   "hours": {
+    "06:00": {
+     "time": "2026-12-25T06:00:00+09:00",
+     "wave_height_m": 0.9,
+     "wave_period_s": 9.15,
+     "size": "コシ〜ハラ",
+     "swell_dir": "東南東",
+     "wind_dir": "北",
+     "wind_speed_ms": 4.8,
+     "wind_kind": "サイド",
+     "score": 4.6
+    },
+    "09:00": {
+     "time": "2026-12-25T09:00:00+09:00",
+     "wave_height_m": 0.98,
+     "wave_period_s": 7.75,
+     "size": "コシ〜ハラ",
+     "swell_dir": "東南東",
+     "wind_dir": "北",
+     "wind_speed_ms": 5.23,
+     "wind_kind": "サイド",
+     "score": 4.2
+    },
+    "12:00": {
+     "time": "2026-12-25T12:00:00+09:00",
+     "wave_height_m": 1.52,
+     "wave_period_s": 6.55,
+     "size": "ムネ〜カタ",
+     "swell_dir": "南",
+     "wind_dir": "北北東",
+     "wind_speed_ms": 6.04,
+     "wind_kind": "サイド",
+     "score": 2.2
+    },
+    "15:00": {
+     "time": "2026-12-25T15:00:00+09:00",
+     "wave_height_m": 1.58,
+     "wave_period_s": 6.7,
+     "size": "ムネ〜カタ",
+     "swell_dir": "南",
+     "wind_dir": "南東",
+     "wind_speed_ms": 3.25,
+     "wind_kind": "オンショア",
+     "score": 1.4
+    }
+   },
+   "rank": 6
+  },
+  {
+   "key": "shizunami",
+   "spot": "静波",
+   "source": "https://kansai.rss7.net/data/spot_shizunami.json",
+   "updated_at": "2026-12-25 06:05:16",
+   "main": {
+    "time": "2026-12-25T07:00:00+09:00",
+    "wave_height_m": 0.56,
+    "wave_period_s": 6.15,
+    "size": "ヒザ〜モモ",
+    "swell_dir": "東南東",
+    "wind_dir": "北北東",
+    "wind_speed_ms": 1.58,
+    "wind_kind": "オフショア",
+    "score": 2.3
+   },
+   "hours": {
+    "06:00": {
+     "time": "2026-12-25T06:00:00+09:00",
+     "wave_height_m": 0.58,
+     "wave_period_s": 6.05,
+     "size": "ヒザ〜モモ",
+     "swell_dir": "東南東",
+     "wind_dir": "北北東",
+     "wind_speed_ms": 2.56,
+     "wind_kind": "オフショア",
+     "score": 2.3
+    },
+    "09:00": {
+     "time": "2026-12-25T09:00:00+09:00",
+     "wave_height_m": 0.52,
+     "wave_period_s": 6.35,
+     "size": "ヒザ〜モモ",
+     "swell_dir": "東南東",
+     "wind_dir": "北北東",
+     "wind_speed_ms": 1.17,
+     "wind_kind": "ほぼ無風",
+     "score": 2.3
+    },
+    "12:00": {
+     "time": "2026-12-25T12:00:00+09:00",
+     "wave_height_m": 0.5,
+     "wave_period_s": 6.2,
+     "size": "ヒザ〜モモ",
+     "swell_dir": "東南東",
+     "wind_dir": "北北東",
+     "wind_speed_ms": 2.02,
+     "wind_kind": "オフショア",
+     "score": 2.3
+    },
+    "15:00": {
+     "time": "2026-12-25T15:00:00+09:00",
+     "wave_height_m": 0.58,
+     "wave_period_s": 5.7,
+     "size": "ヒザ〜モモ",
+     "swell_dir": "南",
+     "wind_dir": "北東",
+     "wind_speed_ms": 2.22,
+     "wind_kind": "オフショア",
+     "score": 3.3
+    }
+   },
+   "rank": 7
+  },
+  {
+   "key": "komatsu",
+   "spot": "小松海岸",
+   "source": "https://kansai.rss7.net/data/spot_komatsu.json",
+   "updated_at": "2026-12-25 06:05:11",
+   "main": {
+    "time": "2026-12-25T07:00:00+09:00",
+    "wave_height_m": 0.28,
+    "wave_period_s": 6.95,
+    "size": "スネ〜ヒザ",
+    "swell_dir": "南東",
+    "wind_dir": "北北東",
+    "wind_speed_ms": 4.49,
+    "wind_kind": "オフショア",
+    "score": 1.1
+   },
+   "hours": {
+    "06:00": {
+     "time": "2026-12-25T06:00:00+09:00",
+     "wave_height_m": 0.26,
+     "wave_period_s": 7.2,
+     "size": "スネ〜ヒザ",
+     "swell_dir": "南東",
+     "wind_dir": "北東",
+     "wind_speed_ms": 4.36,
+     "wind_kind": "オフショア",
+     "score": 1.0
+    },
+    "09:00": {
+     "time": "2026-12-25T09:00:00+09:00",
+     "wave_height_m": 0.32,
+     "wave_period_s": 5.85,
+     "size": "スネ〜ヒザ",
+     "swell_dir": "南東",
+     "wind_dir": "東北東",
+     "wind_speed_ms": 5.12,
+     "wind_kind": "オフショア",
+     "score": 0.9
+    },
+    "12:00": {
+     "time": "2026-12-25T12:00:00+09:00",
+     "wave_height_m": 0.48,
+     "wave_period_s": 4.7,
+     "size": "ヒザ〜モモ",
+     "swell_dir": "南南東",
+     "wind_dir": "北",
+     "wind_speed_ms": 6.22,
+     "wind_kind": "サイド",
+     "score": 0.7
+    },
+    "15:00": {
+     "time": "2026-12-25T15:00:00+09:00",
+     "wave_height_m": 0.76,
+     "wave_period_s": 4.95,
+     "size": "モモ〜コシ",
+     "swell_dir": "南南東",
+     "wind_dir": "北北西",
+     "wind_speed_ms": 6.26,
+     "wind_kind": "サイド",
+     "score": 1.8
+    }
+   },
+   "rank": 8
+  },
+  {
+   "key": "isonoura",
+   "spot": "磯ノ浦",
+   "source": "https://kansai.rss7.net/data/spot_isonoura.json",
+   "updated_at": "2026-12-25 06:05:03",
+   "main": {
+    "time": "2026-12-25T07:00:00+09:00",
+    "wave_height_m": 0.26,
+    "wave_period_s": 7.2,
+    "size": "スネ〜ヒザ",
+    "swell_dir": "南南東",
+    "wind_dir": "北北東",
+    "wind_speed_ms": 5.1,
+    "wind_kind": "オフショア",
+    "score": 1.0
+   },
+   "hours": {
+    "06:00": {
+     "time": "2026-12-25T06:00:00+09:00",
+     "wave_height_m": 0.24,
+     "wave_period_s": 7.35,
+     "size": "スネ〜ヒザ",
+     "swell_dir": "南南東",
+     "wind_dir": "東北東",
+     "wind_speed_ms": 5.68,
+     "wind_kind": "サイド",
+     "score": 1.0
+    },
+    "09:00": {
+     "time": "2026-12-25T09:00:00+09:00",
+     "wave_height_m": 0.28,
+     "wave_period_s": 6.4,
+     "size": "スネ〜ヒザ",
+     "swell_dir": "南南東",
+     "wind_dir": "東北東",
+     "wind_speed_ms": 6.13,
+     "wind_kind": "サイド",
+     "score": 1.1
+    },
+    "12:00": {
+     "time": "2026-12-25T12:00:00+09:00",
+     "wave_height_m": 0.5,
+     "wave_period_s": 4.3,
+     "size": "ヒザ〜モモ",
+     "swell_dir": "南南東",
+     "wind_dir": "北北東",
+     "wind_speed_ms": 8.32,
+     "wind_kind": "オフショア",
+     "score": 2.4
+    },
+    "15:00": {
+     "time": "2026-12-25T15:00:00+09:00",
+     "wave_height_m": 0.82,
+     "wave_period_s": 5.55,
+     "size": "コシ〜ハラ",
+     "swell_dir": "南",
+     "wind_dir": "北",
+     "wind_speed_ms": 4.43,
+     "wind_kind": "オフショア",
+     "score": 4.6
+    }
+   },
+   "rank": 9
+  }
+ ],
+ "failed": []
+}
