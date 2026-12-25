@@ -99,6 +99,32 @@ def fetch(url, timeout=20, max_bytes=3_000_000, attempts=3):
     raise last_error
 
 
+def fetch_parsed(url, parse, attempts=3, waits=(20, 40), sleep=time.sleep, fetcher=None):
+    """Fetch a page and parse it, retrying when the page itself is unusable.
+
+    fetch() already retries network errors, but S.LEAGUE occasionally answers with a
+    page that has no schedule/ranking section (about 1 run in 8, Dec 2026). That raised
+    ValueError on the first try and failed the whole production build. Re-read the page
+    a few times, a little apart, before giving up.
+    """
+    fetcher = fetcher or fetch
+    last_error = None
+    for attempt in range(attempts):
+        try:
+            return parse(fetcher(url))
+        except Exception as exc:
+            last_error = exc
+            if attempt + 1 < attempts:
+                sleep(waits[min(attempt, len(waits) - 1)])
+    raise last_error
+
+
+def failure_status(exc):
+    """Short, non-secret description of why a source failed, for the run log."""
+    detail = re.sub(r"\s+", " ", str(exc))[:120]
+    return {"ok": False, "error": type(exc).__name__, "detail": detail}
+
+
 def fetch_json(url):
     return json.loads(fetch(url).decode("utf-8"))
 
@@ -784,8 +810,7 @@ def build_sleague_fallbacks(now, previous, status):
         items[kind]["last_published_at"] = previous_last(previous, kind)
 
     try:
-        raw = fetch(SLEAGUE_SCHEDULE_URL)
-        events = parse_sleague_month_schedule(raw, now.month)
+        events = fetch_parsed(SLEAGUE_SCHEDULE_URL, lambda raw: parse_sleague_month_schedule(raw, now.month))
         status["sleague_schedule"] = {"ok": True, "events": len(events), "source": SLEAGUE_SCHEDULE_URL}
         if events:
             item = items["monthly_schedule"]
@@ -796,11 +821,10 @@ def build_sleague_fallbacks(now, previous, status):
                 "checked_at": checked,
             })
     except Exception as exc:
-        status["sleague_schedule"] = {"ok": False, "error": type(exc).__name__}
+        status["sleague_schedule"] = failure_status(exc)
 
     try:
-        raw = fetch(SLEAGUE_RANKING_URL)
-        ranks = parse_sleague_top3(raw)
+        ranks = fetch_parsed(SLEAGUE_RANKING_URL, parse_sleague_top3)
         status["sleague_ranking"] = {"ok": True, "entries": len(ranks), "source": SLEAGUE_RANKING_URL}
         body_parts = []
         for x in ranks:
@@ -814,7 +838,7 @@ def build_sleague_fallbacks(now, previous, status):
             "checked_at": checked,
         })
     except Exception as exc:
-        status["sleague_ranking"] = {"ok": False, "error": type(exc).__name__}
+        status["sleague_ranking"] = failure_status(exc)
 
     # WSL/Kanoa stays fail-closed until a stable official machine-readable source is verified.
     status["wsl_kanoa"] = {"ok": False, "reason": "official_stable_source_not_verified"}

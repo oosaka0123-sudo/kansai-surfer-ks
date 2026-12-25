@@ -190,6 +190,29 @@ def test_official_collectors():
     assert all(x["source_name"].startswith("海上保安庁") for x in jcg)
 
 
+def test_fetch_parsed_retries_unusable_page():
+    pages = [b"<html>maintenance</html>", SCHEDULE_HTML.encode()]
+    slept = []
+    events = collector.fetch_parsed(
+        "https://example.invalid/", lambda raw: collector.parse_sleague_month_schedule(raw, 10),
+        sleep=slept.append, fetcher=lambda url: pages.pop(0))
+    assert events and slept == [20]
+    calls = []
+    def always_bad(url):
+        calls.append(url)
+        return b"<html>maintenance</html>"
+    try:
+        collector.fetch_parsed("https://example.invalid/", lambda raw: collector.parse_sleague_month_schedule(raw, 10),
+                               sleep=lambda s: None, fetcher=always_bad)
+    except ValueError as exc:
+        status = collector.failure_status(exc)
+        assert status["ok"] is False and status["error"] == "ValueError"
+        assert "not found" in status["detail"]
+    else:
+        raise AssertionError("expected ValueError")
+    assert len(calls) == 3
+
+
 def test_cooldown():
     now = datetime.fromisoformat("2026-10-13T06:30:00+09:00")
     assert collector.cooldown_ok(None, now)
@@ -254,6 +277,7 @@ def main():
     test_schedule()
     test_kansai_topic_collector()
     test_official_collectors()
+    test_fetch_parsed_retries_unusable_page()
     test_cooldown()
     test_weather_and_spot_forecasts()
     print("Morning official context unit tests passed")
