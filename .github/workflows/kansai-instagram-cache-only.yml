@@ -1,8 +1,7 @@
-name: Kansai Instagram cache only (manual)
+name: Kansai Instagram cache only
 on:
-  push:
-    branches: [feat/ig-suat-preview-1226]
-    paths: [".github/workflows/kansai-instagram-cache-only.yml"]
+  schedule:
+    - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
     inputs:
       publish:
@@ -13,7 +12,11 @@ permissions:
   contents: read
 jobs:
   cache:
-    if: github.repository == 'oosaka0123-sudo/kansai-surfer-ks' && ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || (github.event_name == 'push' && github.ref == 'refs/heads/feat/ig-suat-preview-1226')) && github.actor == 'oosaka0123-sudo'
+    if: >-
+      github.repository == 'oosaka0123-sudo/kansai-surfer-ks' &&
+      github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'workflow_dispatch' && github.actor == 'oosaka0123-sudo') ||
+       (github.event_name == 'schedule' && vars.KS_INSTAGRAM_AUTO_PUBLISH == 'true'))
     concurrency:
       group: kansai-instagram-cache
       cancel-in-progress: false
@@ -26,13 +29,16 @@ jobs:
       - run: python3 -m pip install --only-binary=":all:" Pillow==12.2.0
       - run: python3 -m unittest discover -s tests -p test_instagram_latest.py
       - name: Validate Graph token and read latest media
-        if: github.event_name == 'push' || inputs.publish == false
+        if: github.event_name == 'workflow_dispatch' && inputs.publish == false
         env:
           KS_INSTAGRAM_ACCESS_TOKEN: ${{ secrets.KS_INSTAGRAM_ACCESS_TOKEN }}
           KS_INSTAGRAM_API_VERSION: ${{ vars.KS_INSTAGRAM_API_VERSION }}
         run: python3 scripts/publish_instagram_cache.py check
       - name: Publish single verified JSON
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish == true
+        if: >-
+          success() && github.ref == 'refs/heads/main' &&
+          ((github.event_name == 'workflow_dispatch' && inputs.publish == true) ||
+           (github.event_name == 'schedule' && vars.KS_INSTAGRAM_AUTO_PUBLISH == 'true'))
         env:
           KS_INSTAGRAM_ACCESS_TOKEN: ${{ secrets.KS_INSTAGRAM_ACCESS_TOKEN }}
           KS_INSTAGRAM_API_VERSION: ${{ vars.KS_INSTAGRAM_API_VERSION }}
