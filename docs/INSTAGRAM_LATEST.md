@@ -13,13 +13,20 @@ the last rendered card. On cold start without a usable cache only the profile ap
 The last successful server cache survives API errors, without an age cutoff.
 Review removals manually when a post is deleted or private. Older replacements are blocked.
 
-## Verification only
+## Verification and release
 Run python3 -m unittest discover -s tests -p test_instagram_latest.py
 and node scripts/patch-home-instagram.cjs --self-test.
-The owner-only feature branch push check runs when this workflow file changes.
-After correcting a secret, re-run the failed check job for this branch in Actions.
-Only the check step receives Graph credentials. It cannot publish.
-The main manual release path remains gated. No scheduled publication.
-Before merging remove the branch push trigger, confirm live API success,
-review media retention and verify the carousel case with live data.
-Release requires separate approval. Publish the new cache before the homepage patch.
+Read-only SUAT verification succeeded in Actions run 51918446619 on this branch.
+The temporary push trigger has been removed. Live carousel coverage is pending.
+
+After owner approval and merge, run the cache workflow on main manually with
+publish=false to verify credentials without FTP. Review retention and deletion
+handling. With publication approval, run publish=true once and verify the
+JSON before the separately approved homepage patch. Confirm the card in a browser.
+Only then set repository variable KS_INSTAGRAM_AUTO_PUBLISH to true.
+An unset or false value skips scheduled jobs. Manual owner runs remain independent.
+The schedule targets minutes 07, 22, 37 and 52 each hour, up to 96 runs daily.
+Check runner budget before enabling. Actions may delay or skip runs.
+To pause, set the variable to false and check for in-flight jobs.
+Inspect failed runs in Actions, never print tokens or media URLs. For 401/190
+rotate the raw repository secret and use the manual read-only check.
