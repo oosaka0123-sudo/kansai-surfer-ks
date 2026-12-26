@@ -14,11 +14,12 @@ from instagram_latest import ACCOUNT, POST, Failure, require, timestamp, collect
 ROOT="/kansai/data"
 NAME="ks-instagram-latest.json"
 URL="https://kansai.rss7.net/data/"+NAME
-LIMIT=4096
+LIMIT=205000
 
 def encode(result):
-    require(set(result)=={"account","permalink","published_at","checked_at"} and result["account"]==ACCOUNT,"Unexpected cache shape")
+    require(set(result)=={"webp","account","permalink","published_at","checked_at"} and result["account"]==ACCOUNT,"Unexpected cache shape")
     require(isinstance(result["permalink"],str) and POST.fullmatch(result["permalink"]),"Unexpected cache permalink")
+    require(re.fullmatch(r"UklGR[A-Za-z0-9+/=]{20,199995}", result["webp"]), "Invalid preview")
     checked=timestamp(result["checked_at"])
     published=timestamp(result["published_at"])
     now=dt.datetime.now(dt.timezone.utc)
@@ -42,7 +43,7 @@ def snapshot(ftp):
         obj=json.loads(data)
     except Exception:
         raise Failure("Existing cache is not valid JSON; refusing overwrite") from None
-    require(isinstance(obj,dict) and obj.get("account")==ACCOUNT and set(obj)=={"account","permalink","published_at","checked_at"},"Unexpected existing cache; refusing overwrite")
+    require(isinstance(obj,dict) and obj.get("account")==ACCOUNT and set(obj)-{"webp"}=={"account","permalink","published_at","checked_at"},"Unexpected existing cache; refusing overwrite")
     return data
 
 def replace(ftp,expected,data,stage):
@@ -88,6 +89,12 @@ def main():
     stage=".ks-ig-"+os.environ["GITHUB_RUN_ID"]+"-"+os.environ["GITHUB_RUN_ATTEMPT"]+".tmp"
     with connect() as ftp:
         previous=snapshot(ftp)
+        if previous:
+            old=json.loads(previous)
+            require(timestamp(old["published_at"])<=timestamp(result["published_at"]), "Refusing older post")
+            if old.get("webp")==result["webp"] and old["permalink"]==result["permalink"]:
+                print("Verified unchanged Instagram post")
+                return
         try:
             replace(ftp,previous,data,stage)
             require(snapshot(ftp)==data,"Production cache readback mismatch")
