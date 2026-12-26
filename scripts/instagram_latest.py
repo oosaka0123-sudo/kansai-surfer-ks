@@ -4,6 +4,7 @@ import json
 import os
 import re
 import sys
+from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 from pathlib import Path
@@ -109,6 +110,15 @@ def api_get(token,version):
                 raw=res.read(2_000_001)
             require(len(raw)<=2_000_000,"Oversize API response")
             out=json.loads(raw)
+        except HTTPError as error:
+            stage=path.split("/")[-1] if "/" in path else "profile"
+            try:
+                details=json.loads(error.read(65536))["error"]
+                code=int(details.get("code",0))
+                sub=int(details.get("error_subcode",0))
+            except Exception:
+                code=sub=0
+            raise Failure(f"Graph API {stage} HTTP {error.code}, code {code}, subcode {sub}") from None
         except Failure:
             raise
         except Exception:
