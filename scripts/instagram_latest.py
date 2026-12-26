@@ -73,7 +73,7 @@ def preview(url):
     raise Failure("Thumbnail too large")
 
 def collect(get,clock,render=preview):
-    assigned=get("me/assigned_instagram_accounts", {"fields":"id"}).get("data")
+    assigned=get("me/assigned_instagram_accounts", {}).get("data")
     require(isinstance(assigned,list) and any(isinstance(a,dict) and str(a.get("id"))==TARGET for a in assigned),
             "Instagram account not assigned")
     profile=get(TARGET,{"fields":"id,username"})
@@ -99,6 +99,10 @@ def collect(get,clock,render=preview):
 
 def api_get(token,version):
     require(token and re.fullmatch(r"v\d{1,2}\.\d",version or ""),"Instagram access token/API version missing")
+    token=token.strip()
+    require(len(token)>40 and not any(c.isspace() for c in token)
+            and not token.startswith(("http:", "https:", "KS_INSTAGRAM_", "access_token=")),
+            "Check Secret format: expected the raw access token")
     opener=build_opener(NoRedirect)
     def get(path,params):
         require(path in ("me/assigned_instagram_accounts",TARGET,TARGET+"/media") or re.fullmatch(r"[0-9]{1,32}/children",path),"Invalid API path")
