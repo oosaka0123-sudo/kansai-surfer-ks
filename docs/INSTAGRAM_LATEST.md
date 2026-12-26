@@ -9,7 +9,7 @@ among five returned items. This assumes a recent-first API window. Ties fail clo
 Images, reel thumbnails and the first carousel child are re-encoded to WebP
 (up to 150 KB) in a single JSON document, without captions, signed URLs or tokens.
 The patch fetches same-origin data near the viewport. Invalid responses preserve
-the last rendered card. On cold start without a usable cache only the profile appears.
+the last rendered card. On cold start the entire section stays hidden until an image decodes successfully.
 The last successful server cache survives API errors, without an age cutoff.
 Review removals manually when a post is deleted or private. Older replacements are blocked.
 
