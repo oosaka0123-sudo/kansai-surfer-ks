@@ -256,8 +256,9 @@ def validate_post(post: dict, cfg: dict) -> list[str]:
             checked = parse_date(src["checked"])
             if isinstance(date, str) and DATE_RE.match(date):
                 gap = (parse_date(date) - checked).days
-                if gap < 0 or gap > 3:
-                    errors.append(f"sources[{i}].checked: must be the post date or up to 3 days before")
+                limit = max_source_age(cfg)
+                if gap < 0 or gap > limit:
+                    errors.append(f"sources[{i}].checked: must be the post date or up to {limit} days before")
         except (ValueError, TypeError):
             errors.append(f"sources[{i}].checked must be YYYY-MM-DD")
 
@@ -285,6 +286,19 @@ def recent(posts: dict[str, dict], today: dt.date, days: int = 45, exclude: str 
         if 0 <= (today - d).days <= days:
             out.append(post)
     return sorted(out, key=lambda p: p["_id"], reverse=True)
+
+
+def max_days_ahead(cfg: dict) -> int:
+    """How far ahead a post may be dated (the weekly batch is written on Saturday for Sunday to Saturday)."""
+    try:
+        return max(1, min(14, int(cfg.get("max_days_ahead", 1))))
+    except (TypeError, ValueError):
+        return 1
+
+
+def max_source_age(cfg: dict) -> int:
+    """A source must be checked on the post date or up to this many days before (3, plus the batch lead time)."""
+    return 3 + max_days_ahead(cfg) - 1
 
 
 def validate_new(post: dict, posts: dict[str, dict], cfg: dict) -> list[str]:
@@ -316,8 +330,9 @@ def validate_new(post: dict, posts: dict[str, dict], cfg: dict) -> list[str]:
         if isinstance(src, dict) and src.get("url") in urls:
             errors.append("source used in the last 45 days: " + str(src.get("url")))
     today = now_jst().date()
-    if (day - today).days > 1 or (today - day).days > 1:
-        errors.append("a new post must be dated today (JST)")
+    ahead = max_days_ahead(cfg)
+    if (day - today).days > max(1, ahead) or (today - day).days > 1:
+        errors.append(f"a new post must be dated today (JST), or up to {ahead} days ahead for the weekly batch")
     return errors
 
 
