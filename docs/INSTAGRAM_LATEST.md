@@ -1,6 +1,32 @@
-# Instagram latest (homepage only)
-- No LINE changes. Remove fixed old post; keep official profile link. Only display a verified single post/reel from /data/ks-instagram-latest.json. Verification expires after 60 minutes; 5-minute clock skew tolerance, 15-minute refresh on visible page, 5-minute error cooldown. No stale embed on error. Official embed fails closed after 10 seconds if no frame is created. Actual cross-origin media rendering still needs live verification.
-- Collector scripts/instagram_latest.py uses official Instagram Login API, verifies account name, traverses media pages (max 40, aborts on incomplete traversal), sorts by timestamp, rejects ties/invalid URLs, outputs only public permalink and timestamps. Run with KS_INSTAGRAM_ACCESS_TOKEN and KS_INSTAGRAM_API_VERSION from authorized Meta configuration, not command-line arguments or committed files. Account must be eligible for Instagram Login. Never log API payloads or tokens.
-- No API credentials found in repository settings. Meta authorization, API version and live collection remain unverified. Example local authorized read-only invocation: python scripts/instagram_latest.py /private/work/ks-instagram-latest.json
-- Public JSON is a single object: account, permalink (www.instagram.com/p/.../ or /reel/.../), published_at, checked_at. Do not publish fake data. Current endpoint returns HTTP 500. Manual cache-only workflow is prepared, not enabled on main. It performs authenticated read-only verification by default; publish=true writes only /kansai/data/ks-instagram-latest.json via staged rename and verifies FTPS/HTTPS. If initial publication succeeds in FTPS but HTTP routing fails, preserve the newly verified public JSON and report failure; do not change global routing. Verify actual route, no-cache headers and API pagination cost before scheduled refresh. 15-minute target; verify rate limits and pagination cost, adjust if required. No recurring workflow or added paid services enabled.
-- Existing homepage-only release stays manual with expected SHA, backup and byte-for-byte outside Instagram block. Supersedes #283; #284's selector-only proposal is covered by collector tests. No change to wave/blog/guide or LINE.
+# Instagram homepage preview
+
+Only @kansaisurfer.ks (17841436359576405). Graph v27.0, SUAT with instagram_basic.
+Repository secret KS_INSTAGRAM_ACCESS_TOKEN must contain only the raw token.
+Repository variable KS_INSTAGRAM_API_VERSION is v27.0. Never log signed URLs or API responses.
+
+The collector verifies assignment and profile, then selects the newest timestamp
+among five returned items. This assumes a recent-first API window. Ties fail closed.
+Images, reel thumbnails and the first carousel child are re-encoded to WebP
+(up to 150 KB) in a single JSON document, without captions, signed URLs or tokens.
+The patch fetches same-origin data near the viewport. Invalid responses preserve
+the last rendered card. On cold start the entire section stays hidden until an image decodes successfully.
+The last successful server cache survives API errors, without an age cutoff.
+Review removals manually when a post is deleted or private. Older replacements are blocked.
+
+## Verification and release
+Run python3 -m unittest discover -s tests -p test_instagram_latest.py
+and node scripts/patch-home-instagram.cjs --self-test.
+Read-only SUAT verification succeeded in Actions run 51918446619 on this branch.
+The temporary push trigger has been removed. Live carousel coverage is pending.
+
+After owner approval and merge, run the cache workflow on main manually with
+publish=false to verify credentials without FTP. Review retention and deletion
+handling. With publication approval, run publish=true once and verify the
+JSON before the separately approved homepage patch. Confirm the card in a browser.
+Only then set repository variable KS_INSTAGRAM_AUTO_PUBLISH to true.
+An unset or false value skips scheduled jobs. Manual owner runs remain independent.
+The schedule targets minutes 07, 22, 37 and 52 each hour, up to 96 runs daily.
+Check runner budget before enabling. Actions may delay or skip runs.
+To pause, set the variable to false and check for in-flight jobs.
+Inspect failed runs in Actions, never print tokens or media URLs. For 401/190
+rotate the raw repository secret and use the manual read-only check.

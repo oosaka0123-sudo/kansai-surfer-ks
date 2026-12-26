@@ -3,7 +3,85 @@ const fs=require('node:fs');
 const assert=require('node:assert/strict');
 const START='<!-- ============ LATEST INSTAGRAM ============ -->';
 const END='<!-- ============ LATEST ARTICLES ============ -->';
-const BLOCK="<!-- ============ LATEST INSTAGRAM ============ -->\n<section class=\"main-forecast-section\" id=\"ks-home-instagram\" aria-labelledby=\"ks-home-instagram-heading\">\n<style>\n#ks-home-instagram .section-title{font-size:clamp(1.25rem,4.5vw,1.8rem);gap:10px}\n#ks-home-instagram .ks-ig-card{max-width:540px;margin:0 auto;text-align:center}\n#ks-home-instagram .ks-ig-fallback{display:block;padding:20px 14px;border:1px solid var(--line);color:var(--cream);text-decoration:none}\n#ks-home-instagram .ks-ig-fallback strong{display:block;margin-bottom:6px;font-size:1.1rem}\n#ks-home-instagram .ks-ig-fallback small{display:block;color:var(--cream-soft)}\n#ks-home-instagram .ks-ig-fallback:hover{border-color:var(--coral)}\n#ks-home-instagram .ks-ig-embed[hidden]{display:block!important;height:0!important;overflow:hidden!important;visibility:hidden!important;margin:0!important}\n#ks-home-instagram .ks-ig-embed{width:100%;overflow:hidden;margin-top:12px}\n#ks-home-instagram .instagram-media{min-width:0!important;max-width:100%!important;width:100%!important;margin:0 auto!important}\n</style>\n<h2 class=\"section-title\" id=\"ks-home-instagram-heading\"><i class=\"fa-brands fa-instagram ico\" aria-hidden=\"true\"></i>関西サーファー Instagram</h2>\n<div class=\"ks-ig-card\">\n<a class=\"ks-ig-fallback\" href=\"https://www.instagram.com/kansaisurfer.ks/\" target=\"_blank\" rel=\"noopener noreferrer\"><strong>@kansaisurfer.ks</strong><small>最新の波情報・投稿を公式Instagramで見る →</small></a>\n<div class=\"ks-ig-embed\" id=\"ks-ig-current\" hidden></div>\n</div>\n<script>\n(()=>{\n'use strict';\nconst section=document.getElementById('ks-home-instagram'),host=document.getElementById('ks-ig-current');\nif(!section||!host)return;\nfunction valid(x,now){\n  if(!x||x.account!=='kansaisurfer.ks'||typeof x.permalink!=='string'||!/^https:\\/\\/www\\.instagram\\.com\\/(p|reel)\\/[A-Za-z0-9_-]{5,32}\\/$/.test(x.permalink))return false;\n  const iso=/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?(?:Z|[+-]\\d{2}:?\\d{2})$/;\n  if(!iso.test(x.checked_at)||!iso.test(x.published_at))return false;\n  const checked=Date.parse(x.checked_at),published=Date.parse(x.published_at);\n  return Number.isFinite(checked)&&Number.isFinite(published)&&published<=checked&&checked<=now+300000&&now-checked<3600000;\n}\nlet busy=false,next=0,expires=0,current='',generation=0;\nfunction clear(){generation++;host.hidden=true;host.replaceChildren();expires=0;current='';}\nfunction expire(){if(expires&&Date.now()>=expires){clear();next=0;}}\nfunction inView(){const r=section.getBoundingClientRect();return !document.hidden&&r.top<innerHeight&&r.bottom>0;}\nfunction installEmbed(x){\n  if(current===x.permalink&&host.querySelector('iframe')){expires=Date.parse(x.checked_at)+3600000;return;}\n  clear();const g=generation;current=x.permalink;expires=Date.parse(x.checked_at)+3600000;\n  const quote=document.createElement('blockquote');quote.className='instagram-media';quote.setAttribute('data-instgrm-permalink',current);quote.setAttribute('data-instgrm-version','14');\n  const a=document.createElement('a');a.href=current;a.textContent='Instagramでこの投稿を見る';a.target='_blank';a.rel='noopener noreferrer';quote.append(a);host.replaceChildren(quote);\n  function fail(){if(g===generation){clear();next=Date.now()+300000;}}\n  function process(){if(g!==generation)return;try{if(window.instgrm&&window.instgrm.Embeds)window.instgrm.Embeds.process();}catch{fail();}}\n  if(window.instgrm&&window.instgrm.Embeds)process();\n  else{\n    let script=document.querySelector('script[src=\"https://www.instagram.com/embed.js\"]');\n    const fresh=!script;if(fresh){script=document.createElement('script');script.src='https://www.instagram.com/embed.js';script.async=true;}\n    script.addEventListener('load',process,{once:true});script.addEventListener('error',()=>{if(fresh)script.remove();fail();},{once:true});if(fresh)document.head.append(script);\n  }\n  const started=Date.now();\n  function check(){if(g!==generation)return;const frame=host.querySelector('iframe');if(frame){host.hidden=false;return;}if(Date.now()-started>=10000){fail();return;}setTimeout(check,200);}\n  check();\n}\nasync function load(){\n  expire();if(busy||Date.now()<next||!inView())return;\n  busy=true;next=Date.now()+300000;\n  const controller=typeof AbortController==='function'?new AbortController():null;\n  let timer;try{\n    const opts={cache:'no-store',credentials:'same-origin',redirect:'error'};if(controller)opts.signal=controller.signal;\n    const fetchTask=fetch('/data/ks-instagram-latest.json',opts);\n    const r=await Promise.race([fetchTask,new Promise((_,reject)=>{timer=setTimeout(()=>{if(controller)controller.abort();reject(new Error('timeout'));},5000);})]);\n    if(!r.ok||!(r.headers.get('content-type')||'').includes('json')){clear();return;}\n    const x=await r.json();if(!valid(x,Date.now())){clear();return;}\n    next=Date.now()+900000;installEmbed(x);\n  }catch{clear();}finally{clearTimeout(timer);busy=false;}\n}\nfunction tick(){expire();if(inView())load();}\nif('IntersectionObserver'in window)new IntersectionObserver(tick).observe(section);\nelse{window.addEventListener('scroll',tick,{passive:true});window.addEventListener('resize',tick,{passive:true});}\ntick();window.addEventListener('pageshow',tick);document.addEventListener('visibilitychange',tick);setInterval(tick,60000);\n})();\n</script>\n</section>\n\n";
+const BLOCK=String.raw`<!-- ============ LATEST INSTAGRAM ============ -->
+<div aria-hidden="true" style="height:0;margin:0;padding:0;overflow:hidden"></div>
+<section hidden class="main-forecast-section" id="ks-home-instagram" aria-labelledby="ks-home-instagram-heading">
+<style>
+#ks-home-instagram[hidden]{display:none!important}
+#ks-home-instagram .ks-ig-card{max-width:440px;margin:auto;border:1px solid var(--line,#355065);border-radius:18px;overflow:hidden;background:#102b40;color:#fff}
+#ks-home-instagram a{color:inherit;text-decoration:none;display:block}
+#ks-home-instagram a:focus-visible{outline:3px solid #ff987d;outline-offset:-4px}
+#ks-home-instagram .ks-ig-bar{display:flex;align-items:center;justify-content:space-between;padding:16px;font-size:14px}
+#ks-home-instagram img{display:block;width:100%;object-fit:contain;aspect-ratio:4/5;background:#081c2d}
+#ks-home-instagram .ks-ig-action{color:#ffab8c;font-weight:700}
+</style>
+<h2 class="section-title" id="ks-home-instagram-heading"><i class="fa-brands fa-instagram ico" aria-hidden="true"></i>関西サーファー Instagram</h2>
+<div class="ks-ig-card">
+<a href="https://www.instagram.com/kansaisurfer.ks/" target="_blank" rel="noopener noreferrer"><span class="ks-ig-bar"><strong>@kansaisurfer.ks</strong><span>プロフィール ↗</span></span></a>
+<div class="ks-ig-slot"></div>
+</div>
+<script>
+(()=>{
+  const root=document.getElementById('ks-home-instagram');
+  const slot=root.querySelector('.ks-ig-slot');
+  let busy=false,visible=false,last=0;
+  function valid(x,now){
+    const published=Date.parse(x?.published_at),checked=Date.parse(x?.checked_at);
+    return x?.account==='kansaisurfer.ks' && published<=checked && checked<=now+300000 &&
+      typeof x.permalink==='string' && /^https:\/\/www\.instagram\.com\/(p|reel)\/[A-Za-z0-9_-]{5,32}\/$/.test(x.permalink) &&
+      typeof x.webp==='string' && /^UklGR[A-Za-z0-9+/=]{20,199995}$/.test(x.webp);
+  }
+  async function refresh(){
+    if(!visible||busy||document.hidden)return;
+    busy=true;
+    const control=new AbortController(),timer=setTimeout(()=>control.abort(),10000);
+    try{
+      const res=await fetch('/data/ks-instagram-latest.json',{cache:'no-cache',signal:control.signal});
+      if(!res.ok)return;
+      const x=await res.json();
+      if(!valid(x,Date.now())||Date.parse(x.published_at)<last)return;
+      const image=new Image();
+      image.src='data:image/webp;base64,'+x.webp;
+      image.alt='関西サーファーKSのInstagram投稿';
+      await image.decode();
+      const link=document.createElement('a');
+      link.href=x.permalink;link.target='_blank';link.rel='noopener noreferrer';
+      const bar=document.createElement('span');
+      bar.className='ks-ig-bar';
+      const action=document.createElement('span');
+      action.className='ks-ig-action';
+      action.textContent=link.href.includes('/reel/')?'リールを見る ▶':'投稿を見る ↗';
+      bar.append(new Date(x.published_at).toLocaleDateString('ja-JP',{timeZone:'Asia/Tokyo'}),action);
+      link.append(image,bar);
+      image.addEventListener('error',()=>{
+        if(slot.contains(image)){root.hidden=true;slot.replaceChildren();}
+      });
+      slot.replaceChildren(link);
+      root.hidden=false;
+      last=Date.parse(x.published_at);
+    }catch{}finally{clearTimeout(timer);busy=false;}
+  }
+  if('IntersectionObserver' in window){
+    // The hidden section has no box. Observe its zero-height sibling until a valid image is ready.
+    const nearby=new Set();
+    const observer=new IntersectionObserver(entries=>{
+      for(const entry of entries){
+        if(entry.isIntersecting)nearby.add(entry.target);
+        else nearby.delete(entry.target);
+      }
+      const wasVisible=visible;
+      visible=nearby.size>0;
+      if(visible&&!wasVisible)refresh();
+    },{rootMargin:'350px'});
+    observer.observe(root.previousElementSibling);
+    observer.observe(root);
+  }else{visible=true;refresh();}
+  setInterval(refresh,900000);
+  document.addEventListener('visibilitychange',refresh);
+})();
+</script>
+</section>
+`;
 function patch(source){
   assert.equal(source.split(START).length,2,'Missing/duplicate Instagram marker');
   assert.equal(source.split(END).length,2,'Missing/duplicate articles marker');
@@ -26,10 +104,15 @@ if(require.main===module){
       const sample=('before\n'+old+'\nafter').replace(/\n/g,nl);
       const out=patch(sample);
       assert.ok(out.startsWith('before'+nl)&&out.endsWith(END+nl+'after'));
+      assert.ok(out.includes('<section hidden ') && out.includes('observer.observe(root.previousElementSibling)'));
+      assert.ok(out.indexOf('await image.decode()')>0 && out.indexOf('root.hidden=false')>out.indexOf('slot.replaceChildren(link)'));
       assert.ok(!out.includes('/p/old/'));assert.equal(patch(out),out);
       assert.ok(!out.includes('ks-instagram-in-view')&&out.includes('/data/ks-instagram-latest.json'));
     }
-    const vm=require('node:vm');const testValid=vm.runInNewContext('('+"function valid(x,now){\n  if(!x||x.account!=='kansaisurfer.ks'||typeof x.permalink!=='string'||!/^https:\\/\\/www\\.instagram\\.com\\/(p|reel)\\/[A-Za-z0-9_-]{5,32}\\/$/.test(x.permalink))return false;\n  const iso=/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?(?:Z|[+-]\\d{2}:?\\d{2})$/;\n  if(!iso.test(x.checked_at)||!iso.test(x.published_at))return false;\n  const checked=Date.parse(x.checked_at),published=Date.parse(x.published_at);\n  return Number.isFinite(checked)&&Number.isFinite(published)&&published<=checked&&checked<=now+300000&&now-checked<3600000;\n}"+')');const now=Date.parse('2026-12-12T00:00:00Z');const x={account:'kansaisurfer.ks',permalink:'https://www.instagram.com/reel/Test123/',published_at:'2026-12-11T22:00:00Z',checked_at:'2026-12-11T23:59:00Z'};assert.ok(testValid(x,now));for(const bad of [null,{...x,account:'wrong'},{...x,permalink:'https://evil.invalid/p/Test123/'},{...x,checked_at:'2026-12-11T23:00:00Z'},{...x,checked_at:'2026-12-12T00:06:00Z'},{...x,published_at:'2026-12-13T00:00:00Z'},{...x,checked_at:'bad'}])assert.equal(testValid(bad,now),false);assert.ok(testValid({...x,checked_at:'2026-12-12T00:04:00Z'},now));assert.throws(()=>patch(old+END));console.log('PASS: scoped replacement, idempotence, LF/CRLF, stale embed removal');
+    const valid=require('node:vm').runInNewContext('('+BLOCK.slice(BLOCK.indexOf('function valid'),BLOCK.indexOf('async function refresh'))+')');
+    const oldCache={account:'kansaisurfer.ks',published_at:'2025-01-01T00:00:00Z',checked_at:'2025-01-02T00:00:00Z',permalink:'https://www.instagram.com/reel/Abcd123/',webp:'UklGR'+'A'.repeat(32)};
+    assert.ok(valid(oldCache,Date.now()));
+    for(const change of [{account:'other'},{permalink:'https://evil.invalid/'},{webp:'bad'},{checked_at:'invalid'}])assert.ok(!valid({...oldCache,...change},Date.now()));
   }else{
     const [input,output]=process.argv.slice(2);
     assert.ok(input&&output&&require('node:path').resolve(input)!==require('node:path').resolve(output));
