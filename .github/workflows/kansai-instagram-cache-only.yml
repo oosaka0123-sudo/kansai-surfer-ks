@@ -1,5 +1,10 @@
-name: Kansai Instagram cache only (manual)
+name: Kansai Instagram cache only
 on:
+  schedule:
+    # Every 15 minutes: the homepage hides the post when the cache is older than 60 minutes.
+    - cron: "7,22,37,52 * * * *"
+    # Once a day (03:05 JST): extend the 60-day Instagram token so it never lapses.
+    - cron: "5 18 * * *"
   workflow_dispatch:
     inputs:
       publish:
@@ -10,28 +15,42 @@ permissions:
   contents: read
 jobs:
   cache:
-    if: github.repository == 'oosaka0123-sudo/kansai-surfer-ks' && github.ref == 'refs/heads/main' && github.actor == 'oosaka0123-sudo'
+    if: github.repository == 'oosaka0123-sudo/kansai-surfer-ks' && (github.event_name == 'schedule' || (github.ref == 'refs/heads/main' && github.actor == 'oosaka0123-sudo'))
     concurrency:
       group: kansai-instagram-cache
       cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    env:
+      KS_INSTAGRAM_API_VERSION: ${{ vars.KS_INSTAGRAM_API_VERSION || 'v24.0' }}
     steps:
+      - name: Skip quietly until the Instagram token is registered
+        id: token
+        env:
+          HAS_TOKEN: ${{ secrets.KS_INSTAGRAM_ACCESS_TOKEN != '' }}
+        run: |
+          if [ "$HAS_TOKEN" = "true" ]; then echo "ready=true" >> "$GITHUB_OUTPUT"
+          else echo "::notice::KS_INSTAGRAM_ACCESS_TOKEN is not registered; nothing to do."; echo "ready=false" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@v4
+        if: steps.token.outputs.ready == 'true'
         with:
           persist-credentials: false
-      - run: python3 -m unittest discover -s tests -p test_instagram_latest.py
-      - name: Read-only official API verification
-        if: inputs.publish == false
+      - if: steps.token.outputs.ready == 'true'
+        run: python3 -m unittest discover -s tests -p test_instagram_latest.py
+      - name: Extend token lifetime (daily)
+        if: steps.token.outputs.ready == 'true' && github.event.schedule == '5 18 * * *'
         env:
           KS_INSTAGRAM_ACCESS_TOKEN: ${{ secrets.KS_INSTAGRAM_ACCESS_TOKEN }}
-          KS_INSTAGRAM_API_VERSION: ${{ vars.KS_INSTAGRAM_API_VERSION }}
+        run: python3 scripts/instagram_latest.py --refresh-token
+      - name: Read-only official API verification
+        if: steps.token.outputs.ready == 'true' && github.event_name == 'workflow_dispatch' && inputs.publish == false
+        env:
+          KS_INSTAGRAM_ACCESS_TOKEN: ${{ secrets.KS_INSTAGRAM_ACCESS_TOKEN }}
         run: python3 scripts/publish_instagram_cache.py check
       - name: Publish single verified JSON
-        if: inputs.publish == true
+        if: steps.token.outputs.ready == 'true' && (github.event_name == 'schedule' || inputs.publish == true)
         env:
           KS_INSTAGRAM_ACCESS_TOKEN: ${{ secrets.KS_INSTAGRAM_ACCESS_TOKEN }}
-          KS_INSTAGRAM_API_VERSION: ${{ vars.KS_INSTAGRAM_API_VERSION }}
           KS_FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
           KS_FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
         run: python3 scripts/publish_instagram_cache.py publish
