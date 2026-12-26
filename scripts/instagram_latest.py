@@ -1,4 +1,4 @@
-"""Read-only Instagram Login API collector. Never logs response bodies or tokens."""
+"""Read-only Graph SUAT API collector. Never logs response bodies or tokens."""
 import datetime as dt
 import json
 import os
@@ -11,7 +11,7 @@ from pathlib import Path
 ACCOUNT = "kansaisurfer.ks"
 POST = re.compile(r"https://(?:www\.)?instagram\.com/(p|reel)/([A-Za-z0-9_-]{5,32})/?")
 ISO = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:?\d{2})")
-MAX_PAGES = 40
+TARGET = "17841436359576405"
 class Failure(Exception):
     pass
 class NoRedirect(HTTPRedirectHandler):
@@ -45,32 +45,64 @@ def select(rows,now):
     winners=[p for p,t in items.items() if t==latest]
     require(len(winners)==1,"Ambiguous latest media")
     return {"account":ACCOUNT,"permalink":winners[0],"published_at":iso(latest),"checked_at":iso(now)}
-def collect(get,clock):
-    profile=get("me",{"fields":"id,username"})
-    require(isinstance(profile,dict) and profile.get("username")==ACCOUNT,"Instagram account mismatch")
-    ident=str(profile.get("id",""))
-    require(re.fullmatch(r"\d{1,32}",ident),"Invalid account id")
-    params={"fields":"id,permalink,timestamp","limit":"100"}
-    rows=[];seen=set()
-    for _ in range(MAX_PAGES):
-        page=get(ident+"/media",params)
-        require(isinstance(page,dict) and isinstance(page.get("data"),list),"Malformed media page")
-        rows.extend(page["data"])
-        paging=page.get("paging") or {}
-        require(isinstance(paging,dict),"Malformed pagination")
-        if not paging.get("next"):
-            return select(rows,clock())
-        cursor=(paging.get("cursors") or {}).get("after")
-        require(isinstance(cursor,str) and 0<len(cursor)<=4096 and cursor not in seen,"Invalid pagination cursor")
-        seen.add(cursor);params={**params,"after":cursor}
-    raise Failure("Media pagination limit; latest not certified")
+def preview(url):
+    from urllib.parse import urlsplit
+    from PIL import Image, ImageOps
+    import base64, io
+    try:
+        parsed = urlsplit(url)
+        require(parsed.scheme == "https" and parsed.hostname.endswith((".cdninstagram.com", ".fbcdn.net"))
+                and not parsed.username and parsed.port in (None,443), "Invalid CDN")
+        # Separate opener: never forward Graph credentials to a media host.
+        with build_opener(NoRedirect).open(url, timeout=15) as response:
+            raw = response.read(12000001)
+        require(len(raw)<=12000000, "Oversize image")
+        with Image.open(io.BytesIO(raw), formats=("JPEG","WEBP","PNG")) as photo:
+            require(photo.width*photo.height<=24000000, "Oversize dimensions")
+            photo.thumbnail((800,960))
+            image = ImageOps.exif_transpose(photo).convert("RGB")
+            image.info.clear()
+            for quality in (80,65,48):
+                out = io.BytesIO()
+                image.save(out,"WEBP",quality=quality)
+                if out.tell()<=150000:
+                    return base64.b64encode(out.getvalue()).decode("ascii")
+    except Exception:
+        raise Failure("Instagram thumbnail unavailable") from None
+    raise Failure("Thumbnail too large")
+
+def collect(get,clock,render=preview):
+    assigned=get("me/assigned_instagram_accounts", {"fields":"id"}).get("data")
+    require(isinstance(assigned,list) and any(isinstance(a,dict) and str(a.get("id"))==TARGET for a in assigned),
+            "Instagram account not assigned")
+    profile=get(TARGET,{"fields":"id,username"})
+    require(str(profile.get("id"))==TARGET and profile.get("username")==ACCOUNT,"Instagram account mismatch")
+    fields="id,permalink,timestamp,media_type,media_product_type,media_url,thumbnail_url"
+    rows=get(TARGET+"/media",{"fields":fields,"limit":"5"}).get("data")
+    result=select(rows,clock())
+    row=max(rows,key=lambda r:timestamp(r["timestamp"]))
+    kind=row.get("media_type")
+    require(kind in ("IMAGE","VIDEO","CAROUSEL_ALBUM"),"Unexpected media")
+    require(row.get("media_product_type") in ("FEED","REELS"),"Unexpected product")
+    if kind=="CAROUSEL_ALBUM":
+        ident=str(row.get("id",""))
+        require(re.fullmatch(r"[0-9]{1,32}",ident),"Invalid carousel")
+        children=get(ident+"/children",{"fields":"media_type,media_url,thumbnail_url","limit":"1"}).get("data")
+        require(isinstance(children,list) and children and isinstance(children[0],dict),"Missing cover")
+        row=children[0]
+    require(row.get("media_type") in ("IMAGE","VIDEO"),"Invalid cover")
+    url=row.get("thumbnail_url" if row["media_type"]=="VIDEO" else "media_url")
+    require(isinstance(url,str) and url,"Missing thumbnail")
+    result["webp"]=render(url)
+    return result
+
 def api_get(token,version):
     require(token and re.fullmatch(r"v\d{1,2}\.\d",version or ""),"Instagram access token/API version missing")
     opener=build_opener(NoRedirect)
     def get(path,params):
-        require(re.fullmatch(r"me|\d{1,32}/media",path),"Invalid API path")
+        require(path in ("me/assigned_instagram_accounts",TARGET,TARGET+"/media") or re.fullmatch(r"[0-9]{1,32}/children",path),"Invalid API path")
         # Never follow upstream next URLs or send credentials to another host.
-        url="https://graph.instagram.com/"+version+"/"+path+"?"+urlencode(params)
+        url="https://graph.facebook.com/"+version+"/"+path+"?"+urlencode(params)
         req=Request(url,headers={"Authorization":"Bearer "+token,"Accept":"application/json"})
         try:
             with opener.open(req,timeout=15) as res:
