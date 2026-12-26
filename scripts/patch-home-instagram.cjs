@@ -4,8 +4,10 @@ const assert=require('node:assert/strict');
 const START='<!-- ============ LATEST INSTAGRAM ============ -->';
 const END='<!-- ============ LATEST ARTICLES ============ -->';
 const BLOCK=String.raw`<!-- ============ LATEST INSTAGRAM ============ -->
-<section class="main-forecast-section" id="ks-home-instagram" aria-labelledby="ks-home-instagram-heading">
+<div aria-hidden="true" style="height:0;margin:0;padding:0;overflow:hidden"></div>
+<section hidden class="main-forecast-section" id="ks-home-instagram" aria-labelledby="ks-home-instagram-heading">
 <style>
+#ks-home-instagram[hidden]{display:none!important}
 #ks-home-instagram .ks-ig-card{max-width:440px;margin:auto;border:1px solid var(--line,#355065);border-radius:18px;overflow:hidden;background:#102b40;color:#fff}
 #ks-home-instagram a{color:inherit;text-decoration:none;display:block}
 #ks-home-instagram a:focus-visible{outline:3px solid #ff987d;outline-offset:-4px}
@@ -51,12 +53,28 @@ const BLOCK=String.raw`<!-- ============ LATEST INSTAGRAM ============ -->
       action.textContent=link.href.includes('/reel/')?'リールを見る ▶':'投稿を見る ↗';
       bar.append(new Date(x.published_at).toLocaleDateString('ja-JP',{timeZone:'Asia/Tokyo'}),action);
       link.append(image,bar);
+      image.addEventListener('error',()=>{
+        if(slot.contains(image)){root.hidden=true;slot.replaceChildren();}
+      });
       slot.replaceChildren(link);
+      root.hidden=false;
       last=Date.parse(x.published_at);
     }catch{}finally{clearTimeout(timer);busy=false;}
   }
   if('IntersectionObserver' in window){
-    new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;if(visible)refresh();},{rootMargin:'350px'}).observe(root);
+    // The hidden section has no box. Observe its zero-height sibling until a valid image is ready.
+    const nearby=new Set();
+    const observer=new IntersectionObserver(entries=>{
+      for(const entry of entries){
+        if(entry.isIntersecting)nearby.add(entry.target);
+        else nearby.delete(entry.target);
+      }
+      const wasVisible=visible;
+      visible=nearby.size>0;
+      if(visible&&!wasVisible)refresh();
+    },{rootMargin:'350px'});
+    observer.observe(root.previousElementSibling);
+    observer.observe(root);
   }else{visible=true;refresh();}
   setInterval(refresh,900000);
   document.addEventListener('visibilitychange',refresh);
@@ -86,6 +104,8 @@ if(require.main===module){
       const sample=('before\n'+old+'\nafter').replace(/\n/g,nl);
       const out=patch(sample);
       assert.ok(out.startsWith('before'+nl)&&out.endsWith(END+nl+'after'));
+      assert.ok(out.includes('<section hidden ') && out.includes('observer.observe(root.previousElementSibling)'));
+      assert.ok(out.indexOf('await image.decode()')>0 && out.indexOf('root.hidden=false')>out.indexOf('slot.replaceChildren(link)'));
       assert.ok(!out.includes('/p/old/'));assert.equal(patch(out),out);
       assert.ok(!out.includes('ks-instagram-in-view')&&out.includes('/data/ks-instagram-latest.json'));
     }
