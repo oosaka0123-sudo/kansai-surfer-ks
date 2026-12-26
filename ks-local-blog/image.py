@@ -16,6 +16,10 @@
   python3 -E image.py reserve  --dir=POSTS --images=IMAGES [--today=YYYY-MM-DD]   予約した記事IDを出力（無ければ空）
   python3 -E image.py svg      --dir=POSTS --post=ID                                入力にする SVG を出力
   python3 -E image.py generate --dir=POSTS --images=IMAGES --post=ID [--input=PNG]  GEMINI_API_KEY が必要
+  python3 -E image.py check    --dir=POSTS --post=IMAGES/ID.webp                    書き手が作った画像を push 前に検査
+
+2026-12-26 から、画像は記事の書き手（アンチグラビティ）が作って置く（config.json "hero_images": "writer"）。
+この設定のあいだ reserve は何も予約しないので、このジョブは Gemini を呼ばず、置かれた画像を上書きしない。
 """
 from __future__ import annotations
 
@@ -205,7 +209,33 @@ def daily_limit(today: str) -> int:
     return localblog.posts_per_day(cfg, localblog.parse_date(today))
 
 
+def hero_mode() -> str:
+    """config.json "hero_images": "writer" = the article writer (Antigravity, from 2026-12-26) puts the image itself,
+    so this job never calls Gemini and never touches an image; "gemini" = the old paid job below."""
+    return str(localblog.load_config().get("hero_images", "gemini"))
+
+
+def check(path: Path, posts: dict) -> list[str]:
+    """Checks an image the writer made, before it is pushed: content/local-blog/images/<post id>.webp."""
+    errors = []
+    if not localblog.ID_RE.match(path.stem) or path.suffix != ".webp":
+        errors.append("file name must be <post id>.webp, e.g. 2026-12-27-some-slug.webp")
+    elif path.stem not in posts:
+        errors.append("no valid post with this id: " + path.stem)
+    if not valid_file(path):
+        errors.append(f"must be a real WebP file of 1,000-{MAX_BYTES:,} bytes, 400-2000 px wide")
+        return errors
+    from PIL import Image
+    with Image.open(path) as im:
+        ratio = im.width / im.height
+    if not 1.70 <= ratio <= 1.85:
+        errors.append(f"must be landscape 16:9 (width / height {ratio:.2f}; allowed 1.70-1.85)")
+    return errors
+
+
 def reserve(posts: dict, images: Path, today: str, limit: int | None = None) -> tuple[str, str]:
+    if hero_mode() == "writer":
+        return "", "hero images are made by the article writer (config hero_images = writer)"
     ledger = load_ledger(images)
     limit = daily_limit(today) if limit is None else limit
     slots = day_slots(ledger, today)
@@ -281,7 +311,7 @@ def http_call(key: str):
 
 def main(argv):
     ap = argparse.ArgumentParser()
-    ap.add_argument("command", choices=["reserve", "svg", "generate"])
+    ap.add_argument("command", choices=["reserve", "svg", "generate", "check"])
     ap.add_argument("--dir", action="append", default=[])
     ap.add_argument("--images")
     ap.add_argument("--post", default="")
@@ -298,6 +328,10 @@ def main(argv):
             return 1
         sys.stdout.write(localblog.art_svg(posts[args.post], cfg))
         return 0
+    if args.command == "check":
+        errors = check(Path(args.post), posts)
+        print("IMAGE_OK" if not errors else "IMAGE_NG\n" + "\n".join(errors))
+        return 0 if not errors else 1
     images = Path(args.images or "")
     if not args.images:
         print("--images is required", file=sys.stderr)

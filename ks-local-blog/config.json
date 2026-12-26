@@ -6,6 +6,7 @@
   "content_branch": "kansai-local-blog",
   "posts_path": "content/local-blog/posts",
   "images_path": "content/local-blog/images",
+  "hero_images": "writer",
   "publish_hour_jst": 12,
   "blocked_slugs": [],
   "areas": {

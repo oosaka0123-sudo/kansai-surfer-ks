@@ -413,13 +413,48 @@ def test_image_rules():
         ok(res.startswith("failed") and len(n) == 1 and not (images / f'{p["_id"]}.webp').exists(), "an unusable 200 answer is never retried")
 
 
+def test_writer_images():
+    """From 2026-12-26 the writer (Antigravity) makes the hero image; the Gemini job must not reserve or overwrite."""
+    ok(lb.load_config().get("hero_images") == "writer", "config hero_images must be writer")
+    try:
+        from PIL import Image
+    except ImportError:
+        print("SKIP writer image tests: Pillow is not installed")
+        return
+    real = image.hero_mode
+    try:
+        image.hero_mode = lambda: "writer"
+        p = sample()
+        posts = {p["_id"]: p}
+        with tempfile.TemporaryDirectory() as tmp:
+            images = Path(tmp)
+            pid, why = image.reserve(posts, images, p["date"])
+            ok(pid == "" and "writer" in why, "writer mode: the paid job reserves nothing")
+            ok(not (images / "ledger.json").exists(), "writer mode: no ledger entry is written")
+            good = images / f'{p["_id"]}.webp'
+            Image.effect_noise((160, 90), 60).convert("RGB").resize((1600, 900)).save(good, "WEBP", quality=80)
+            ok(image.check(good, posts) == [], "a 1600x900 WebP for a real post passes: " + str(image.check(good, posts)))
+            square = images / "square.webp"
+            Image.effect_noise((80, 80), 60).convert("RGB").resize((800, 800)).save(square, "WEBP", quality=80)
+            ok(image.check(square, posts), "a square image with a wrong name is refused")
+            stray = images / "2026-12-12-no-such-post.webp"
+            Image.effect_noise((160, 90), 60).convert("RGB").resize((1600, 900)).save(stray, "WEBP", quality=80)
+            ok(any("no valid post" in e for e in image.check(stray, posts)), "an image without its post is refused")
+            ok(p["_id"] in lb.load_images([images]), "the build picks up the writer's image")
+    finally:
+        image.hero_mode = real
+
+
 def main():
+    real_mode = image.hero_mode
+    image.hero_mode = lambda: "gemini"  # the older image tests check the paid job itself
     for name, fn in list(globals().items()):
         if name.startswith("test_") and callable(fn):
             try:
                 fn()
             except Exception as exc:  # noqa: BLE001
                 FAILS.append(f"{name} crashed: {exc!r}")
+    image.hero_mode = real_mode
     if FAILS:
         print("FAIL")
         print("\n".join(FAILS))
