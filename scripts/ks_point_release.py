@@ -1,4 +1,4 @@
-"""Only replace a known public point HTML revision. No directory sync or delete."""
+"""Only replace a known public point HTML revision. No directory sync or live-path deletion."""
 import io
 import os
 import ssl
@@ -49,17 +49,28 @@ def read(page):
 
 
 def write(page, data, expected):
+    require(page in PAGES, "Invalid page")
     # Never truncate the live path. A server refusing rename-over-existing fails closed.
     temp = ".ks-" + uuid.uuid4().hex + ".html"
     with connect() as ftp:
         staged = io.BytesIO()
         live = io.BytesIO()
-        ftp.storbinary("STOR " + temp, io.BytesIO(data))
-        ftp.retrbinary("RETR " + temp, staged.write)
-        require(staged.getvalue() == data, "Staging failed")
-        ftp.retrbinary("RETR " + page, live.write)
-        require(live.getvalue() == expected, "Concurrent edit")
-        ftp.rename(temp, page)
+        try:
+            ftp.storbinary("STOR " + temp, io.BytesIO(data))
+            ftp.retrbinary("RETR " + temp, staged.write)
+            require(staged.getvalue() == data, "Staging failed")
+            ftp.retrbinary("RETR " + page, live.write)
+            require(live.getvalue() == expected, "Concurrent edit")
+            ftp.rename(temp, page)
+        except Exception:
+            # Only remove our own unpredictable staging name, never a live path.
+            # A broken connection may prevent cleanup; preserve the original failure.
+            try:
+                ftp.delete(temp)
+            except Exception:
+                print("Staging cleanup could not be verified; check the generated temporary file before retrying",
+                      file=sys.stderr)
+            raise
 
 
 def public_matches(page, data):
@@ -85,8 +96,8 @@ def release(page, previous, target, apply):
         require(public_matches(page, backup), "FTPS and HTTPS disagree: no changes")
         return "Already current and publicly verified"
     require(backup == previous, "Production drift: publish blocked. No changes")
+    require(public_matches(page, backup), "FTPS and HTTPS disagree: no changes")
     if not apply:
-        require(public_matches(page, backup), "FTPS and HTTPS disagree: no changes")
         return "Preflight passed. No changes"
     require(read(page) == backup, "Concurrent edit: stop")
     write(page, target, backup)
@@ -97,6 +108,7 @@ def release(page, previous, target, apply):
         if current == target:
             write(page, backup, target)
             require(read(page) == backup, "Recovery failed")
+            require(public_matches(page, backup), "Recovery bytes restored but public verification failed; manual review required")
             raise RuntimeError("Publication failed. Previous bytes restored") from None
         require(current == backup, "Unknown or partial live version: manual recovery required")
         raise RuntimeError("Publication failed. Original bytes present") from None
