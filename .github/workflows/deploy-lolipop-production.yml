@@ -40,6 +40,6 @@ jobs:
         env:
           PAGE: ${{ inputs.page }}
           APPLY: ${{ inputs.publish }}
-          FTP_USERNAME: ${{ secrets.KS_PROD_FTP_USER }}
-          FTP_PASSWORD: ${{ secrets.KS_PROD_FTP_PASSWORD }}
+          FTP_USERNAME: ${{ secrets.KS_NAMI_FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
         run: python3 scripts/ks_point_release.py
