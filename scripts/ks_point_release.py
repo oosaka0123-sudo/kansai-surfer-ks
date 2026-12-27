@@ -1,0 +1,115 @@
+"""Only replace a known public point HTML revision. No directory sync or delete."""
+import io
+import os
+import ssl
+import uuid
+import subprocess
+import sys
+import time
+from ftplib import FTP_TLS
+from pathlib import Path
+from urllib.request import urlopen
+
+PAGES = {p + ".html" for p in
+         "isonoura ikumi irago komatsu kounohama hakuto hamadutu shizunami takahama".split()}
+
+
+def require(ok, reason):
+    if not ok:
+        raise RuntimeError(reason)
+
+
+def prepare(page, dest):
+    require(page in PAGES and not Path(page).is_symlink(), "Invalid page")
+    revisions = subprocess.check_output(
+        ["git", "log", "--first-parent", "-2", "--format=%H", "--", page]
+    ).splitlines()
+    require(len(revisions) == 2, "No previous version")
+    with dest.open("xb") as out:
+        subprocess.run(["git", "show", revisions[1].decode() + ":" + page],
+                       stdout=out, check=True)
+
+
+def connect():
+    ftp = FTP_TLS(context=ssl.create_default_context(), timeout=25)
+    ftp.connect("ftp.lolipop.jp")
+    ftp.login(os.environ["FTP_USERNAME"], os.environ["FTP_PASSWORD"])
+    ftp.prot_p()
+    ftp.cwd("/kansai")
+    return ftp
+
+
+def read(page):
+    data = io.BytesIO()
+    with connect() as ftp:
+        ftp.retrbinary("RETR " + page, data.write)
+    return data.getvalue()
+
+
+def write(page, data, expected):
+    # Never truncate the live path. A server refusing rename-over-existing fails closed.
+    temp = ".ks-" + uuid.uuid4().hex + ".html"
+    with connect() as ftp:
+        staged = io.BytesIO()
+        live = io.BytesIO()
+        ftp.storbinary("STOR " + temp, io.BytesIO(data))
+        ftp.retrbinary("RETR " + temp, staged.write)
+        require(staged.getvalue() == data, "Staging failed")
+        ftp.retrbinary("RETR " + page, live.write)
+        require(live.getvalue() == expected, "Concurrent edit")
+        ftp.rename(temp, page)
+
+
+def public_matches(page, data):
+    url = "https://kansai.rss7.net/" + page
+    for attempt in range(3):
+        try:
+            with urlopen(url + "?ks_verify=" + str(time.time_ns()), timeout=15) as r:
+                if r.geturl().split("?")[0] == url and r.read(len(data)+1) == data:
+                    return True
+        except OSError:
+            pass
+        time.sleep(2)
+    return False
+
+
+def release(page, previous, target, apply):
+    require(page in PAGES, "Invalid page")
+    for data in (previous, target):
+        require(b"<html" in data.lower() and b"</html>" in data.lower()
+                and b"<?php" not in data.lower(), "Invalid HTML")
+    backup = read(page)
+    if backup == target:
+        return "Already current"
+    require(backup == previous, "Production drift: stop")
+    if not apply:
+        return "Preflight passed. No changes"
+    require(read(page) == backup, "Concurrent edit: stop")
+    write(page, target, backup)
+    try:
+        require(read(page) == target and public_matches(page, target), "Verification failed")
+    except Exception:
+        current = read(page)
+        if current == target:
+            write(page, backup, target)
+            require(read(page) == backup, "Recovery failed")
+            raise RuntimeError("Publication failed. Previous bytes restored") from None
+        require(current == backup, "Unknown or partial live version: manual recovery required")
+        raise RuntimeError("Publication failed. Original bytes present") from None
+    return "Published and verified"
+
+
+if __name__ == "__main__":
+    page = os.environ["PAGE"]
+    require(page in PAGES, "Invalid page")
+    prior = Path(os.environ["RUNNER_TEMP"]) / "ks-prior.html"
+    if sys.argv[1:] == ["prepare"]:
+        prepare(page, prior)
+    else:
+        try:
+            print(release(page, prior.read_bytes(), Path(page).read_bytes(),
+                          os.environ.get("APPLY") == "true"))
+        except RuntimeError as error:
+            sys.exit(str(error))
+        except Exception:
+            sys.exit("FTPS or verification error. Check live state before retrying")
