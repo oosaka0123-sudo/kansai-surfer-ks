@@ -15,11 +15,12 @@ from urllib.request import urlopen
 # Direct workflow execution and unittest package imports share this module.
 if __package__:
     from .ks_release_records import candidate, verified_baseline
+    from .ks_deploy_scope import ALLOWED_POINT_HTML, allowed_point
 else:
     from ks_release_records import candidate, verified_baseline
+    from ks_deploy_scope import ALLOWED_POINT_HTML, allowed_point
 
-PAGES = {p + ".html" for p in
-         "isonoura ikumi irago komatsu kounohama hakuto hamadutu shizunami takahama".split()}
+PAGES = ALLOWED_POINT_HTML
 
 
 def require(ok, reason):
@@ -28,7 +29,7 @@ def require(ok, reason):
 
 
 def prepare(page, dest, baseline='previous_git', apply=False):
-    require(page in PAGES and not Path(page).is_symlink(), "Invalid page")
+    require(allowed_point(page) and not Path(page).is_symlink(), "Invalid page")
     if baseline == "last_verified":
         data = verified_baseline(page, PAGES)
         with dest.open("xb") as out:
@@ -64,7 +65,7 @@ def read(page):
 
 
 def write(page, data, expected):
-    require(page in PAGES, "Invalid page")
+    require(allowed_point(page), "Invalid page")
     # Never truncate the live path. A server refusing rename-over-existing fails closed.
     temp = ".ks-" + uuid.uuid4().hex + ".html"
     with connect() as ftp:
@@ -103,7 +104,7 @@ def public_matches(page, data):
 
 def inspect_live(page, target):
     """Read public HTML only; report hashes, never raw content or writes."""
-    require(page in PAGES, "Invalid page")
+    require(allowed_point(page), "Invalid page")
     live = read(page)
     require(b"<html" in live.lower() and b"</html>" in live.lower()
             and b"<?php" not in live.lower(), "Invalid public HTML")
@@ -115,7 +116,7 @@ def inspect_live(page, target):
 
 def inspect_pages(page, apply, commit=None, run_id=None):
     require(not apply, "Live inspection never writes")
-    require(page == "all" or page in PAGES, "Invalid page")
+    require(page == "all" or allowed_point(page), "Invalid page")
     results = []
     failed = False
     for name in sorted(PAGES) if page == "all" else [page]:
@@ -133,7 +134,7 @@ def inspect_pages(page, apply, commit=None, run_id=None):
 
 
 def release(page, previous, target, apply):
-    require(page in PAGES, "Invalid page")
+    require(allowed_point(page), "Invalid page")
     for data in (previous, target):
         require(b"<html" in data.lower() and b"</html>" in data.lower()
                 and b"<?php" not in data.lower(), "Invalid HTML")
@@ -167,7 +168,7 @@ if __name__ == "__main__":
     apply = os.environ.get("APPLY") == "true"
     if baseline == "inspect_live":
         require(not apply, "Live inspection never writes")
-        require(page == "all" or page in PAGES, "Invalid page")
+        require(page == "all" or allowed_point(page), "Invalid page")
         if sys.argv[1:] == ["prepare"]:
             print("Read-only live inspection prepared; no previous Git version required")
         else:
@@ -185,7 +186,7 @@ if __name__ == "__main__":
             if any(not row["main_matches"] for row in results):
                 sys.exit("Production drift found in read-only inspection; no writes")
         sys.exit(0)
-    require(page in PAGES, "Invalid page")
+    require(allowed_point(page), "Invalid page")
     prior = Path(os.environ["RUNNER_TEMP"]) / "ks-prior.html"
     if sys.argv[1:] == ["prepare"]:
         prepare(page, prior, baseline, apply)
