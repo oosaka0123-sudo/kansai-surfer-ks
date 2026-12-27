@@ -2,10 +2,8 @@ name: Security guardrails for public backups
 
 on:
   pull_request:
-    paths:
-      - '.github/workflows/**'
-      - 'scripts/**'
-      - 'docs/BACKUP_SECURITY_POLICY.md'
+    branches: [main]
+  merge_group:
   push:
     branches:
       - main
@@ -30,7 +28,7 @@ jobs:
           persist-credentials: false
 
       - name: Run backup security guardrail unit tests
-        run: python3 -m unittest -v scripts/test_backup_guardrails.py
+        run: python3 -m unittest -v scripts/test_backup_guardrails.py scripts/test_ks_point_release.py
 
       - name: Audit all workflows and scripts for public backup risks
         run: python3 scripts/check_public_backup_guardrails.py
