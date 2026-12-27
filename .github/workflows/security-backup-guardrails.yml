@@ -19,6 +19,8 @@ on:
       - 'docs/ks-last-published-records.json'
       - 'scripts/check_pr_overlap.py'
       - 'scripts/test_pr_overlap.py'
+      - 'scripts/ks_deploy_scope.py'
+      - 'scripts/test_ks_deploy_scope.py'
   workflow_dispatch:
 
 permissions:
@@ -36,7 +38,7 @@ jobs:
           persist-credentials: false
 
       - name: Run backup security guardrail unit tests
-        run: python3 -m unittest -v scripts/test_backup_guardrails.py scripts/test_ks_point_release.py scripts/test_ks_release_records.py scripts/test_pr_overlap.py
+        run: python3 -m unittest -v scripts/test_backup_guardrails.py scripts/test_ks_point_release.py scripts/test_ks_release_records.py scripts/test_pr_overlap.py scripts/test_ks_deploy_scope.py
 
       - name: Advisory open PR overlap check
         if: github.event_name == 'pull_request'
