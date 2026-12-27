@@ -10,6 +10,7 @@ import sys
 import tarfile
 import tempfile
 import unittest
+from unittest import mock
 import zipfile
 from pathlib import Path
 
@@ -141,6 +142,43 @@ class TestBackupArtifactGuard(unittest.TestCase):
                     guard.encrypt_backup(src, Path(td) / "a.tar.gpg", env_var=env_var)
         finally:
             os.environ.pop(env_var, None)
+
+
+    def test_rejects_multiline_or_blank_key(self):
+        for key in ("short\n" + "a" * 40, "a" * 32 + "\r", "a" * 32 + "\x00", " " * 40):
+            with mock.patch.object(guard.os, "environ", {"KS_TEST_KEY": key}):
+                with self.assertRaises(ValueError):
+                    guard._require_passphrase("KS_TEST_KEY")
+
+    def test_preserves_existing_encrypted_output(self):
+        with tempfile.TemporaryDirectory() as td, mock.patch.dict(os.environ, {"KS_TEST_KEY": "a" * 40}):
+            src = Path(td) / "src.txt"
+            src.write_text("synthetic")
+            dest = Path(td) / "out.gpg"
+            dest.write_bytes(b"previous encrypted fixture")
+            with mock.patch.object(guard.subprocess, "run") as run:
+                with self.assertRaises(FileExistsError):
+                    guard.encrypt_backup(src, dest, env_var="KS_TEST_KEY")
+                run.assert_not_called()
+            self.assertEqual(dest.read_bytes(), b"previous encrypted fixture")
+
+    def test_unverified_ciphertext_never_gets_output_name(self):
+        with tempfile.TemporaryDirectory() as td, mock.patch.dict(os.environ, {"KS_TEST_KEY": "a" * 40}):
+            src = Path(td) / "src.txt"
+            src.write_text("synthetic")
+            dest = Path(td) / "out.gpg"
+            def fake_run(args, **kwargs):
+                if "--symmetric" in args:
+                    self.assertIn("--s2k-mode", args)
+                    self.assertIn("SHA256", args)
+                    Path(args[args.index("--output")+1]).write_bytes(b"cipher fixture")
+                    return mock.Mock()
+                return mock.Mock(stdout=b"wrong tar bytes")
+            with mock.patch.object(guard.subprocess, "run", side_effect=fake_run):
+                with self.assertRaisesRegex(RuntimeError, "round-trip"):
+                    guard.encrypt_backup(src, dest, env_var="KS_TEST_KEY")
+            self.assertFalse(dest.exists())
+            self.assertEqual(list(Path(td).glob(".ks-cipher-*")), [])
 
 
 class TestWorkflowAuditor(unittest.TestCase):
