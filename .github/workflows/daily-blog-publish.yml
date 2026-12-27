@@ -33,6 +33,7 @@ jobs:
       github.ref == 'refs/heads/main' &&
       (github.event_name != 'workflow_run' || github.event.workflow_run.head_branch == 'ks-blog-research')
     runs-on: ubuntu-latest
+    environment: production
     timeout-minutes: 8
     env:
       FTP_HOST: ftp.lolipop.jp
