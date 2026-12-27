@@ -20,7 +20,9 @@ jobs:
   refresh:
     if: >-
       ${{
-        github.event_name == 'schedule' ||
+        github.repository == 'oosaka0123-sudo/kansai-surfer-ks' &&
+        github.ref == 'refs/heads/main' &&
+        (github.event_name == 'schedule' ||
         github.event_name == 'workflow_dispatch' ||
         (
           github.event_name == 'issue_comment' &&
@@ -30,8 +32,10 @@ jobs:
           github.event.issue.pull_request == null &&
           contains(github.event.comment.body, '@refresh-nami-search-wave')
         )
+        )
       }}
     runs-on: ubuntu-latest
+    environment: production
     timeout-minutes: 10
     env:
       DEPLOY_HOST: ftp.lolipop.jp
