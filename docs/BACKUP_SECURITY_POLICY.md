@@ -47,3 +47,7 @@
 - 新規または変更された該当ワークフローはCIで停止します。公開アップロードを削除し、必要なロールバック原本を同じジョブ内に残すか、別途承認・検証された非公開の保管経路へ移してください。
 - 移行中に既存の定時更新を止めないため、既存定義の正確なSHA-256のみを `scripts/legacy_ftp_artifact_workflows.json` に記録しています。これは安全認定ではなく暫定の改変検知です。対象ファイル変更時は従来の例外を自動継承しません。従来の危険ファイル・全量mirror・秘密情報検査は例外対象外です。
 - 例外を増やしたり自動更新したりしないでください。既存公開原本・旧ブランチの残存リスク、Secrets移行は別途解消が必要です。本検査は静的な追加防御であり、すべての間接呼び出しや悪意あるCI改変の検出を保証するものではありません。
+
+### Local encryption output safety
+
+New backups use GnuPG AES-256 symmetric encryption with explicitly iterated and salted S2K, SHA-256 and an explicit iteration count. The passphrase must be a securely retained random value of at least 32 characters; line breaks, NUL and whitespace-only keys are rejected before encryption. Ciphertext is staged in a private temporary directory, decrypted and checked byte-for-byte, then linked into the final output path without replacing an existing archive. Any failed or unverified encryption leaves no final backup artifact. This hardening is not permission to store production originals in public Actions Artifacts; prefer private backup storage.
