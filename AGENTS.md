@@ -13,8 +13,7 @@ Safely maintain the existing Kansai Surfer KS website without breaking productio
 7. Do not invent or replace runtime data merely to make code appear functional.
 8. Prefer small, reviewable changes.
 9. Review and test changes before merging.
-10. AI may execute existing site-specific production deployment after verified merge, without separate owner approval.
-    (Superseded by "PR・Merge・Deploy Rule — Owner Approval per PR" below: merge only after the owner approves that specific PR.)
+10. Follow the PR・Merge・Deploy Rule below for review, approval scope, and production changes.
 
 ## Workflow
 - Work on a feature/fix branch.
@@ -38,17 +37,8 @@ When the user says `このチャット内容をリポジトリに保存して` o
 
 Before writing, separate confirmed decisions, unresolved items, and next actions. Prefer state replacement for current specification and handoff state; avoid append-only chat summaries that can become stale. After saving, report which files were changed and what information was intentionally not duplicated.
 
-## 自律マージ・本番配信（2026-12-07 オーナー承認）
-
-※本節は下記「PR・Merge・Deploy Rule — Owner Approval per PR」（2026-12-09）が優先する。マージはオーナーがそのPRを承認した場合のみ行う。
-
-- 実装 → PR → 差分確認・テスト・CI・必要な独立レビュー → 修復 → マージ → 既存の当サイト専用配信経路でデプロイ → 本番検証まで、AIが都度オーナー承認なしで実行する。GitHub標準のAuto-mergeが無効でも、検証合格後は通常のマージを使用できる。
-- 失敗時は原因修復と再検証、必要に応じて既存の復旧手順に従う。未検証・失敗・権限不足を成功としない。テスト・必要な独立レビュー・配信範囲確認・バックアップ／ロールバックの安全策は維持する。
-- 許可は当サイトの通常変更・既存配信経路の実行に限定する。main直接push・force-push、他サイト変更、認証・権限・Secret・DNS・課金設定変更、未承認の追加課金、破壊的操作、新たな配信基盤の変更は対象外。共通マスターの安全ルールを維持する。
-- 既存文書の通常マージ・既存経路による配信に関する都度承認待ち記述より本方針を優先する。
-
 ## PR・Merge・Deploy Rule — Owner Approval per PR
-本ルールは従来の自動マージ許可（Project側ルールやユーザー方針による、PRごとのオーナー承認なしのMerge / Deploy許可）より優先する。
+通常変更は本ルールを適用する。オーナーが現行タスクについて明示的に範囲を定めて承認した場合は、その範囲内でのみ進める。恒久的な権限変更とみなさない。セキュリティ・認証情報・配信経路・他サイトには影響範囲を広げない。
 
 ### PR・マージ・デプロイ共通ルール
 1. 作業ブランチで実装・テストを行い、PRを作成する。
@@ -60,7 +50,9 @@ Before writing, separate confirmed decisions, unresolved items, and next actions
 7. PR番号・デプロイ結果・本番確認結果を報告する。
 8. ファイル削除・ブランチ削除・課金操作は別途承認を得る。
 9. mainへの直接プッシュ・強制プッシュは禁止。
-10. 1 Task = 1 Active Ownerを厳守し、重複作業を防止する。
+10. 1 Task = 1 Active Ownerを厳守し、重複作業を防止する。1タスク1作業ブランチ1PRを基本にし、未マージPRの対象パスと競合する場合は先に調整する。
+11. 本番配信前に公開対象・前回配信記録・現行本番の差異を確認する。差異や検証不能を成功扱いしない。定期処理とサイトデザインの所有範囲を分離し、保護対象の本番固有設定を取得・公開Artifact化・上書きしない。
+12. 新規・変更する配信ワークフローは、既存の定期処理と競合しないこと、秘密情報を直接記述しないこと、アップロード対象の検査を経ることをレビューする。
 
 ### 作業停止を防ぐルール
 - 調査、実装、テスト、PR作成までは承認不要。
