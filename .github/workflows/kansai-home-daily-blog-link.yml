@@ -4,8 +4,8 @@ name: Kansai homepage daily blog link
 # checks that https://kansai.rss7.net/daily/ is live with the site shell, then
 # replaces
 # the homepage "ブログ記事のシステムメンテナンス中" notice with a link to /daily/.
-# Only that paragraph of /kansai/index.html changes; the original is kept as an
-# artifact before any write, and is restored automatically (and the restore
+# Only that paragraph of /kansai/index.html changes; the original remains in
+# the runner for the current operation, and is restored automatically (and the restore
 # checked over FTPS and HTTPS) if the live page does not verify.
 
 on:
@@ -64,15 +64,8 @@ jobs:
           KS_FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
           KS_FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
         run: python3 scripts/publish-home-daily-blog-link.py prepare
-      - name: Guard public homepage backup before upload
+      - name: Check runner-local homepage rollback copy
         run: python3 scripts/backup_artifact_guard.py check-dir "${{ runner.temp }}/ks-home-daily-link/index.before.html"
-      - name: Back up the current public homepage
-        uses: actions/upload-artifact@v4
-        with:
-          name: kansai-home-daily-link-before-${{ github.run_id }}
-          path: ${{ runner.temp }}/ks-home-daily-link/index.before.html
-          if-no-files-found: error
-          retention-days: 14
       - name: Swap the notice for the link and verify both public routes
         env:
           KS_FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
