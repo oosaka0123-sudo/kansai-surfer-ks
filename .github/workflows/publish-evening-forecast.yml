@@ -99,16 +99,9 @@ jobs:
             --post-out "$W/after/${SLUG}.php" \
             --articles-out "$W/after/articles.json"
 
-      - name: Guard backup artifact before upload
+      - name: Check runner-local articles rollback copy
         if: steps.target.outputs.ready == 'true'
         run: python3 scripts/backup_artifact_guard.py check-dir "${{ runner.temp }}/ks-evening-forecast/before/articles.json"
-
-      - uses: actions/upload-artifact@v4
-        if: steps.target.outputs.ready == 'true'
-        with:
-          name: ks-evening-articles-before-${{ steps.target.outputs.slug }}
-          path: ${{ runner.temp }}/ks-evening-forecast/before/articles.json
-          retention-days: 14
 
       - name: Publish single article and articles.json with rollback
         if: steps.target.outputs.ready == 'true'
