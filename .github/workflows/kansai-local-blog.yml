@@ -165,6 +165,8 @@ jobs:
             mkdir -p "$RUNNER_TEMP/content/content/local-blog/posts"
           fi
       - name: 5. 公開部 — build
+        env:
+          KS_GUIDE_MAPS_BROWSER_KEY: ${{ secrets.KS_GUIDE_MAPS_BROWSER_KEY }}
         run: |
           set -euo pipefail
           python3 -E ks-local-blog/localblog.py build "$RUNNER_TEMP/site" \
