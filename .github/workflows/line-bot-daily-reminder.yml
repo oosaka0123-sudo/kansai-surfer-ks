@@ -11,7 +11,9 @@ permissions:
 
 jobs:
   check-line-intro-age:
+    if: github.repository == 'oosaka0123-sudo/kansai-surfer-ks' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    environment: production
     steps:
       - name: Trigger isolated nami reminder check
         shell: bash
