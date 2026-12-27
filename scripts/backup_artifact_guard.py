@@ -302,6 +302,8 @@ def encrypt_backup(src_path: Path, out_gpg: Path, env_var: str = "BACKUP_ENCRYPT
         out_gpg.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="ks-enc-backup-") as td:
             tar_path = Path(td) / "backup.tar"
+            gpg_home = Path(td) / "gnupg"
+            gpg_home.mkdir(mode=0o700)
             with tarfile.open(tar_path, "w") as tf:
                 if src_path.is_file():
                     tf.add(src_path, arcname=src_path.name)
@@ -320,6 +322,8 @@ def encrypt_backup(src_path: Path, out_gpg: Path, env_var: str = "BACKUP_ENCRYPT
                     [
                         "gpg",
                         "--no-options",
+                        "--homedir",
+                        str(gpg_home),
                         "--batch",
                         "--no-symkey-cache",
                         "--pinentry-mode",
@@ -349,6 +353,8 @@ def encrypt_backup(src_path: Path, out_gpg: Path, env_var: str = "BACKUP_ENCRYPT
                     [
                         "gpg",
                         "--no-options",
+                        "--homedir",
+                        str(gpg_home),
                         "--batch",
                         "--no-symkey-cache",
                         "--pinentry-mode",
@@ -380,24 +386,29 @@ def decrypt_backup(src_gpg: Path, dest_dir: Path, env_var: str = "BACKUP_ENCRYPT
 
     old_umask = os.umask(0o077)
     try:
-        dec_proc = subprocess.run(
-            [
-                "gpg",
-                "--no-options",
-                "--batch",
-                "--no-symkey-cache",
-                "--pinentry-mode",
-                "loopback",
-                "--passphrase-fd",
-                "0",
-                "--decrypt",
-                str(src_gpg),
-            ],
-            input=(passphrase + "\n").encode("utf-8"),
-            check=True,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-        )
+        with tempfile.TemporaryDirectory(prefix="ks-dec-gpg-") as td:
+            gpg_home = Path(td) / "gnupg"
+            gpg_home.mkdir(mode=0o700)
+            dec_proc = subprocess.run(
+                [
+                    "gpg",
+                    "--no-options",
+                    "--homedir",
+                    str(gpg_home),
+                    "--batch",
+                    "--no-symkey-cache",
+                    "--pinentry-mode",
+                    "loopback",
+                    "--passphrase-fd",
+                    "0",
+                    "--decrypt",
+                    str(src_gpg),
+                ],
+                input=(passphrase + "\n").encode("utf-8"),
+                check=True,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
         dest_dir.mkdir(parents=True, exist_ok=True)
         resolved_dest = dest_dir.resolve()
         with tarfile.open(fileobj=io.BytesIO(dec_proc.stdout), mode="r:*") as tf:
