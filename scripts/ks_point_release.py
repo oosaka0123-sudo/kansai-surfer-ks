@@ -1,5 +1,6 @@
 """Only replace a known public point HTML revision. No directory sync or live-path deletion."""
 import io
+import json
 import os
 import ssl
 import uuid
@@ -10,6 +11,12 @@ from ftplib import FTP_TLS
 from pathlib import Path
 from urllib.request import urlopen
 
+# Direct workflow execution and unittest package imports share this module.
+if __package__:
+    from .ks_release_records import candidate, verified_baseline
+else:
+    from ks_release_records import candidate, verified_baseline
+
 PAGES = {p + ".html" for p in
          "isonoura ikumi irago komatsu kounohama hakuto hamadutu shizunami takahama".split()}
 
@@ -19,8 +26,15 @@ def require(ok, reason):
         raise RuntimeError(reason)
 
 
-def prepare(page, dest):
+def prepare(page, dest, baseline='previous_git', apply=False):
     require(page in PAGES and not Path(page).is_symlink(), "Invalid page")
+    if baseline == "last_verified":
+        data = verified_baseline(page, PAGES)
+        with dest.open("xb") as out:
+            out.write(data)
+        return
+    require(baseline == "previous_git", "Invalid baseline source")
+    require(not apply, "Publish requires a verified last-published record")
     revisions = subprocess.check_output(
         ["git", "log", "--first-parent", "-2", "--format=%H", "--", page]
     ).splitlines()
@@ -119,12 +133,29 @@ if __name__ == "__main__":
     page = os.environ["PAGE"]
     require(page in PAGES, "Invalid page")
     prior = Path(os.environ["RUNNER_TEMP"]) / "ks-prior.html"
+    baseline = os.environ.get("BASELINE_SOURCE", "previous_git")
+    apply = os.environ.get("APPLY") == "true"
     if sys.argv[1:] == ["prepare"]:
-        prepare(page, prior)
+        prepare(page, prior, baseline, apply)
     else:
         try:
-            print(release(page, prior.read_bytes(), Path(page).read_bytes(),
-                          os.environ.get("APPLY") == "true"))
+            require(not apply or baseline == "last_verified",
+                    "Publish requires a verified last-published record")
+            target = Path(page).read_bytes()
+            result = release(page, prior.read_bytes(), target, apply)
+            print(result)
+            # Only an exact verified current Git target earns a record candidate.
+            # Record metadata must be reviewed and committed via a separate PR.
+            if result in ("Already current and publicly verified", "Published and verified"):
+                commit = os.environ.get("GITHUB_SHA")
+                run_id = os.environ.get("GITHUB_RUN_ID")
+                if commit and run_id:
+                    record = candidate(page, PAGES, commit, target, int(run_id))
+                    line = "VERIFIED_RECORD_CANDIDATE " + json.dumps(record, sort_keys=True)
+                    print(line)
+                    if os.environ.get("GITHUB_STEP_SUMMARY"):
+                        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+                            summary.write("\n" + line + "\n")
         except RuntimeError as error:
             sys.exit(str(error))
         except Exception:
