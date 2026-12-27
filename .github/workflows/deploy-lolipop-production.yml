@@ -7,8 +7,13 @@ on:
         type: choice
         required: true
         options: [isonoura.html, ikumi.html, irago.html, komatsu.html, kounohama.html, hakuto.html, hamadutu.html, shizunami.html, takahama.html]
+      baseline:
+        description: previous_git is read-only; last_verified is required for publish
+        type: choice
+        options: [previous_git, last_verified]
+        default: previous_git
       publish:
-        description: Publish only if live bytes match the previous Git version
+        description: Publish only with a verified last-published record and matching live bytes
         type: boolean
         default: false
 permissions:
@@ -29,10 +34,12 @@ jobs:
           fetch-tags: false
           persist-credentials: false
           filter: blob:none
-      - name: Confirm current main and prepare previous page
+      - name: Confirm current main and prepare selected baseline
         env:
           PAGE: ${{ inputs.page }}
           GH_TOKEN: ${{ github.token }}
+          BASELINE_SOURCE: ${{ inputs.baseline }}
+          APPLY: ${{ inputs.publish }}
         run: |
           set -euo pipefail
           test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$GITHUB_SHA"
@@ -41,6 +48,7 @@ jobs:
         env:
           PAGE: ${{ inputs.page }}
           APPLY: ${{ inputs.publish }}
+          BASELINE_SOURCE: ${{ inputs.baseline }}
           FTP_USERNAME: ${{ secrets.KS_NAMI_FTP_USER }}
           FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
         run: python3 scripts/ks_point_release.py

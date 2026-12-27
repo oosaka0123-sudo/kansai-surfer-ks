@@ -108,6 +108,8 @@ Main must require PRs and successful `guardrails`, and block force-push and dele
 
 On 2026-12-27 the nine published spot HTML URLs and the same Git main versions all returned HTTP 200 but all 9 differed in content, not only newline encoding. Each published page had seven additional local/regional site links. A previously successful GitHub run is not a faithful last deployed manifest. Do not use the historical nine-spot manifest or previous Git commit as permission to overwrite these pages. Read-only comparison, public-safe source reconciliation in a separate PR, and FTPS/HTTPS agreement are prerequisites for a verified last-published per-path SHA-256 manifest.
 
+The single-point publisher now accepts `baseline: previous_git` only for read-only comparison, and `baseline: last_verified` for publishing. `docs/ks-last-published-records.json` is initially empty; do not invent records. When a read-only run proves current main HTML matches both FTPS and HTTPS, its `VERIFIED_RECORD_CANDIDATE` contains the path, source commit, SHA-256 and GitHub run ID (metadata only). Review the successful exact run and commit the record via a PR. Any later publish must use that verified Git ancestor and checksum, must still compare the live bytes, and can emit a replacement candidate only after successful read-back. The record PR itself never publishes.
+
 Plan a dedicated isolated noindex access-controlled deployment test with harmless fixture HTML and companion versioned JS. Verify successful upload, read-only conflict stop, verification failure, and interrupted two-file release without touching live pages. Keep manual rollback from a known-good private backup as the conservative default; do not overwrite unrecognized concurrent changes.
 
 ## Safety rules
