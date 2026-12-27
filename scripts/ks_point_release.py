@@ -82,11 +82,11 @@ def release(page, previous, target, apply):
                 and b"<?php" not in data.lower(), "Invalid HTML")
     backup = read(page)
     if backup == target:
-        return "Already current"
-    if backup != previous and not apply:
-        return "::warning::Production drift: publish blocked. No changes"
-    require(backup == previous, "Production drift: stop")
+        require(public_matches(page, backup), "FTPS and HTTPS disagree: no changes")
+        return "Already current and publicly verified"
+    require(backup == previous, "Production drift: publish blocked. No changes")
     if not apply:
+        require(public_matches(page, backup), "FTPS and HTTPS disagree: no changes")
         return "Preflight passed. No changes"
     require(read(page) == backup, "Concurrent edit: stop")
     write(page, target, backup)
