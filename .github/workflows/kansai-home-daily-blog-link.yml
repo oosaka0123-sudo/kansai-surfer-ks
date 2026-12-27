@@ -34,6 +34,7 @@ jobs:
       github.repository == 'oosaka0123-sudo/kansai-surfer-ks' && github.ref == 'refs/heads/main' &&
       (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
+    environment: production
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
