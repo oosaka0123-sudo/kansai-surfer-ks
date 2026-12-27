@@ -191,9 +191,64 @@ jobs:
             )
             self.assertEqual(auditor.audit_repository(repo), [])
 
-    def test_current_repository_passes_guardrails(self) -> None:
+    def test_allows_public_html_maps_embed_key_only(self) -> None:
+        fake_maps = "AIza" + ("C" * 35)
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "guide.html").write_text(
+                f'<iframe src="https://www.google.com/maps/embed/v1/place?q=test&key={fake_maps}"></iframe>\n'
+                f'<script id="guide-places-ui" data-key="{fake_maps}"></script>\n',
+                encoding="utf-8",
+            )
+            self.assertEqual(guard.check_directory(root), [])
+
+            # Same pattern in a JS or JSON file must still be blocked
+            (root / "config.json").write_text(f'{{"key": "{fake_maps}"}}', encoding="utf-8")
+            v = guard.check_directory(root)
+            self.assertEqual(len(v), 1)
+            self.assertIn("google_api_key", v[0])
+            self.assertNotIn(fake_maps, v[0])
+
+    def test_blocks_non_fail_closed_encryption_workflow(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            wf_dir = repo / ".github" / "workflows"
+            wf_dir.mkdir(parents=True)
+            (wf_dir / "bad-enc.yml").write_text(
+                """name: Soft skip encryption
+jobs:
+  deploy:
+    steps:
+      - run: |
+          echo "encrypted=false" >> "$GITHUB_OUTPUT"
+          python3 scripts/backup_artifact_guard.py encrypt-backup --src a --out b.tar.gpg
+""",
+                encoding="utf-8",
+            )
+            violations = auditor.audit_repository(repo)
+            self.assertTrue(any("NON_FAIL_CLOSED_ENCRYPTION" in v for v in violations))
+
+    def test_current_repository_passes_guardrails_and_wiring(self) -> None:
         repo_root = Path(__file__).resolve().parent.parent
         self.assertEqual(auditor.audit_repository(repo_root), [])
+
+        # patch-auto-wave-today-research.yml must be manual-only and fail-closed before FTP
+        patch_wf = (repo_root / ".github/workflows/patch-auto-wave-today-research.yml").read_text(encoding="utf-8")
+        self.assertNotIn("\n  push:", patch_wf)
+        self.assertLess(
+            patch_wf.index("Require backup encryption key before any production change"),
+            patch_wf.index("Deploy patched PHP, verify, and auto-rollback on error"),
+        )
+        self.assertLess(
+            patch_wf.index("Upload encrypted backup artifact before production write"),
+            patch_wf.index("Deploy patched PHP, verify, and auto-rollback on error"),
+        )
+
+        # Active public-backup workflows run check-dir before upload-artifact
+        for wf_name in ("publish-evening-forecast.yml", "kansai-home-daily-blog-link.yml"):
+            txt = (repo_root / ".github/workflows" / wf_name).read_text(encoding="utf-8")
+            self.assertIn("backup_artifact_guard.py check-dir", txt)
+            self.assertLess(txt.index("backup_artifact_guard.py check-dir"), txt.index("actions/upload-artifact@"))
 
 
 if __name__ == "__main__":

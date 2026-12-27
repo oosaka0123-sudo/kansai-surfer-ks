@@ -158,6 +158,13 @@ def check_path_safety(rel_path: str) -> List[str]:
     return violations
 
 
+# Public referrer-restricted Google Maps browser embed attributes intentionally
+# rendered in public HTML pages (never server/Gemini API keys).
+PUBLIC_HTML_MAPS_KEY_RE = re.compile(
+    r"""(?:https://www\.google\.com/maps/embed/v1/[a-z]+\?[^"'\s<>]*\bkey=AIza[0-9A-Za-z_-]{35}|<script\s+id="guide-places-ui"\s+data-key="AIza[0-9A-Za-z_-]{35}")"""
+)
+
+
 def scan_bytes_for_secrets(rel_path: str, raw: bytes) -> List[str]:
     """Scan file bytes for high-confidence secrets without printing values."""
     norm = _normalize_rel_path(rel_path)
@@ -167,11 +174,13 @@ def scan_bytes_for_secrets(rel_path: str, raw: bytes) -> List[str]:
     if len(raw) > 5 * 1024 * 1024:
         return []
 
+    is_html = ext in {".html", ".htm"}
     text = raw.decode("utf-8", errors="ignore")
     findings: List[str] = []
     for line_no, line in enumerate(text.splitlines(), 1):
+        scan_line = PUBLIC_HTML_MAPS_KEY_RE.sub("<PUBLIC_MAPS_EMBED_KEY>", line) if is_html else line
         for rule_name, pattern in SECRET_PATTERNS:
-            if pattern.search(line):
+            if pattern.search(scan_line):
                 findings.append(
                     f"secret pattern '{rule_name}' detected in {norm} (line {line_no})"
                 )

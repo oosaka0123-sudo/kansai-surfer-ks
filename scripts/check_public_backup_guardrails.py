@@ -128,6 +128,13 @@ def audit_workflow_file(path: Path, repo_root: Path) -> List[str]:
                     f"[HARDCODED_SECRET] {rel}:{line_no}: matched rule '{rule_name}'"
                 )
 
+    # Rule 4: Workflows using encrypt-backup must fail-closed when the key is missing
+    if "backup_artifact_guard.py encrypt-backup" in text:
+        if "encrypted=false" in text:
+            violations.append(
+                f"[NON_FAIL_CLOSED_ENCRYPTION] {rel}: must fail-closed (exit 1) when backup encryption key is unset instead of skipping"
+            )
+
     return violations
 
 

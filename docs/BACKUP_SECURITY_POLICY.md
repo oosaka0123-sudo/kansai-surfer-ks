@@ -20,8 +20,9 @@
   ```bash
   python3 scripts/backup_artifact_guard.py check-dir "$STAGING_DIR"
   ```
-- **バックアップの暗号化**（`scripts/backup_artifact_guard.py encrypt-backup`）
-  - やむを得ずサーバー側ファイルのロールバック用バックアップを Artifact へ保存する場合は、32文字以上の専用パスフレーズ（例: `secrets.KS_DAILY_BACKUP_KEY`）を用いて AES-256 GPG 暗号化＋復号検証を行い、`.tar.gpg` のみをアップロードします。
+- **バックアップの暗号化（Fail-Closed）**（`scripts/backup_artifact_guard.py encrypt-backup`）
+  - やむを得ずサーバー側ファイルのロールバック用バックアップを Artifact へ保存する場合は、**本番変更の前に**32文字以上の専用パスフレーズ（例: `secrets.KS_DAILY_BACKUP_KEY`）の必須チェックを行い、**未設定時は本番変更ごと `exit 1` で停止**します。
+  - 取得したバックアップは AES-256 GPG 暗号化＋復号検証を行い、`.tar.gpg` のみをアップロード完了してから本番書き込みへ進みます。
   ```bash
   python3 scripts/backup_artifact_guard.py encrypt-backup \
     --src "$BACKUP_SOURCE" \
