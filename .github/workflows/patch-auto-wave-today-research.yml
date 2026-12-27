@@ -7,12 +7,6 @@ name: Connect blog research to production morning generator
 # Re-running is a no-op once the marker is present.
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - 'scripts/patch_auto_wave_today_research.py'
-      - '.github/workflows/patch-auto-wave-today-research.yml'
   workflow_dispatch:
 
 permissions:
@@ -33,13 +27,26 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Require backup encryption key before any production change
+        shell: bash
+        env:
+          BACKUP_ENCRYPTION_KEY: ${{ secrets.KS_DAILY_BACKUP_KEY }}
+        run: |
+          set -euo pipefail
+          if [ "${#BACKUP_ENCRYPTION_KEY}" -lt 32 ]; then
+            echo "::error::KS_DAILY_BACKUP_KEY (>=32 chars) is required before modifying production PHP; stopping without touching production."
+            exit 1
+          fi
+          command -v gpg >/dev/null
+
       - name: Install lftp and PHP
         run: sudo apt-get update -qq && sudo apt-get install -y lftp php-cli
 
       - name: Self-test patcher
         run: python3 scripts/patch_auto_wave_today_research.py --self-test
 
-      - name: Patch, deploy, verify, auto-rollback
+      - name: Download original and prepare patched PHP (no production write yet)
+        id: prepare
         shell: bash
         env:
           FTP_USERNAME: ${{ secrets.KS_NAMI_FTP_USER }}
@@ -65,10 +72,46 @@ jobs:
           set -e
           if [[ $rc -eq 2 ]]; then
             echo "Production generator already uses blog research; nothing to do."
+            echo "needs_deploy=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           [[ $rc -eq 0 ]]
           php -l "$W/patched.php"
+          echo "needs_deploy=true" >> "$GITHUB_OUTPUT"
+
+      - name: Encrypt original.php backup (fail-closed before production write)
+        if: steps.prepare.outputs.needs_deploy == 'true'
+        shell: bash
+        env:
+          BACKUP_ENCRYPTION_KEY: ${{ secrets.KS_DAILY_BACKUP_KEY }}
+        run: |
+          set -euo pipefail
+          ORIG="${{ runner.temp }}/ks-research-patch/original.php"
+          OUT="${{ runner.temp }}/ks-research-patch/auto-wave-today-original.tar.gpg"
+          python3 scripts/backup_artifact_guard.py encrypt-backup --src "$ORIG" --out "$OUT" --env-var BACKUP_ENCRYPTION_KEY
+
+      - name: Upload encrypted backup artifact before production write
+        if: steps.prepare.outputs.needs_deploy == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: auto-wave-today-original-encrypted-${{ github.run_id }}
+          path: ${{ runner.temp }}/ks-research-patch/auto-wave-today-original.tar.gpg
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Deploy patched PHP, verify, and auto-rollback on error
+        if: steps.prepare.outputs.needs_deploy == 'true'
+        shell: bash
+        env:
+          FTP_USERNAME: ${{ secrets.KS_NAMI_FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          set +x
+          W="$RUNNER_TEMP/ks-research-patch"
+          ftp_run() {
+            lftp -u "$FTP_USERNAME","$FTP_PASSWORD" "$FTP_HOST" -e "set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ftp:passive-mode true; $1; bye"
+          }
 
           rollback() {
             echo "::warning::Verification failed; restoring the original auto_wave_today.php."
@@ -83,12 +126,3 @@ jobs:
 
           trap - ERR
           echo "AUTO_WAVE_TODAY_RESEARCH_PATCH_DEPLOYED"
-
-      - name: Keep the original as a private backup artifact
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: auto-wave-today-original
-          path: ${{ runner.temp }}/ks-research-patch/original.php
-          if-no-files-found: ignore
-          retention-days: 30

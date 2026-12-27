@@ -151,6 +151,7 @@ jobs:
       always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' &&
       needs.test.result == 'success' && (needs.image.result == 'success' || needs.image.result == 'skipped' || needs.image.result == 'failure')
     runs-on: ubuntu-latest
+    environment: production
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4

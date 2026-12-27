@@ -476,8 +476,8 @@ def test_place_and_aerial_map():
     out_key = lb.build({p_place["_id"]: p_place}, CFG, {}, now=dt.datetime.fromisoformat("2026-12-12T12:00:00+09:00"), log=lambda m: None, maps_key=dummy_key)
     html_key = out_key[f'local-blog/{p_place["_id"]}/index.html'].decode()
     ok("<iframe" in html_key and "https://www.google.com/maps/embed/v1/place" in html_key, "maps embed place iframe emitted")
-    ok("maptype=satellite" in html_key and "zoom=18" in html_key and "solution_id=gmp_git_agentskills_v1" in html_key,
-       "satellite zoom=18 and attribution present")
+    ok("maptype=satellite" in html_key and "zoom=18" in html_key and "language=ja" in html_key and "region=JP" in html_key and "solution_id" not in html_key,
+       "satellite zoom=18 locale set and unsupported solution_id omitted")
     ok('referrerpolicy="strict-origin-when-cross-origin"' in html_key and "allowfullscreen" in html_key,
        "referrerpolicy and allowfullscreen set")
     ok('class="klb-map-go"' in html_key and "淡嶋神社へ行く" in html_key, "go button present alongside iframe")

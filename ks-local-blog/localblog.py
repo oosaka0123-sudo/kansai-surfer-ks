@@ -671,7 +671,7 @@ def _render_map(post: dict, maps_key: str) -> str:
         embed_url = (
             "https://www.google.com/maps/embed/v1/place"
             f"?key={urllib.parse.quote(maps_key, safe='')}"
-            f"&q={q}&maptype=satellite&zoom={zoom}&language=ja&region=JP&solution_id=gmp_git_agentskills_v1"
+            f"&q={q}&maptype=satellite&zoom={zoom}&language=ja&region=JP"
         )
         iframe = (
             f'<iframe src="{E(embed_url)}" width="100%" height="320" style="border:0" allowfullscreen '

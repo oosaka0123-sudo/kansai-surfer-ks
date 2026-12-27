@@ -21,6 +21,7 @@ jobs:
       group: kansai-instagram-cache
       cancel-in-progress: false
     runs-on: ubuntu-latest
+    environment: production
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4

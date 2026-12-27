@@ -1,0 +1,39 @@
+name: Security guardrails for public backups
+
+on:
+  pull_request:
+    branches: [main]
+  merge_group:
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/**'
+      - 'scripts/backup_artifact_guard.py'
+      - 'scripts/check_public_backup_guardrails.py'
+      - 'scripts/test_backup_guardrails.py'
+      - 'scripts/ks_point_release.py'
+      - 'scripts/test_ks_point_release.py'
+      - 'scripts/ks_release_records.py'
+      - 'scripts/test_ks_release_records.py'
+      - 'docs/ks-last-published-records.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  guardrails:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Run backup security guardrail unit tests
+        run: python3 -m unittest -v scripts/test_backup_guardrails.py scripts/test_ks_point_release.py scripts/test_ks_release_records.py
+
+      - name: Audit all workflows and scripts for public backup risks
+        run: python3 scripts/check_public_backup_guardrails.py

@@ -1,16 +1,21 @@
 name: Publish daily blog research to production data
 
 # The daily research routine pushes blog-research/YYYY-MM-DD.md to the
-# ks-blog-research branch (never to main). A research file merged to main by PR
-# is published the same way. This job validates it and uploads
+# ks-blog-research branch (never to main). The credential-free branch signal
+# starts trusted main code in read-only shadow mode. A separate reviewed PR
+# may enable publication AFTER legacy branch publishing is disabled and credentials migrated.
+# A research file merged to main by PR still publishes as before. This job validates it and uploads
 # /kansai/data/blog-research.json, which the production morning generator
 # (auto_wave_today.php, Claude Haiku 5.5) reads when it writes the day's article.
 # No search API and no Claude API are called here.
 
 on:
+  workflow_run:
+    workflows: ["KS article branch push signal"]
+    types: [completed]
+    branches: [ks-blog-research]
   push:
     branches:
-      - ks-blog-research
       - main
     paths:
       - 'blog-research/*.md'
@@ -24,25 +29,37 @@ permissions:
   contents: read
 
 concurrency:
-  group: ks-blog-research-publish
+  group: ${{ github.event_name == 'workflow_run' && 'ks-blog-research-shadow' || 'ks-blog-research-publish' }}
   cancel-in-progress: false
 
 jobs:
   publish:
-    if: github.ref == 'refs/heads/ks-blog-research' || github.ref == 'refs/heads/main'
+    if: >-
+      github.repository == 'oosaka0123-sudo/kansai-surfer-ks' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.head_branch == 'ks-blog-research'))
     runs-on: ubuntu-latest
+    environment: production
     timeout-minutes: 6
     env:
       FTP_HOST: ftp.lolipop.jp
       REMOTE_FILE: /kansai/data/blog-research.json
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
 
       - name: Build and validate research JSON
         id: build
         shell: bash
         env:
           INPUT_DATE: ${{ github.event.inputs.date }}
+          RESEARCH_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -euo pipefail
           TODAY="$(TZ=Asia/Tokyo date +%F)"
@@ -53,20 +70,42 @@ jobs:
             echo "upload=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if [[ ! -f "blog-research/$DATE.md" ]]; then
+          RESEARCH="blog-research/$DATE.md"
+          if [[ "$GITHUB_EVENT_NAME" == "workflow_run" ]]; then
+            [[ "$RESEARCH_SHA" =~ ^[0-9a-f]{40}$ ]]
+            RESEARCH="$RUNNER_TEMP/branch-research.md"
+            HTTP_CODE="$(curl --silent --show-error --location --max-time 20 --max-filesize 262144 \
+              --output "$RESEARCH" --write-out '%{http_code}' \
+              "https://raw.githubusercontent.com/oosaka0123-sudo/kansai-surfer-ks/$RESEARCH_SHA/blog-research/$DATE.md")"
+            if [[ "$HTTP_CODE" == "404" ]]; then
+              echo "::notice::No branch research file for today; nothing is uploaded."
+              echo "upload=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            [[ "$HTTP_CODE" == "200" ]]
+          fi
+          if [[ ! -f "$RESEARCH" ]]; then
             echo "::notice::No research file for today ($DATE); nothing is uploaded."
             echo "upload=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          python3 scripts/blog_research.py --date "$DATE" --output "$RUNNER_TEMP/blog-research.json"
+          python3 scripts/blog_research.py --date "$DATE" --research "$RESEARCH" --output "$RUNNER_TEMP/blog-research.json"
           echo "upload=true" >> "$GITHUB_OUTPUT"
 
+      - name: Record read-only shadow validation
+        if: steps.build.outputs.upload == 'true' && github.event_name == 'workflow_run'
+        run: echo 'SHADOW_VALIDATED_NO_PUBLISH'
+
       - name: Install lftp
-        if: steps.build.outputs.upload == 'true'
+        if: >-
+          steps.build.outputs.upload == 'true' &&
+          github.event_name != 'workflow_run'
         run: sudo apt-get update -qq && sudo apt-get install -y lftp
 
       - name: Upload to production data and read back
-        if: steps.build.outputs.upload == 'true'
+        if: >-
+          steps.build.outputs.upload == 'true' &&
+          github.event_name != 'workflow_run'
         shell: bash
         env:
           FTP_USERNAME: ${{ secrets.KS_NAMI_FTP_USER }}

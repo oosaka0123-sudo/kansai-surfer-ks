@@ -27,6 +27,7 @@ jobs:
   publish:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    environment: production
     timeout-minutes: 8
     env:
       FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
@@ -99,12 +100,9 @@ jobs:
             --post-out "$W/after/${SLUG}.php" \
             --articles-out "$W/after/articles.json"
 
-      - uses: actions/upload-artifact@v4
+      - name: Check runner-local articles rollback copy
         if: steps.target.outputs.ready == 'true'
-        with:
-          name: ks-evening-articles-before-${{ steps.target.outputs.slug }}
-          path: ${{ runner.temp }}/ks-evening-forecast/before/articles.json
-          retention-days: 14
+        run: python3 scripts/backup_artifact_guard.py check-dir "${{ runner.temp }}/ks-evening-forecast/before/articles.json"
 
       - name: Publish single article and articles.json with rollback
         if: steps.target.outputs.ready == 'true'
