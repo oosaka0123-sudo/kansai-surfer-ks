@@ -84,11 +84,33 @@ jobs:
           trap - ERR
           echo "AUTO_WAVE_TODAY_RESEARCH_PATCH_DEPLOYED"
 
-      - name: Keep the original as a private backup artifact
+      - name: Encrypt original.php before artifact upload (if backup key is configured)
         if: always()
+        id: encrypt_backup
+        shell: bash
+        env:
+          BACKUP_ENCRYPTION_KEY: ${{ secrets.KS_DAILY_BACKUP_KEY }}
+        run: |
+          set -euo pipefail
+          ORIG="${{ runner.temp }}/ks-research-patch/original.php"
+          OUT="${{ runner.temp }}/ks-research-patch/auto-wave-today-original.tar.gpg"
+          if [ ! -f "$ORIG" ]; then
+            echo "encrypted=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "${#BACKUP_ENCRYPTION_KEY}" -lt 32 ]; then
+            echo "::warning::KS_DAILY_BACKUP_KEY is not configured (>=32 chars); skipping public artifact upload of original.php to prevent exposure."
+            echo "encrypted=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          python3 scripts/backup_artifact_guard.py encrypt-backup --src "$ORIG" --out "$OUT" --env-var BACKUP_ENCRYPTION_KEY
+          echo "encrypted=true" >> "$GITHUB_OUTPUT"
+
+      - name: Keep only the encrypted original as a backup artifact
+        if: always() && steps.encrypt_backup.outputs.encrypted == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: auto-wave-today-original
-          path: ${{ runner.temp }}/ks-research-patch/original.php
-          if-no-files-found: ignore
+          name: auto-wave-today-original-encrypted-${{ github.run_id }}
+          path: ${{ runner.temp }}/ks-research-patch/auto-wave-today-original.tar.gpg
+          if-no-files-found: error
           retention-days: 30

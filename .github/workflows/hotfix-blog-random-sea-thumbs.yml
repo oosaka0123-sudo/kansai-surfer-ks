@@ -87,11 +87,30 @@ jobs:
           grep -Fq '$editSlug === ""' "$F"
           ! grep -Fq 'GOOGLE_API_KEY' "$F"
 
-      - name: Save pre-change backup artifact
+      - name: Encrypt pre-change save_post.php backup (if backup key is configured)
+        id: encrypt_backup
+        shell: bash
+        env:
+          BACKUP_ENCRYPTION_KEY: ${{ secrets.KS_DAILY_BACKUP_KEY }}
+        run: |
+          set -euo pipefail
+          ORIG="${{ runner.temp }}/ks-blog-hotfix/save_post.before.php"
+          OUT="${{ runner.temp }}/ks-blog-hotfix/save_post.before.tar.gpg"
+          if [ ! -f "$ORIG" ] || [ "${#BACKUP_ENCRYPTION_KEY}" -lt 32 ]; then
+            echo "::warning::KS_DAILY_BACKUP_KEY is not configured (>=32 chars); skipping public artifact upload of save_post.before.php to prevent exposure."
+            echo "encrypted=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          python3 scripts/backup_artifact_guard.py encrypt-backup --src "$ORIG" --out "$OUT" --env-var BACKUP_ENCRYPTION_KEY
+          echo "encrypted=true" >> "$GITHUB_OUTPUT"
+
+      - name: Save encrypted pre-change backup artifact
+        if: steps.encrypt_backup.outputs.encrypted == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: ks-save-post-before-random-sea-${{ github.run_id }}
-          path: ${{ runner.temp }}/ks-blog-hotfix/save_post.before.php
+          name: ks-save-post-before-random-sea-encrypted-${{ github.run_id }}
+          path: ${{ runner.temp }}/ks-blog-hotfix/save_post.before.tar.gpg
+          if-no-files-found: error
           retention-days: 30
 
       - name: Upload only patched save_post.php

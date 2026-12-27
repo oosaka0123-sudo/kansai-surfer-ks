@@ -1,0 +1,41 @@
+# Public Backup Security Policy (`kansai-surfer-ks`)
+
+本リポジトリは Public リポジトリとして運用されているため、GitHub Actions Artifact に平文のサーバー側ファイルや認証情報が出力されると、インターネット上から取得可能になります。再発防止のため、以下のルールと自動検査を標準化します。
+
+## 禁止事項
+
+1. **本番全量バックアップの公開Artifact化禁止**
+   - `/kansai`・`/nami` 等の本番ルートディレクトリを対象とした `lftp mirror` と `actions/upload-artifact` の組み合わせを禁止します。
+2. **危険ファイル・秘密情報の平文アップロード禁止**
+   - `.php` / `.env` / `.htaccess` / `.sql` / `.log` / `.bak` / `.key` / `.pem` および `admin/`・`secret/`・`line/webhook.php`・`config.php`・`users.php` 等を平文のまま Artifact へ保存することを禁止します。
+3. **秘密情報のログ出力・直書き禁止**
+   - APIキー・パスワード・トークンをコード・ワークフロー・エラーログへ出力しません。
+
+## 必須ガードレール
+
+- **CI自動監査**（`.github/workflows/security-backup-guardrails.yml`）
+  - PR・`main` push 時に `scripts/test_backup_guardrails.py` および `scripts/check_public_backup_guardrails.py` を自動実行します（読み取り専用のため、既存の定期自動更新ワークフローや本番サイトには影響しません）。
+- **アップロード前検査**（`scripts/backup_artifact_guard.py check-dir`）
+  - 公開静的ファイルの部分バックアップを Artifact 化する場合は、事前に以下を実行して危険ファイル・秘密情報・サイズ上限超過（既定 50 MiB）が無いことを確認します。
+  ```bash
+  python3 scripts/backup_artifact_guard.py check-dir "$STAGING_DIR"
+  ```
+- **バックアップの暗号化**（`scripts/backup_artifact_guard.py encrypt-backup`）
+  - やむを得ずサーバー側ファイルのロールバック用バックアップを Artifact へ保存する場合は、32文字以上の専用パスフレーズ（例: `secrets.KS_DAILY_BACKUP_KEY`）を用いて AES-256 GPG 暗号化＋復号検証を行い、`.tar.gpg` のみをアップロードします。
+  ```bash
+  python3 scripts/backup_artifact_guard.py encrypt-backup \
+    --src "$BACKUP_SOURCE" \
+    --out "$RUNNER_TEMP/backup.tar.gpg" \
+    --env-var BACKUP_ENCRYPTION_KEY
+  ```
+  - 復旧時は `decrypt-backup` を使用します（パストラバーサル防止付き）。
+  ```bash
+  python3 scripts/backup_artifact_guard.py decrypt-backup \
+    --src backup.tar.gpg \
+    --dest ./restored \
+    --env-var BACKUP_ENCRYPTION_KEY
+  ```
+
+## 今後の差分デプロイ導入時の前提
+
+- 差分デプロイワークフローを新規追加する際は、必ず上記 `check-dir`（公開静的ファイルのみ）または `encrypt-backup`（要保護ファイル）を組み込み、`security-backup-guardrails.yml` が GREEN であることをマージ条件とします。
