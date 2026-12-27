@@ -4,6 +4,11 @@ on:
     paths:
       - '.github/workflows/forecast-audit-*.yml'
       - '.github/workflows/forecast-audit-regression.yml'
+      - '.github/workflows/nowphas-audit-tests.yml'
+      - '.github/workflows/retrospective-wave-audit-tests.yml'
+      - '.github/workflows/wave-calibration-tests.yml'
+      - '.github/workflows/wave-stratified-audit-tests.yml'
+      - 'docs/FORECAST_AUDIT_SOURCE_POLICY.md'
       - 'scripts/*audit*.cjs'
       - 'scripts/*28day*.cjs'
       - 'scripts/*calibration*.cjs'
@@ -15,6 +20,7 @@ on:
       - 'tests/nowphas-import.test.cjs'
       - 'tests/surf-size-audit.test.cjs'
       - 'tests/forecast-audit-integration.test.cjs'
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
