@@ -18,6 +18,21 @@ import check_public_backup_guardrails as auditor
 
 
 class TestBackupArtifactGuard(unittest.TestCase):
+    def test_reject_link_before_archiving(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "link").symlink_to(root / "missing")
+            self.assertTrue(guard.check_directory(root))
+            with self.assertRaisesRegex(ValueError, "symlinks"):
+                guard.encrypt_backup(root, root / "archive.gpg")
+
+    def test_manual_originals_are_encrypted(self):
+        workflows = Path(__file__).resolve().parents[1] / ".github/workflows"
+        for name in ("add-footer-nakama-link", "add-local-blog-nav-link", "add-local-blog-related"):
+            body = (workflows / (name + ".yml")).read_text()
+            self.assertIn("/backup.tar.gpg\n          if-no-files-found: error", body)
+            self.assertLess(body.index("backup_artifact_guard.py encrypt-backup"), body.rindex("actions/upload-artifact@"))
+
     def test_allows_clean_static_public_files(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)

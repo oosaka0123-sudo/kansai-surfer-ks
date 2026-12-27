@@ -243,6 +243,8 @@ def check_directory(
 ) -> List[str]:
     """Validate all files under root_dir before public artifact upload."""
     violations: List[str] = []
+    if root_dir.is_symlink() or (root_dir.is_dir() and any(p.is_symlink() for p in root_dir.rglob("*"))):
+        return ["symlinks are prohibited in public backups"]
     if not root_dir.exists():
         return [f"staging path does not exist: {root_dir}"]
 
@@ -260,6 +262,8 @@ def check_directory(
         size = path.stat().st_size
         total_bytes += size
         violations.extend(check_path_safety(rel))
+        if total_bytes > max_total_bytes:
+            break
         raw = path.read_bytes()
         violations.extend(scan_bytes_for_secrets(rel, raw))
         if rel.lower().endswith(ARCHIVE_EXTENSIONS):
@@ -286,6 +290,8 @@ def _require_passphrase(env_var: str) -> str:
 
 def encrypt_backup(src_path: Path, out_gpg: Path, env_var: str = "BACKUP_ENCRYPTION_KEY") -> None:
     """Create a tar archive from src_path and AES-256 GPG-encrypt it with verification."""
+    if src_path.is_symlink() or (src_path.is_dir() and any(p.is_symlink() for p in src_path.rglob("*"))):
+        raise ValueError("Refusing symlinks in encrypted backups")
     if not src_path.exists():
         raise FileNotFoundError(f"Source path does not exist: {src_path}")
     passphrase = _require_passphrase(env_var)
@@ -300,7 +306,7 @@ def encrypt_backup(src_path: Path, out_gpg: Path, env_var: str = "BACKUP_ENCRYPT
                     tf.add(src_path, arcname=src_path.name)
                 else:
                     for item in sorted(src_path.rglob("*")):
-                        tf.add(item, arcname=str(item.relative_to(src_path)))
+                        tf.add(item, arcname=str(item.relative_to(src_path)), recursive=False)
 
             # Encrypt with AES-256 symmetric GPG
             subprocess.run(
