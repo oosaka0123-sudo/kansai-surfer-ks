@@ -445,6 +445,46 @@ def test_writer_images():
         image.hero_mode = real
 
 
+def test_place_and_aerial_map():
+    p_no_place = sample()
+    ok(not lb.validate_post(p_no_place, CFG), "post without place stays valid")
+    html_none = build([p_no_place], "2026-12-12T12:00:00+09:00")[f'local-blog/{p_no_place["_id"]}/index.html'].decode()
+    ok("klb-map" not in html_none and "<iframe" not in html_none, "post without place emits no map")
+
+    p_place = sample(place={"name": "淡嶋神社", "query": "淡嶋神社 和歌山県和歌山市加太118"})
+    ok(not lb.validate_post(p_place, CFG), "valid place with name and query passes")
+    p_zoom = sample(place={"name": "淡嶋神社", "query": "淡嶋神社 和歌山県和歌山市加太118", "zoom": 17})
+    ok(not lb.validate_post(p_zoom, CFG), "valid place with zoom in 14..20 passes")
+
+    for bad_place in (
+        {"name": "淡嶋神社"},
+        {"query": "淡嶋神社"},
+        {"name": "淡嶋神社", "query": "https://example.com"},
+        {"name": "淡嶋神社", "query": "淡嶋神社", "zoom": 13},
+        {"name": "淡嶋神社", "query": "淡嶋神社", "zoom": 21},
+        {"name": "淡嶋神社", "query": "淡嶋神社", "zoom": True},
+        {"name": "淡嶋神社", "query": "淡嶋神社", "extra": "x"},
+    ):
+        ok(bool(lb.validate_post(sample(place=bad_place), CFG)), f"bad place rejected: {bad_place}")
+
+    out_nokey = lb.build({p_place["_id"]: p_place}, CFG, {}, now=dt.datetime.fromisoformat("2026-12-12T12:00:00+09:00"), log=lambda m: None, maps_key="")
+    html_nokey = out_nokey[f'local-blog/{p_place["_id"]}/index.html'].decode()
+    ok('class="klb-map-go"' in html_nokey and "淡嶋神社へ行く" in html_nokey and "<iframe" not in html_nokey,
+       "place without maps key shows button only")
+
+    dummy_key = "AIzaSyDummyKeyForUnitTest1234567890"
+    out_key = lb.build({p_place["_id"]: p_place}, CFG, {}, now=dt.datetime.fromisoformat("2026-12-12T12:00:00+09:00"), log=lambda m: None, maps_key=dummy_key)
+    html_key = out_key[f'local-blog/{p_place["_id"]}/index.html'].decode()
+    ok("<iframe" in html_key and "https://www.google.com/maps/embed/v1/place" in html_key, "maps embed place iframe emitted")
+    ok("maptype=satellite" in html_key and "zoom=18" in html_key and "solution_id=gmp_git_agentskills_v1" in html_key,
+       "satellite zoom=18 and attribution present")
+    ok('referrerpolicy="strict-origin-when-cross-origin"' in html_key and "allowfullscreen" in html_key,
+       "referrerpolicy and allowfullscreen set")
+    ok('class="klb-map-go"' in html_key and "淡嶋神社へ行く" in html_key, "go button present alongside iframe")
+    ok(html_key.index('class="klb-facts"') < html_key.index('class="klb-map"') < html_key.index("<section><h2>"),
+       "map block placed directly after facts and before body sections")
+
+
 def main():
     real_mode = image.hero_mode
     image.hero_mode = lambda: "gemini"  # the older image tests check the paid job itself
