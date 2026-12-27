@@ -9,7 +9,9 @@ class ReleaseTests(TestCase):
         for reads, apply, valid, writes, fail in [
                 ([A], False, True, [], False),
                 ([B], True, True, [], False),
-                ([C], False, True, [], False),
+                ([C], False, True, [], True),
+                ([A], False, False, [], True),
+                ([B], False, False, [], True),
                 ([C], True, True, [], True),
                 ([A, C], True, True, [], True),
                 ([A, A, B], True, True, [B], False),
