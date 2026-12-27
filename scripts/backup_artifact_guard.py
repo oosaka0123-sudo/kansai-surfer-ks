@@ -289,7 +289,8 @@ def _require_passphrase(env_var: str) -> str:
     return passphrase
 
 
-def encrypt_backup(src_path: Path, out_gpg: Path, env_var: str = "BACKUP_ENCRYPTION_KEY") -> None:
+def encrypt_backup(src_path: Path, out_gpg: Path, env_var: str = "BACKUP_ENCRYPTION_KEY", *,
+                   scratch_parent: Path | None = None) -> None:
     """Create a tar archive from src_path and AES-256 GPG-encrypt it with verification."""
     if src_path.is_symlink() or (src_path.is_dir() and any(p.is_symlink() for p in src_path.rglob("*"))):
         raise ValueError("Refusing symlinks in encrypted backups")
@@ -300,7 +301,7 @@ def encrypt_backup(src_path: Path, out_gpg: Path, env_var: str = "BACKUP_ENCRYPT
     old_umask = os.umask(0o077)
     try:
         out_gpg.parent.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(prefix="ks-enc-backup-") as td:
+        with tempfile.TemporaryDirectory(prefix="ks-enc-backup-", dir=scratch_parent) as td:
             tar_path = Path(td) / "backup.tar"
             gpg_home = Path(td) / "gnupg"
             gpg_home.mkdir(mode=0o700)
