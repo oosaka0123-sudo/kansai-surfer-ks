@@ -1,4 +1,5 @@
 """Only replace a known public point HTML revision. No directory sync or live-path deletion."""
+import hashlib
 import io
 import json
 import os
@@ -100,6 +101,37 @@ def public_matches(page, data):
     return False
 
 
+def inspect_live(page, target):
+    """Read public HTML only; report hashes, never raw content or writes."""
+    require(page in PAGES, "Invalid page")
+    live = read(page)
+    require(b"<html" in live.lower() and b"</html>" in live.lower()
+            and b"<?php" not in live.lower(), "Invalid public HTML")
+    require(public_matches(page, live), "FTPS and HTTPS disagree")
+    return {"path": page, "live_sha256": hashlib.sha256(live).hexdigest(),
+            "git_sha256": hashlib.sha256(target).hexdigest(),
+            "bytes": len(live), "main_matches": live == target}
+
+
+def inspect_pages(page, apply, commit=None, run_id=None):
+    require(not apply, "Live inspection never writes")
+    require(page == "all" or page in PAGES, "Invalid page")
+    results = []
+    failed = False
+    for name in sorted(PAGES) if page == "all" else [page]:
+        try:
+            target = Path(name).read_bytes()
+            row = inspect_live(name, target)
+            if row["main_matches"] and commit and run_id:
+                row["verified_record_candidate"] = candidate(name, PAGES, commit, target, run_id)
+            results.append(row)
+        except Exception:
+            # Never expose credentials, responses or HTML in diagnostics.
+            results.append({"path": name, "status": "inspection_failed"})
+            failed = True
+    return results, failed
+
+
 def release(page, previous, target, apply):
     require(page in PAGES, "Invalid page")
     for data in (previous, target):
@@ -131,10 +163,30 @@ def release(page, previous, target, apply):
 
 if __name__ == "__main__":
     page = os.environ["PAGE"]
-    require(page in PAGES, "Invalid page")
-    prior = Path(os.environ["RUNNER_TEMP"]) / "ks-prior.html"
     baseline = os.environ.get("BASELINE_SOURCE", "previous_git")
     apply = os.environ.get("APPLY") == "true"
+    if baseline == "inspect_live":
+        require(not apply, "Live inspection never writes")
+        require(page == "all" or page in PAGES, "Invalid page")
+        if sys.argv[1:] == ["prepare"]:
+            print("Read-only live inspection prepared; no previous Git version required")
+        else:
+            commit = os.environ.get("GITHUB_SHA")
+            run = os.environ.get("GITHUB_RUN_ID")
+            results, failed = inspect_pages(page, apply, commit, int(run) if run else None)
+            lines = ["LIVE_INSPECTION " + json.dumps(row, sort_keys=True) for row in results]
+            for line in lines:
+                print(line)
+            if os.environ.get("GITHUB_STEP_SUMMARY"):
+                with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+                    summary.write("\n".join(lines) + "\n")
+            if failed:
+                sys.exit("One or more read-only inspections failed; no writes")
+            if any(not row["main_matches"] for row in results):
+                sys.exit("Production drift found in read-only inspection; no writes")
+        sys.exit(0)
+    require(page in PAGES, "Invalid page")
+    prior = Path(os.environ["RUNNER_TEMP"]) / "ks-prior.html"
     if sys.argv[1:] == ["prepare"]:
         prepare(page, prior, baseline, apply)
     else:

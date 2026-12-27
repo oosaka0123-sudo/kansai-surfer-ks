@@ -1,4 +1,5 @@
 from unittest import TestCase, mock
+import hashlib
 from scripts import ks_point_release as ks
 
 A, B, C = (b"<html>" + x + b"</html>" for x in [b"a", b"b", b"c"])
@@ -74,6 +75,35 @@ class ReleaseTests(TestCase):
                 ks.write("isonoura.html", B, A)
             ftp.delete.assert_called_once()
             ftp.rename.assert_not_called()
+
+    def test_read_only_live_inspection(self):
+        with mock.patch.object(ks, "read", return_value=A), \
+                mock.patch.object(ks, "public_matches", return_value=True), \
+                mock.patch.object(ks, "write") as write:
+            row = ks.inspect_live("ikumi.html", B)
+            self.assertFalse(row["main_matches"])
+            self.assertEqual(row["live_sha256"], hashlib.sha256(A).hexdigest())
+            self.assertNotIn("body", row)
+            self.assertTrue(ks.inspect_live("ikumi.html", A)["main_matches"])
+            write.assert_not_called()
+
+    def test_inspection_conflict_and_all_pages(self):
+        with mock.patch.object(ks, "read", return_value=A), \
+                mock.patch.object(ks, "public_matches", return_value=False), \
+                mock.patch.object(ks, "write") as write:
+            with self.assertRaisesRegex(RuntimeError, "disagree"):
+                ks.inspect_live("ikumi.html", A)
+            with self.assertRaisesRegex(RuntimeError, "never writes"):
+                ks.inspect_pages("all", True)
+            write.assert_not_called()
+        with mock.patch.object(ks.Path, "read_bytes", return_value=A), \
+                mock.patch.object(ks, "inspect_live", side_effect=lambda p, b: {"path": p, "main_matches": p == "ikumi.html"}), \
+                mock.patch.object(ks, "write") as write:
+            rows, failed = ks.inspect_pages("all", False, "a"*40, 42)
+            self.assertFalse(failed)
+            self.assertEqual({r["path"] for r in rows}, ks.PAGES)
+            self.assertEqual(sum("verified_record_candidate" in r for r in rows), 1)
+            write.assert_not_called()
 
     def test_no_anonymous_login(self):
         with mock.patch.dict(ks.os.environ, {}, clear=True), mock.patch.object(ks, "FTP_TLS") as client:

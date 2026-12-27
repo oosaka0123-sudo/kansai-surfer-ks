@@ -3,15 +3,15 @@ on:
   workflow_dispatch:
     inputs:
       page:
-        description: Existing point page only
+        description: Existing point page; all is permitted only with inspect_live and publish=false
         type: choice
         required: true
-        options: [isonoura.html, ikumi.html, irago.html, komatsu.html, kounohama.html, hakuto.html, hamadutu.html, shizunami.html, takahama.html]
+        options: [all, isonoura.html, ikumi.html, irago.html, komatsu.html, kounohama.html, hakuto.html, hamadutu.html, shizunami.html, takahama.html]
       baseline:
-        description: previous_git is read-only; last_verified is required for publish
+        description: inspect_live is read-only for all pages; previous_git is read-only; last_verified is required for publish
         type: choice
-        options: [previous_git, last_verified]
-        default: previous_git
+        options: [inspect_live, previous_git, last_verified]
+        default: inspect_live
       publish:
         description: Publish only with a verified last-published record and matching live bytes
         type: boolean
