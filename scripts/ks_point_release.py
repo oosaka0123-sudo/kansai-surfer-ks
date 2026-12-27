@@ -31,6 +31,8 @@ def prepare(page, dest):
 
 
 def connect():
+    require(os.environ.get("FTP_USERNAME") and os.environ.get("FTP_PASSWORD"),
+            "Missing FTPS settings")
     ftp = FTP_TLS(context=ssl.create_default_context(), timeout=25)
     ftp.connect("ftp.lolipop.jp")
     ftp.login(os.environ["FTP_USERNAME"], os.environ["FTP_PASSWORD"])
@@ -81,6 +83,8 @@ def release(page, previous, target, apply):
     backup = read(page)
     if backup == target:
         return "Already current"
+    if backup != previous and not apply:
+        return "::warning::Production drift: publish blocked. No changes"
     require(backup == previous, "Production drift: stop")
     if not apply:
         return "Preflight passed. No changes"

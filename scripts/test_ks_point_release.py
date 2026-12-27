@@ -9,6 +9,7 @@ class ReleaseTests(TestCase):
         for reads, apply, valid, writes, fail in [
                 ([A], False, True, [], False),
                 ([B], True, True, [], False),
+                ([C], False, True, [], False),
                 ([C], True, True, [], True),
                 ([A, C], True, True, [], True),
                 ([A, A, B], True, True, [B], False),
@@ -40,3 +41,8 @@ class ReleaseTests(TestCase):
                     self.assertRaises(RuntimeError, ks.write, "isonoura.html", B, A)
                 self.assertEqual(ftp.rename.called, ok)
                 self.assertTrue(ftp.storbinary.call_args.args[0].startswith("STOR .ks-"))
+
+    def test_no_anonymous_login(self):
+        with mock.patch.dict(ks.os.environ, {}, clear=True), mock.patch.object(ks, "FTP_TLS") as client:
+            self.assertRaises(RuntimeError, ks.connect)
+            client.assert_not_called()
