@@ -17,10 +17,13 @@ on:
       - 'scripts/ks_release_records.py'
       - 'scripts/test_ks_release_records.py'
       - 'docs/ks-last-published-records.json'
+      - 'scripts/check_pr_overlap.py'
+      - 'scripts/test_pr_overlap.py'
   workflow_dispatch:
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
   guardrails:
@@ -33,7 +36,14 @@ jobs:
           persist-credentials: false
 
       - name: Run backup security guardrail unit tests
-        run: python3 -m unittest -v scripts/test_backup_guardrails.py scripts/test_ks_point_release.py scripts/test_ks_release_records.py
+        run: python3 -m unittest -v scripts/test_backup_guardrails.py scripts/test_ks_point_release.py scripts/test_ks_release_records.py scripts/test_pr_overlap.py
+
+      - name: Advisory open PR overlap check
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: python3 scripts/check_pr_overlap.py
 
       - name: Audit all workflows and scripts for public backup risks
         run: python3 scripts/check_public_backup_guardrails.py
