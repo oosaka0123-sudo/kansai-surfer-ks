@@ -65,5 +65,9 @@
       "url": "https://www.awanavi.jp/archives/event/64664",
       "checked": "2026-12-27"
     }
-  ]
+  ],
+  "place": {
+    "name": "城満寺",
+    "query": "城満寺 徳島県海部郡海陽町吉田西沢51"
+  }
 }
