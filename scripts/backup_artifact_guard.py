@@ -281,9 +281,10 @@ def check_directory(
 
 def _require_passphrase(env_var: str) -> str:
     passphrase = os.environ.get(env_var, "")
-    if len(passphrase) < MIN_PASSPHRASE_LENGTH:
+    if (len(passphrase.strip()) < MIN_PASSPHRASE_LENGTH
+            or any(ch in passphrase for ch in ('\r', '\n', '\x00'))):
         raise ValueError(
-            f"Environment variable {env_var} must be set to a random passphrase of at least {MIN_PASSPHRASE_LENGTH} characters."
+            f"Environment variable {env_var} must be set to a random passphrase of at least {MIN_PASSPHRASE_LENGTH} characters, without line breaks or NUL."
         )
     return passphrase
 
@@ -308,51 +309,65 @@ def encrypt_backup(src_path: Path, out_gpg: Path, env_var: str = "BACKUP_ENCRYPT
                     for item in sorted(src_path.rglob("*")):
                         tf.add(item, arcname=str(item.relative_to(src_path)), recursive=False)
 
-            # Encrypt with AES-256 symmetric GPG
-            subprocess.run(
-                [
-                    "gpg",
-                    "--batch",
-                    "--yes",
-                    "--no-symkey-cache",
-                    "--pinentry-mode",
-                    "loopback",
-                    "--passphrase-fd",
-                    "0",
-                    "--symmetric",
-                    "--cipher-algo",
-                    "AES256",
-                    "--output",
-                    str(out_gpg),
-                    str(tar_path),
-                ],
-                input=(passphrase + "\n").encode("utf-8"),
-                check=True,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.PIPE,
-            )
+            # Stage ciphertext privately and publish the output name only after
+            # the exact tar bytes have been decrypted and verified. Never clobber
+            # an earlier backup, even on failure.
+            if out_gpg.exists() or out_gpg.is_symlink():
+                raise FileExistsError("Refusing to overwrite an existing encrypted backup.")
+            with tempfile.TemporaryDirectory(prefix=".ks-cipher-", dir=out_gpg.parent) as enc:
+                staged_gpg = Path(enc) / "verified.tar.gpg"
+                subprocess.run(
+                    [
+                        "gpg",
+                        "--no-options",
+                        "--batch",
+                        "--no-symkey-cache",
+                        "--pinentry-mode",
+                        "loopback",
+                        "--passphrase-fd",
+                        "0",
+                        "--symmetric",
+                        "--cipher-algo",
+                        "AES256",
+                        "--s2k-mode",
+                        "3",
+                        "--s2k-digest-algo",
+                        "SHA256",
+                        "--s2k-count",
+                        "65011712",
+                        "--output",
+                        str(staged_gpg),
+                        str(tar_path),
+                    ],
+                    input=(passphrase + "\n").encode("utf-8"),
+                    check=True,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.PIPE,
+                )
 
-            # Round-trip decrypt verification
-            dec_proc = subprocess.run(
-                [
-                    "gpg",
-                    "--batch",
-                    "--no-symkey-cache",
-                    "--pinentry-mode",
-                    "loopback",
-                    "--passphrase-fd",
-                    "0",
-                    "--decrypt",
-                    str(out_gpg),
-                ],
-                input=(passphrase + "\n").encode("utf-8"),
-                check=True,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-            )
-            if dec_proc.stdout != tar_path.read_bytes():
-                out_gpg.unlink(missing_ok=True)
-                raise RuntimeError("Encrypted backup round-trip verification failed.")
+                dec_proc = subprocess.run(
+                    [
+                        "gpg",
+                        "--no-options",
+                        "--batch",
+                        "--no-symkey-cache",
+                        "--pinentry-mode",
+                        "loopback",
+                        "--passphrase-fd",
+                        "0",
+                        "--decrypt",
+                        str(staged_gpg),
+                    ],
+                    input=(passphrase + "\n").encode("utf-8"),
+                    check=True,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                )
+                if dec_proc.stdout != tar_path.read_bytes():
+                    raise RuntimeError("Encrypted backup round-trip verification failed.")
+                # Atomic no-clobber link on the same filesystem. Unsupported
+                # filesystems fail closed rather than leaving a partial result.
+                os.link(staged_gpg, out_gpg)
     finally:
         os.umask(old_umask)
 
@@ -368,6 +383,7 @@ def decrypt_backup(src_gpg: Path, dest_dir: Path, env_var: str = "BACKUP_ENCRYPT
         dec_proc = subprocess.run(
             [
                 "gpg",
+                "--no-options",
                 "--batch",
                 "--no-symkey-cache",
                 "--pinentry-mode",
