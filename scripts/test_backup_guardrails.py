@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import sys
 import tarfile
@@ -142,6 +144,33 @@ class TestBackupArtifactGuard(unittest.TestCase):
 
 
 class TestWorkflowAuditor(unittest.TestCase):
+    def test_ftp_directory_artifact_requires_review_and_exact_baseline(self):
+        # Synthetic fixture; never contacts an FTP host or reads real credentials.
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            wf = root / ".github/workflows/fixture.yml"
+            wf.parent.mkdir(parents=True)
+            wf.write_text(
+                "jobs:\n  deploy:\n    env:\n"
+                "      FTP_USER: ${{ secrets.TEST_FTP_USER }}\n"
+                "    steps:\n      - uses: actions/upload-artifact@v4\n"
+                "        with:\n          path: output\n",
+                encoding="utf-8",
+            )
+            self.assertTrue(any("FTP_ARTIFACT_REVIEW_REQUIRED" in v
+                                for v in auditor.audit_repository(root)))
+            baseline = root / auditor.LEGACY_PATH
+            baseline.parent.mkdir()
+            baseline.write_text(json.dumps({
+                wf.relative_to(root).as_posix(): hashlib.sha256(wf.read_bytes()).hexdigest()
+            }), encoding="utf-8")
+            self.assertEqual(auditor.audit_repository(root), [])
+            wf.write_text(wf.read_text() + "# modified\n")
+            self.assertTrue(any("FTP_ARTIFACT_REVIEW_REQUIRED" in v
+                                for v in auditor.audit_repository(root)))
+            wf.write_text("jobs:\n  deploy:\n    steps:\n      - run: echo public output\n")
+            self.assertEqual(auditor.audit_repository(root), [])
+
     def test_blocks_full_site_mirror_with_upload_artifact(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td)
