@@ -13,6 +13,8 @@ scheduled auto-update workflows:
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import re
 import sys
 from pathlib import Path
@@ -26,6 +28,27 @@ FULL_SITE_MIRROR_RE = re.compile(
 )
 
 UPLOAD_ARTIFACT_RE = re.compile(r"uses:\s*actions/upload-artifact@", re.IGNORECASE)
+# Credential/transport references are a conservative signal, not proof a workflow
+# downloaded private bytes. During migration, only exact legacy definitions are
+# grandfathered. New or edited FTP + Artifact workflows must remove the upload,
+# or undergo a separate reviewed migration; a directory name alone is not proof.
+FTP_REFERENCE_RE = re.compile(
+    r"(?i)secrets\.[A-Z0-9_]*FTP[A-Z0-9_]*|\blftp\b|\bFTP_TLS\b|\bftp_get\b|ftps?://|ftp\.lolipop\.jp"
+)
+LEGACY_PATH = Path("scripts/legacy_ftp_artifact_workflows.json")
+
+
+def _legacy_ftp_artifact_fingerprint(path: Path, repo_root: Path) -> bool:
+    baseline_path = repo_root / LEGACY_PATH
+    if not baseline_path.is_file():
+        return False
+    try:
+        baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
+        expected = baseline.get(path.relative_to(repo_root).as_posix())
+        return isinstance(expected, str) and hashlib.sha256(path.read_bytes()).hexdigest() == expected
+    except (OSError, ValueError, AttributeError):
+        return False
+
 
 SENSITIVE_UPLOAD_PATH_RE = re.compile(
     r"""(?i)(?:\.php\b|\.phtml\b|\.env\b|\.htaccess\b|\.htpasswd\b|\.sql\b|\.log\b|\.pem\b|\.key\b|config\.php|users\.php|webhook\.php|(?:^|/)admin/|(?:^|/)secret/)"""
@@ -119,6 +142,14 @@ def audit_workflow_file(path: Path, repo_root: Path) -> List[str]:
                 violations.append(
                     f"[UNENCRYPTED_SENSITIVE_ARTIFACT] {rel}:{line_no}: upload-artifact path '{upload_path}' targets a sensitive file/dir without encryption (.gpg/.age/.enc)"
                 )
+
+    # Rule 2b: A generic directory path may contain server-side data. Pin
+    # unchanged legacy definitions during staged migration, never assume safe.
+    if has_upload and FTP_REFERENCE_RE.search(text):
+        if not _legacy_ftp_artifact_fingerprint(path, repo_root):
+            violations.append(
+                f"[FTP_ARTIFACT_REVIEW_REQUIRED] {rel}: FTP and Artifact upload combination is new or changed; remove the public upload and review the release path"
+            )
 
     # Rule 3: Scan workflow file for high-confidence hardcoded secret literals
     for line_no, line in enumerate(text.splitlines(), 1):
