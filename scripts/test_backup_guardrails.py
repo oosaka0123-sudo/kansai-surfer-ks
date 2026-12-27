@@ -288,11 +288,15 @@ jobs:
             patch_wf.index("Deploy patched PHP, verify, and auto-rollback on error"),
         )
 
-        # Active public-backup workflows run check-dir before upload-artifact
-        for wf_name in ("publish-evening-forecast.yml", "kansai-home-daily-blog-link.yml"):
+        # These recurring paths keep their rollback copy in the current runner;
+        # require the same check before any publish and forbid a public upload.
+        for wf_name, publish_step in (
+            ("publish-evening-forecast.yml", "Publish single article and articles.json with rollback"),
+            ("kansai-home-daily-blog-link.yml", "Swap the notice for the link and verify both public routes"),
+        ):
             txt = (repo_root / ".github/workflows" / wf_name).read_text(encoding="utf-8")
-            self.assertIn("backup_artifact_guard.py check-dir", txt)
-            self.assertLess(txt.index("backup_artifact_guard.py check-dir"), txt.index("actions/upload-artifact@"))
+            self.assertNotIn("actions/upload-artifact@", txt)
+            self.assertLess(txt.index("backup_artifact_guard.py check-dir"), txt.index(publish_step))
 
 
 if __name__ == "__main__":
