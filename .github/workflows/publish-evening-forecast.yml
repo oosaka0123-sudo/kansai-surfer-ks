@@ -99,6 +99,10 @@ jobs:
             --post-out "$W/after/${SLUG}.php" \
             --articles-out "$W/after/articles.json"
 
+      - name: Guard backup artifact before upload
+        if: steps.target.outputs.ready == 'true'
+        run: python3 scripts/backup_artifact_guard.py check-dir "${{ runner.temp }}/ks-evening-forecast/before/articles.json"
+
       - uses: actions/upload-artifact@v4
         if: steps.target.outputs.ready == 'true'
         with:

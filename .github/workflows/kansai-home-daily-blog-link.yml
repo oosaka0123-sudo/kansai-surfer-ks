@@ -64,6 +64,8 @@ jobs:
           KS_FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
           KS_FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
         run: python3 scripts/publish-home-daily-blog-link.py prepare
+      - name: Guard public homepage backup before upload
+        run: python3 scripts/backup_artifact_guard.py check-dir "${{ runner.temp }}/ks-home-daily-link/index.before.html"
       - name: Back up the current public homepage
         uses: actions/upload-artifact@v4
         with:
