@@ -44,9 +44,7 @@
   ".github/workflows/hotfix-blog-random-sea-thumbs.yml": "c617322a7173f5998d20784dac37a384c906492b7ceaffdde0315f8c8c22bcbd",
   ".github/workflows/kansai-daily-links-tag.yml": "6b3d8686dc281d28d092b7a96046b85a9341a5fd3e704df2a254bc269510a5e6",
   ".github/workflows/kansai-home-blog-maintenance-note.yml": "0913b704aa62dd265e79482d883a967b8cf05bfe01c063084cd5c054d31f094d",
-  ".github/workflows/kansai-home-daily-blog-link.yml": "7268bb55ecf1172bfae5526f309616187a7bd07ac993842a3b3935510ef67625",
   ".github/workflows/kansai-home-forecast-slots-only.yml": "575836f5a1c64a2a4c3d73a339adafa3e6b70481d5a4cce6f1ec1387be1ed8d1",
   ".github/workflows/kansai-home-instagram-only.yml": "c2a7270563e7c5e88bf924d51c8926506ca8b225d81c021708db9407a5039646",
-  ".github/workflows/patch-auto-wave-today-research.yml": "791640ff7a6be0b83c512095242a2676089371a1a6caefecea5c92df93328461",
-  ".github/workflows/publish-evening-forecast.yml": "810d9991b3bc3f83227795c016b63892c15d632843ea4ebc74cd9958d3ada3f9"
+  ".github/workflows/patch-auto-wave-today-research.yml": "791640ff7a6be0b83c512095242a2676089371a1a6caefecea5c92df93328461"
 }
