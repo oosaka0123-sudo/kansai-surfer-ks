@@ -104,6 +104,10 @@ Main must require PRs and successful `guardrails`, and block force-push and dele
 5. Only after those checks and a safe replacement route for remaining manual jobs, remove the old Repository FTP secret scope and rotate exposed credentials. Do not remove credentials used by other sites or delete old branches in bulk. Artifact deletion does not revoke copied secrets.
 6. Keep a private, recoverable backup outside public Actions Artifacts. Manual encrypted-backup jobs must fail closed until the owner has registered and securely retained a recovery key. Do not generate an unrecoverable key; never store an original server backup in a public Artifact.
 
+### Ownership and default-deny release scope
+
+`scripts/ks_deploy_scope.py` is the shared default-deny policy for the single-point publisher. Only the nine named root HTML pages are currently eligible, and each still needs a verified last-published record. Runtime data (`data`, generated blogs, diary, cache, uploads and nested hourly data) and production-specific settings (`admin`, secret/config, PHP, LINE, hidden files and the server-managed homepage) are excluded. Guide pages and other static files remain unreviewed until ownership, live baseline and dependencies are established in a separate task. Tracked development/tests/docs are never blanket-uploaded. Reject noncanonical paths, traversal, unexpected suffixes and encoded paths. Do not treat a Git-tracked path as automatically deployable.
+
 ### Reconcile the baseline before unified deploy
 
 On 2026-12-27 the nine published spot HTML URLs and the same Git main versions all returned HTTP 200 but all 9 differed in content, not only newline encoding. Each published page had seven additional local/regional site links. A previously successful GitHub run is not a faithful last deployed manifest. Do not use the historical nine-spot manifest or previous Git commit as permission to overwrite these pages. Read-only comparison, public-safe source reconciliation in a separate PR, and FTPS/HTTPS agreement are prerequisites for a verified last-published per-path SHA-256 manifest.
