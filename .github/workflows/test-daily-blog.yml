@@ -4,6 +4,9 @@ on:
   pull_request:
     paths:
       - 'scripts/daily_blog.py'
+      - 'scripts/daily_blog_image.py'
+      - 'scripts/test_daily_blog_image.py'
+      - '.github/workflows/test-daily-blog-image.yml'
       - 'scripts/daily_links.js'
       - 'scripts/daily_links_tag.py'
       - 'scripts/test_daily_links_tag.py'
@@ -34,9 +37,12 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - name: Run tests
+      - name: Install existing offline image test dependency
+        run: python3 -m pip install --quiet --disable-pip-version-check 'pillow>=10,<13'
+      - name: Run tests (no image-generation API call)
         run: |
           python3 scripts/test_daily_blog.py
+          python3 scripts/test_daily_blog_image.py
           python3 scripts/test_daily_links_tag.py
           python3 scripts/test_daily_wave_snapshot.py
           node --test scripts/patch-home-daily-blog-link.test.cjs scripts/patch-home-blog-maintenance-note.test.cjs
