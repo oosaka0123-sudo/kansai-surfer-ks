@@ -1,4 +1,4 @@
-"""Insert just the title-only local blog panel above the existing blog section."""
+"""Insert the local blog panel, or upgrade the exact existing homepage panel to photos."""
 from pathlib import Path
 import re
 import sys
@@ -56,11 +56,52 @@ PANEL = """  <section class="section" id="ks-local-home-grid" aria-labelledby="k
     </script>
   </section>
 """
+
+# Preserve original constants for recognizing the already-published panel.
+# The photo variant is deliberately homepage-only.
+HOME_STYLE = STYLE.replace("</style>", '''#ks-local-home-grid li a {padding:0;overflow:hidden;}
+#ks-local-home-grid .ks-region-thumb {display:block;width:100%;max-width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;background:#0b1b26;}
+#ks-local-home-grid .ks-region-title {display:block;padding:10px 12px;overflow-wrap:anywhere;}
+</style>''', 1)
+OLD_LINK = "              link.href = post.url; link.textContent = post.title;"
+PHOTO_LINK = r'''              link.href = post.url;
+              if (typeof post.image === "string" && post.image.startsWith(post.url) &&
+                  /^\/local-blog\/[a-z0-9-]+\/[a-z0-9-]+\.(?:webp|png|jpe?g|svg)$/.test(post.image)) {
+                const image = document.createElement("img");
+                image.className = "ks-region-thumb";
+                image.src = post.image; image.alt = ""; image.width = 1200; image.height = 675;
+                image.loading = "lazy"; image.decoding = "async";
+                link.appendChild(image);
+              }
+              const title = document.createElement("span");
+              title.className = "ks-region-title"; title.textContent = post.title;
+              link.appendChild(title);'''
+HOME_PANEL = PANEL.replace(OLD_LINK, PHOTO_LINK, 1)
+
+
+def upgrade_home(original: bytes, newline: str) -> bytes:
+    # Replace exact original style and panel at their original anchors only.
+    old_style, new_style, old_panel, new_panel = (
+        value.replace("\n", newline).encode("utf-8")
+        for value in (STYLE, HOME_STYLE, PANEL, HOME_PANEL))
+    anchors = list(ANCHOR.finditer(original))
+    if (original.count(MARK) != 1 or original.count(b'id="ks-local-home-grid-style"') != 1
+            or original.count(old_style) != 1 or original.count(old_panel) != 1
+            or len(anchors) != 1 or original.count(b"</head>") != 1
+            or original.index(old_style) + len(old_style) != original.index(b"</head>")
+            or original.index(old_panel) + len(old_panel) != anchors[0].start()
+            or "最新ブログ記事".encode() not in original[anchors[0].start():anchors[0].start()+600]):
+        raise ValueError("Expected exactly the original homepage regional panel and anchors")
+    return original.replace(old_style, new_style, 1).replace(old_panel, new_panel, 1)
+
 def patch(original: bytes, target="home") -> bytes:
-    if MARK in original or b'id="ks-local-home-grid-style"' in original:
-        raise ValueError("Existing local blog panel: no duplicate or replacement")
     if target not in ("home", "isonoura"):
         raise ValueError("Unexpected page target")
+    newline = "\r\n" if b"\r\n" in original else "\n"
+    if MARK in original or b'id="ks-local-home-grid-style"' in original:
+        if target != "home":
+            raise ValueError("Existing Isonoura local blog panel: no replacement")
+        return upgrade_home(original, newline)
     if target == "isonoura":
         matches = list(ISONOURA_BLOCK.finditer(original))
         if len(matches) != 1:
@@ -73,9 +114,8 @@ def patch(original: bytes, target="home") -> bytes:
     pos = anchors[0].start()
     if ("最新ブログ記事" if target == "home" else "磯ノ浦 関連ブログ").encode() not in original[pos:pos+600]:
         raise ValueError("Blog section title missing")
-    newline = "\r\n" if b"\r\n" in original else "\n"
-    style = STYLE.replace("\n", newline).encode("utf-8")
-    panel = PANEL
+    style = (HOME_STYLE if target == "home" else STYLE).replace("\n", newline).encode("utf-8")
+    panel = HOME_PANEL if target == "home" else PANEL
     if target == "isonoura":
         panel = panel.replace('id="ks-local-home-titles"', 'id="ks-local-home-titles" data-region="wakayama"')
     panel = panel.replace("\n", newline).encode("utf-8")
