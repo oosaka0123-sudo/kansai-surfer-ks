@@ -151,6 +151,7 @@ jobs:
       always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' &&
       needs.test.result == 'success' && (needs.image.result == 'success' || needs.image.result == 'skipped' || needs.image.result == 'failure')
     runs-on: ubuntu-latest
+    environment: production
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -165,6 +166,8 @@ jobs:
             mkdir -p "$RUNNER_TEMP/content/content/local-blog/posts"
           fi
       - name: 5. 公開部 — build
+        env:
+          KS_GUIDE_MAPS_BROWSER_KEY: ${{ secrets.KS_GUIDE_MAPS_BROWSER_KEY }}
         run: |
           set -euo pipefail
           python3 -E ks-local-blog/localblog.py build "$RUNNER_TEMP/site" \

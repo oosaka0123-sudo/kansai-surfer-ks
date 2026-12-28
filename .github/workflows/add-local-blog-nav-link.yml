@@ -69,12 +69,18 @@ jobs:
             mkdir -p "$(dirname "$B/$rel")"; cp -p "$O/$rel" "$B/$rel"
             case "$rel" in *.php) php -l "$P/$rel" >/dev/null;; esac
           done < "$P/_changed.txt"
-      - name: Keep original pages
+      - name: Encrypt and verify original pages before any write
+        env:
+          BACKUP_ENCRYPTION_KEY: ${{ secrets.KS_DAILY_BACKUP_KEY }}
+        run: |
+          set -euo pipefail
+          python3 scripts/backup_artifact_guard.py encrypt-backup --src "${{ runner.temp }}/local-blog-link/backup" --out "${{ runner.temp }}/local-blog-link/backup.tar.gpg"
+      - name: Keep encrypted originals
         uses: actions/upload-artifact@v4
         with:
           name: local-blog-link-before-${{ github.run_id }}
-          path: ${{ runner.temp }}/local-blog-link/backup
-          if-no-files-found: ignore
+          path: ${{ runner.temp }}/local-blog-link/backup.tar.gpg
+          if-no-files-found: error
           retention-days: 14
       - name: Upload and verify exact files
         shell: bash

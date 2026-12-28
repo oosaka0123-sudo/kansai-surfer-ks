@@ -235,6 +235,8 @@ def test_build_gate_and_output():
             ok(f'?region={slug}"' in page, "region button for " + region)
     ok(f'data-ids="{p["_id"]}"' in page, "list records the ids it shows, for the freshness check")
     post_page = after[f'local-blog/{p["_id"]}/index.html'].decode()
+    ok("/local-blog/filter-flow.js?v=" in page and "local-blog/filter-flow.js" in after and "filter-flow.js" not in post_page,
+       "only the list page loads the slow tag scroll")
     ok('href="/isonoura.html"' in post_page and 'href="/isonoura_guide.html"' in post_page, "post links to its spot and guide pages")
     svg = after[f'local-blog/{p["_id"]}/art.svg']
     ok(svg.startswith(b"<svg") and b"<script" not in svg, "SVG is a plain drawing")
@@ -411,6 +413,74 @@ def test_image_rules():
             return 200, answer(fake_png(800, 800))
         res = image.generate(posts, p["_id"], images, p["date"], bad, lambda s: None)
         ok(res.startswith("failed") and len(n) == 1 and not (images / f'{p["_id"]}.webp').exists(), "an unusable 200 answer is never retried")
+
+
+def test_place_and_aerial_map():
+    p_no_place = sample()
+    ok(not lb.validate_post(p_no_place, CFG), "post without place stays valid")
+    html_none = build([p_no_place], "2026-12-12T12:00:00+09:00")[f'local-blog/{p_no_place["_id"]}/index.html'].decode()
+    ok("klb-map" not in html_none and "<iframe" not in html_none, "post without place emits no map")
+
+    p_place = sample(place={"name": "淡嶋神社", "query": "淡嶋神社 和歌山県和歌山市加太118"})
+    ok(not lb.validate_post(p_place, CFG), "valid place with name and query passes")
+    p_zoom = sample(place={"name": "淡嶋神社", "query": "淡嶋神社 和歌山県和歌山市加太118", "zoom": 17})
+    ok(not lb.validate_post(p_zoom, CFG), "valid place with zoom in 14..20 passes")
+
+    for bad_place in (
+        {"name": "淡嶋神社"},
+        {"query": "淡嶋神社"},
+        {"name": "淡嶋神社", "query": "https://example.com"},
+        {"name": "淡嶋神社", "query": "淡嶋神社", "zoom": 13},
+        {"name": "淡嶋神社", "query": "淡嶋神社", "zoom": 21},
+        {"name": "淡嶋神社", "query": "淡嶋神社", "zoom": True},
+        {"name": "淡嶋神社", "query": "淡嶋神社", "extra": "x"},
+    ):
+        ok(bool(lb.validate_post(sample(place=bad_place), CFG)), f"bad place rejected: {bad_place}")
+
+    out_nokey = lb.build({p_place["_id"]: p_place}, CFG, {}, now=dt.datetime.fromisoformat("2026-12-12T12:00:00+09:00"), log=lambda m: None, maps_key="")
+    html_nokey = out_nokey[f'local-blog/{p_place["_id"]}/index.html'].decode()
+    ok('class="klb-map-go"' in html_nokey and "淡嶋神社へ行く" in html_nokey and "<iframe" not in html_nokey,
+       "place without maps key shows button only")
+
+    dummy_key = "AIzaSyDummyKeyForUnitTest1234567890"
+    out_key = lb.build({p_place["_id"]: p_place}, CFG, {}, now=dt.datetime.fromisoformat("2026-12-12T12:00:00+09:00"), log=lambda m: None, maps_key=dummy_key)
+    html_key = out_key[f'local-blog/{p_place["_id"]}/index.html'].decode()
+    ok("<iframe" in html_key and "https://www.google.com/maps/embed/v1/place" in html_key, "maps embed place iframe emitted")
+    ok("maptype=satellite" in html_key and "zoom=18" in html_key and "language=ja" in html_key and "region=JP" in html_key and "solution_id" not in html_key,
+       "satellite zoom=18 locale set and unsupported solution_id omitted")
+    ok('referrerpolicy="strict-origin-when-cross-origin"' in html_key and "allowfullscreen" in html_key,
+       "referrerpolicy and allowfullscreen set")
+    ok('class="klb-map-go"' in html_key and "淡嶋神社へ行く" in html_key, "go button present alongside iframe")
+    ok(html_key.index('class="klb-facts"') < html_key.index('class="klb-map"') < html_key.index("<section><h2>"),
+       "map block placed directly after facts and before body sections")
+
+
+def test_index_card_presentation_only():
+    p = sample()
+    files = build([p], "2026-12-12T13:00:00+09:00")
+    index = files["local-blog/index.html"].decode()
+    ok(index.count(lb.INDEX_CARD_STYLE) == 1, "only the index has its own list style")
+    ok('grid-template-columns:40% minmax(0,1fr)' in index and '@media(max-width:720px)' in index,
+       "mobile uses Kanto-style 40/60 horizontal cards")
+    ok('grid-template-columns:repeat(3,minmax(0,1fr))' in index, "desktop keeps three columns")
+    ok('data-klb-list' in index and p["title"] in index and p["description"] in index,
+       "server-rendered accessible card content stays in HTML")
+    ok(f'/local-blog/{p["_id"]}/' in index and 'loading="lazy"' in index,
+       "existing article link and lazy image are preserved")
+    style = lb.INDEX_CARD_STYLE
+    try:
+        lb.INDEX_CARD_STYLE = ""
+        baseline = build([p], "2026-12-12T13:00:00+09:00")
+    finally:
+        lb.INDEX_CARD_STYLE = style
+    ok(files.keys() == baseline.keys(), "list presentation does not add/remove generated paths")
+    for path, data in files.items():
+        if path == "local-blog/index.html":
+            ok(data.replace(style.encode(), b"") == baseline[path],
+               "the list is byte-identical apart from the scoped style")
+        else:
+            ok(data == baseline[path] and b"klb-index-card-style" not in data,
+               f"index style leaked into {path}")
 
 
 def main():

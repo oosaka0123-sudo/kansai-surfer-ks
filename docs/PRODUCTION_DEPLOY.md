@@ -9,11 +9,11 @@ This document is the canonical repository reference for deployment configuration
 - `production` — production site `https://kansai.rss7.net/`
 - `nami` — test/staging site `https://nami.rss7.net/`
 
-Production and `nami` credentials, remote directories, and deployment controls must remain separate.
+Target remote directories and deployment controls must remain separate. Separate production and `nami` credentials are the desired end state, not the current verified state: legacy workflows in this repository also use the `KS_NAMI_FTP_*` Repository secrets for `/kansai`.
 
 ## `production` configuration
 
-Production deployment remains manual. Do not add or enable an automatic production upload workflow until the repository contains the audited production-equivalent source and its upload exclusions are reviewed.
+Site layout and code releases remain manual and explicitly scoped. Existing scheduled data, blog, Instagram cache and LINE processes remain enabled; this is not authorization to create new automatic site-wide uploads. Do not add or enable a whole-site production upload until the repository contains audited production-equivalent source and its upload exclusions are reviewed.
 
 Reserved production secret names:
 
@@ -84,6 +84,40 @@ Safety properties:
 
 This preview path is intentionally separate from a future audited full-site deployment to `nami`.
 
+## Security migration (2026-12-27)
+
+Main must require PRs and successful `guardrails`, and block force-push and deletion. The `production` Environment is restricted to main. Treat Repository-scoped FTP credentials as legacy until the owner privately verifies the Environment registration and cutover. Do not publish secret registration status or values in this public repository.
+
+### Keep these existing routes working
+
+- `deploy-lolipop-production.yml`: manual scoped nine-spot preflight and publish, main only; drift blocks publishing. Never run an older branch release.
+- `daily-blog-publish.yml`, `kansai-home-daily-blog-link.yml`, `publish-evening-forecast.yml`, `kansai-local-blog.yml`: existing publish jobs bound to main-only Environment; schedules and content logic are unchanged.
+- `build-nami-morning-context.yml`, `refresh-nami-search-wave.yml`, `line-bot-daily-reminder.yml`, `kansai-instagram-cache-only.yml`: main-only Environment binding; keep the existing schedule and functionality.
+- `blog-research-publish.yml`: main's branch-signal shadow validates immutable research Markdown without FTP. The existing content-branch publisher remains in place until a coordinated verified cutover. Never mistake SHADOW_VALIDATED_NO_PUBLISH for publication.
+
+### Cutover and credential rotation
+
+1. Inventory remaining active writers and their destinations, including scheduled, manual, content-branch and cross-repository routes. Keep 13 scheduled workflows running. Do not disable a workflow only because its last run is old.
+2. The owner enters verified FTP credentials directly into the restricted Environment, not chat, logs, code or Artifact. GitHub does not reveal an existing secret's value. Do not reset a shared hosting password just to obtain it. Keep the old Repository secrets intact until the migrated routes have actually succeeded; Environment-first with same names preserves compatibility while registered.
+3. The LINE self-intro reminder has a dependency on FTP credential configuration. Before rotating, identify and coordinate the server-side token configuration and consumers in the `/nami` deployment. Check LINE and other sites using the same account. Never print credentials or derived tokens. Prefer a dedicated independently rotatable LINE cron secret, validated without disrupting the live service.
+4. Validate actual next scheduled executions (including skipped vs published), main-only manual read-only FTPS/HTTPS preflight, and the branch-signal shadow. Before enabling a new writer, stop the superseded writer without interrupting production, then verify actual published output. No two writers for the same data path.
+5. Only after those checks and a safe replacement route for remaining manual jobs, remove the old Repository FTP secret scope and rotate exposed credentials. Do not remove credentials used by other sites or delete old branches in bulk. Artifact deletion does not revoke copied secrets.
+6. Keep a private, recoverable backup outside public Actions Artifacts. Manual encrypted-backup jobs must fail closed until the owner has registered and securely retained a recovery key. Do not generate an unrecoverable key; never store an original server backup in a public Artifact.
+
+### Ownership and default-deny release scope
+
+`scripts/ks_deploy_scope.py` is the shared default-deny policy for the single-point publisher. Only the nine named root HTML pages are currently eligible, and each still needs a verified last-published record. Runtime data (`data`, generated blogs, diary, cache, uploads and nested hourly data) and production-specific settings (`admin`, secret/config, PHP, LINE, hidden files and the server-managed homepage) are excluded. Guide pages and other static files remain unreviewed until ownership, live baseline and dependencies are established in a separate task. Tracked development/tests/docs are never blanket-uploaded. Reject noncanonical paths, traversal, unexpected suffixes and encoded paths. Do not treat a Git-tracked path as automatically deployable.
+
+### Reconcile the baseline before unified deploy
+
+On 2026-12-27 the nine published spot HTML URLs and the same Git main versions all returned HTTP 200 but all 9 differed in content, not only newline encoding. Each published page had seven additional local/regional site links. A previously successful GitHub run is not a faithful last deployed manifest. Do not use the historical nine-spot manifest or previous Git commit as permission to overwrite these pages. Read-only comparison, public-safe source reconciliation in a separate PR, and FTPS/HTTPS agreement are prerequisites for a verified last-published per-path SHA-256 manifest.
+
+For the read-only nine-page audit, run `deploy-lolipop-production.yml` on main with `page: all`, `baseline: inspect_live`, `publish: false`. It reads only the nine allowlisted public HTML files from FTPS, checks exact matching HTTPS bytes, and prints only per-page SHA256/size/main-match metadata. No upload, no deletion and no Artifact. Any HTTP/FTPS failure or content drift returns nonzero, while retaining the metadata for each inspected file. `all` can never publish. A matching main page can emit a record candidate; drift cannot.
+
+The single-point publisher now accepts `baseline: previous_git` only for read-only comparison, and `baseline: last_verified` for publishing. `docs/ks-last-published-records.json` is initially empty; do not invent records. When a read-only run proves current main HTML matches both FTPS and HTTPS, its `VERIFIED_RECORD_CANDIDATE` contains the path, source commit, SHA-256 and GitHub run ID (metadata only). Review the successful exact run and commit the record via a PR. Any later publish must use that verified Git ancestor and checksum, must still compare the live bytes, and can emit a replacement candidate only after successful read-back. The record PR itself never publishes.
+
+Plan a dedicated isolated noindex access-controlled deployment test with harmless fixture HTML and companion versioned JS. Verify successful upload, read-only conflict stop, verification failure, and interrupted two-file release without touching live pages. Keep manual rollback from a known-good private backup as the conservative default; do not overwrite unrecognized concurrent changes.
+
 ## Safety rules
 
 - Never commit real FTP/FTPS credentials, passwords, tokens, or server-only secret values.
@@ -91,9 +125,9 @@ This preview path is intentionally separate from a future audited full-site depl
 - Deployment must fail closed when a required secret or verified target setting is missing.
 - Deployment scripts must not echo or persist secret values.
 - Do not use destructive mirror/delete synchronization unless it is separately reviewed and explicitly approved.
-- Keep production deployment manual unless the project owner explicitly approves a change.
+- Keep site layout/code deployment manual unless the project owner explicitly approves a change; preserve the existing scheduled data/contents jobs.
 - A merge to `main` does not by itself mean production deployment.
-- `nami` workflows must remain manual-only unless separately reviewed.
+- Preserve existing reviewed NAMI scheduled data processes and manual preview boundaries. Do not introduce new automatic preview or full-site uploads.
 - Do not create a production upload workflow until the repository contains the audited production-equivalent source and its upload exclusions are reviewed.
 
 ## Repository policy
@@ -102,7 +136,7 @@ Do not add FTP `.env` example files merely to mirror GitHub secret configuration
 
 ## Nine-spot maintenance (current production-equivalent scope)
 
-Use current main for the nine spot pages; the rest of the site is still a partial migration. Keep manual, explicitly scoped production deployment. Never use generic whole-site deployment to publish these pages: a broad exclusion of data directories would omit the dedicated hourly tide JSON files.
+Use current main for development of the nine spot pages; do not assume its bytes equal production. The December 27 nine-page drift check blocks a blind release; the rest of the site is still a partial migration. Keep manual, explicitly scoped production deployment. Never use generic whole-site deployment to publish these pages: a broad exclusion of data directories would omit the dedicated hourly tide JSON files.
 
 The manifest at docs/nine-spot-unification-release-manifest.json lists all 65 spot files and their current SHA256 in the second element of each pair. The first element describes the previous release baseline. Validate against Git blob bytes (not Windows working-tree CRLF bytes). The shared nami_common.js digest is recorded separately for read-only verification; do not import or overwrite that shared file as part of this scope.
 

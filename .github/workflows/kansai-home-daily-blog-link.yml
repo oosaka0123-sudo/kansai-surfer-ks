@@ -4,8 +4,8 @@ name: Kansai homepage daily blog link
 # checks that https://kansai.rss7.net/daily/ is live with the site shell, then
 # replaces
 # the homepage "ブログ記事のシステムメンテナンス中" notice with a link to /daily/.
-# Only that paragraph of /kansai/index.html changes; the original is kept as an
-# artifact before any write, and is restored automatically (and the restore
+# Only that paragraph of /kansai/index.html changes; the original remains in
+# the runner for the current operation, and is restored automatically (and the restore
 # checked over FTPS and HTTPS) if the live page does not verify.
 
 on:
@@ -20,20 +20,43 @@ on:
   workflow_run:
     workflows: ["Publish Kansai daily blog (Claude / GPT)"]
     types: [completed]
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/patch_home_local_blog_grid.py'
+      - 'scripts/publish-home-local-blog-grid.py'
+      - 'scripts/test_home_local_blog_grid.py'
+      - '.github/workflows/kansai-home-daily-blog-link.yml'
   workflow_dispatch:
+    inputs:
+      task:
+        description: Select the existing daily link or the regional blog grid
+        type: choice
+        options: [daily-link, regional-blog-grid]
+        default: daily-link
+      expected_sha:
+        description: Reviewed index.html SHA-256 (regional blog grid only)
+        type: string
+        required: false
+      publish_grid:
+        description: Publish the regional grid after exact preflight
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 concurrency:
-  group: kansai-surfer-production-deploy
+  group: ${{ github.event_name == 'pull_request' && format('ks-home-grid-pr-{0}', github.event.pull_request.number) || 'kansai-surfer-production-deploy' }}
   cancel-in-progress: false
 
 jobs:
   homepage:
     if: >-
       github.repository == 'oosaka0123-sudo/kansai-surfer-ks' && github.ref == 'refs/heads/main' &&
-      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') &&
+      (github.event_name != 'workflow_dispatch' || inputs.task == 'daily-link')
     runs-on: ubuntu-latest
+    environment: production
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
@@ -64,15 +87,56 @@ jobs:
           KS_FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
           KS_FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
         run: python3 scripts/publish-home-daily-blog-link.py prepare
-      - name: Back up the current public homepage
-        uses: actions/upload-artifact@v4
-        with:
-          name: kansai-home-daily-link-before-${{ github.run_id }}
-          path: ${{ runner.temp }}/ks-home-daily-link/index.before.html
-          if-no-files-found: error
-          retention-days: 14
+      - name: Check runner-local homepage rollback copy
+        run: python3 scripts/backup_artifact_guard.py check-dir "${{ runner.temp }}/ks-home-daily-link/index.before.html"
       - name: Swap the notice for the link and verify both public routes
         env:
           KS_FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
           KS_FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
         run: python3 scripts/publish-home-daily-blog-link.py publish
+
+  grid-test:
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.task == 'regional-blog-grid')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test exact insertions and compile publisher
+        run: |
+          python3 scripts/test_home_local_blog_grid.py
+          python3 -m py_compile scripts/publish-home-local-blog-grid.py
+
+  regional-blog-grid:
+    needs: grid-test
+    if: >-
+      github.repository == 'oosaka0123-sudo/kansai-surfer-ks' &&
+      github.ref == 'refs/heads/main' &&
+      github.event_name == 'workflow_dispatch' &&
+      github.actor == 'oosaka0123-sudo' &&
+      inputs.task == 'regional-blog-grid' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 10
+    env:
+      EXPECTED_SHA: ${{ inputs.expected_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify current main revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$GITHUB_SHA"
+      - name: Verify and prepare only index.html
+        env:
+          KS_FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+          KS_FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        run: python3 scripts/publish-home-local-blog-grid.py prepare
+      - name: Publish only the reviewed homepage
+        if: inputs.publish_grid == true
+        env:
+          KS_FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+          KS_FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        run: python3 scripts/publish-home-local-blog-grid.py publish
