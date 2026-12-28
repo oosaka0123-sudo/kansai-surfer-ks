@@ -146,6 +146,8 @@ class BuildTest(unittest.TestCase):
             self.assertIn('<header class="top-bar">', page)
             self.assertIn("<footer>", page)
             self.assertIn('href="/nami_common.css', page)
+            self.assertIn('<link rel="icon" href="/img/favicon.png" type="image/png">', page)
+            self.assertNotIn('href="/favicon.ico"', page)
             self.assertIn('id="mobileMenu"', page)
             self.assertNotIn("#f6f4ef", page)
             self.assertNotIn("background:#fff", page)
