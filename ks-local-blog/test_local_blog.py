@@ -235,6 +235,8 @@ def test_build_gate_and_output():
             ok(f'?region={slug}"' in page, "region button for " + region)
     ok(f'data-ids="{p["_id"]}"' in page, "list records the ids it shows, for the freshness check")
     post_page = after[f'local-blog/{p["_id"]}/index.html'].decode()
+    ok("/local-blog/filter-flow.js?v=" in page and "local-blog/filter-flow.js" in after and "filter-flow.js" not in post_page,
+       "only the list page loads the slow tag scroll")
     ok('href="/isonoura.html"' in post_page and 'href="/isonoura_guide.html"' in post_page, "post links to its spot and guide pages")
     svg = after[f'local-blog/{p["_id"]}/art.svg']
     ok(svg.startswith(b"<svg") and b"<script" not in svg, "SVG is a plain drawing")

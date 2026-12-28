@@ -32,6 +32,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 CONFIG_FILE = HERE / "config.json"
+FLOW_FILE = HERE / "filter-flow.js"  # 一覧の地域タグをゆっくり流す（一覧ページだけが読む）
 JST = dt.timezone(dt.timedelta(hours=9))
 POST_SCHEMA = "kansai-local-blog-post-v1"
 INDEX_SCHEMA = "kansai-local-blog-index-v1"
@@ -651,6 +652,7 @@ def render_index(posts: list[dict], cfg: dict, images: dict[str, bytes], version
             '<section class="klb-hero"><p class="klb-kicker">KANSAI SURFER KS · LOCAL</p><h1>関西の地域ブログ</h1>'
             '<p>大阪・京都・兵庫・奈良・滋賀・和歌山と三重、サーフィンで通う四国・四万十・東海・日本海・北陸・島根の、イベント・グルメ・街の話題・季節の見どころを毎日1本お届けします。波情報ではなく、海や街へ出かけたくなる地域の話題です。タグで地域ごとに絞り込めます。</p></section>'
             '<nav class="klb-filters" aria-label="地域で絞り込む">' + buttons + "</nav>"
+            f'<script src="/local-blog/filter-flow.js?v={asset_version(FLOW_FILE.read_bytes())}" defer></script>'
             '<p class="klb-status" data-klb-status role="status" aria-live="polite"></p>'
             f'<ul class="klb-list" data-klb-list data-ids="{E(ids)}">' + cards + "</ul>" + empty +
             '<p class="klb-note">記事は公式サイト・自治体・観光協会のページで確かめた内容です。日時や料金は変わることがあるので、お出かけ前に各記事の出典で最新情報を確認してください。</p>'
@@ -761,6 +763,7 @@ def build(posts: dict[str, dict], cfg: dict, images: dict[str, bytes], now: dt.d
     files: dict[str, bytes] = {
         "local-blog/local-blog.css": css,
         "local-blog/local-blog.js": js,
+        "local-blog/filter-flow.js": FLOW_FILE.read_bytes(),
         "local-blog/posts.json": index_json(ordered, cfg, img),
         "local-blog/index.html": render_index(ordered, cfg, img, version).encode("utf-8"),
         "local-blog/sitemap.xml": sitemap_xml(ordered, cfg),
