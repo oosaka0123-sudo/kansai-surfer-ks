@@ -78,5 +78,19 @@ class TestLocalHomeGrid(unittest.TestCase):
         with self.assertRaises(ValueError): patch(b"<head></head><section>wrong</section>")
     def test_refuses_ambiguous_anchor(self):
         with self.assertRaises(ValueError): patch(self.fixture()+self.fixture())
+class HomeSnsFaviconPatchTests(unittest.TestCase):
+    def test_exact_reversible(self):
+        import patch_home_sns_favicon as fix
+        old = b"<head>"+fix.OLD_ICON+fix.VALID_ICON+b"</head><body>"+b"\n".join(fix.OLD_LISTENERS)+b"</body>"
+        updated = fix.patch(old)
+        self.assertIn(fix.NEW_ICON,updated)
+        for before,after in zip(fix.OLD_LISTENERS,fix.NEW_LISTENERS):
+            self.assertNotIn(before,updated)
+            self.assertEqual(updated.count(after),1)
+            updated=updated.replace(after,before,1)
+        self.assertEqual(updated.replace(fix.NEW_ICON,fix.OLD_ICON,1),old)
+        for bad in (old.replace(fix.OLD_ICON,b""), old+fix.OLD_LISTENERS[0], fix.patch(old)):
+            with self.assertRaises(ValueError): fix.patch(bad)
+
 if __name__ == "__main__":
     unittest.main()
