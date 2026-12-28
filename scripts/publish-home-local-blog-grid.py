@@ -37,7 +37,7 @@ def main(mode):
         need(0 < len(updated) <= ops["LIMIT"], "Candidate size")
         before.write_bytes(original)
         after.write_bytes(updated)
-        print("PRECHECK OK: homepage only; two exact insertions; no uploaded backup.")
+        print("PRECHECK OK: homepage only; exact scoped presentation patch; no uploaded backup.")
         return
     original, updated = before.read_bytes(), after.read_bytes()
     need(digest(original) == expected and patch(original) == updated, "Candidate or reviewed baseline changed")
