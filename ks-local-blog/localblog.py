@@ -634,6 +634,30 @@ def index_json(posts: list[dict], cfg: dict, images: dict[str, bytes]) -> bytes:
     return (json.dumps(doc, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
 
 
+# Keep this index-only style out of the shared asset version. The list uses
+# Kanto's three-column desktop cards and left thumbnail (40%) on phones.
+INDEX_CARD_STYLE = """<style id="klb-index-card-style">
+[data-klb-list]{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+[data-klb-list] .klb-item{min-width:0}
+[data-klb-list] .klb-card{position:relative;border-radius:12px}
+[data-klb-list] .klb-card:hover,[data-klb-list] .klb-card:focus-visible{border-color:var(--teal-pale,#88b1b6)}
+[data-klb-list] .klb-card-body{min-width:0;padding:12px 14px 16px;gap:6px}
+[data-klb-list] .klb-meta{gap:4px 8px;font-size:11px;line-height:1.6}
+[data-klb-list] .klb-meta time{order:-1}
+[data-klb-list] .klb-tag,[data-klb-list] .klb-cat{border:1px solid rgba(136,177,182,.35);border-radius:99px;padding:0 8px}
+[data-klb-list] .klb-card-title{font-size:16px;line-height:1.5;font-weight:700;overflow-wrap:anywhere}
+[data-klb-list] .klb-desc{font-size:12px;line-height:1.7;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+@media(max-width:720px){
+  [data-klb-list]{grid-template-columns:minmax(0,1fr);gap:10px}
+  [data-klb-list] .klb-card{display:grid;grid-template-columns:40% minmax(0,1fr);min-height:96px}
+  [data-klb-list] .klb-card img{position:absolute;inset:0 auto 0 0;width:40%;height:100%;aspect-ratio:auto;object-fit:cover}
+  [data-klb-list] .klb-card-body{grid-column:2;padding:8px 10px;gap:4px}
+  [data-klb-list] .klb-card-title{font-size:14px;margin:4px 0 0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  [data-klb-list] .klb-desc{display:none}
+}
+</style>"""
+
+
 def render_index(posts: list[dict], cfg: dict, images: dict[str, bytes], version: str) -> str:
     used = []
     for p in posts:
@@ -657,9 +681,12 @@ def render_index(posts: list[dict], cfg: dict, images: dict[str, bytes], version
             f'<ul class="klb-list" data-klb-list data-ids="{E(ids)}">' + cards + "</ul>" + empty +
             '<p class="klb-note">記事は公式サイト・自治体・観光協会のページで確かめた内容です。日時や料金は変わることがあるので、お出かけ前に各記事の出典で最新情報を確認してください。</p>'
             + SHARE + "</main>")
-    return _page(cfg, "関西の地域ブログ｜イベント・グルメ・季節の話題｜関西サーファーKS",
+    page = _page(cfg, "関西の地域ブログ｜イベント・グルメ・季節の話題｜関西サーファーKS",
                  "関西2府4県と三重、四国・四万十・東海・日本海・北陸・島根の地域の話題。イベント、グルメ、街のニュース、季節の見どころを毎日1本。",
                  cfg["site"] + "/local-blog/", body, version)
+
+    # Inject only on the list page; article HTML and shared assets remain byte-identical.
+    return page.replace("</head>", INDEX_CARD_STYLE + "</head>", 1)
 
 
 def _render_map(post: dict, maps_key: str) -> str:
