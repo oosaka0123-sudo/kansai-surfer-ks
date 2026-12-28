@@ -49,6 +49,10 @@ def version() -> str:
 
 def patch_page(text: str, block: str) -> str | None:
     """Return the page with exactly one block just before its footer, or None to leave it alone."""
+    # Isonoura's owner-selected compact panel is deliberately above its wave-blog
+    # section. Do not restore or duplicate the legacy footer panel.
+    if 'id="ks-local-home-titles" data-region="wakayama"' in text and 'id="ks-local-home-grid"' in text:
+        return None
     body = BLOCK_RX.sub("", text)
     found = list(FOOTER_RX.finditer(body))
     if len(found) != 1:
@@ -126,6 +130,11 @@ def self_test() -> None:
     for f in repo_pages():
         text = f.read_text(encoding="utf-8")
         if len(FOOTER_RX.findall(BLOCK_RX.sub("", text))) != 1:
+            continue
+        if f.name == "isonoura.html" and 'id="ks-local-home-titles" data-region="wakayama"' in text:
+            assert 'id="ks-local-home-grid"' in text and not BLOCK_RX.search(text)
+            assert text.index('id="ks-local-home-grid"') < text.index('id="isonouraBlogGrid"')
+            assert patch_page(text, block) is None
             continue
         want = localblog.card_block(cfg, page_area(f.name, areas), ver)
         assert text.count(want) == 1, f"{f.name}: 関連記事 block missing or stale"
