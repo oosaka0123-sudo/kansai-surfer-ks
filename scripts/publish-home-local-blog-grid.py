@@ -5,7 +5,16 @@ import runpy
 import sys
 import time
 from pathlib import Path
-from patch_home_local_blog_grid import patch
+from patch_home_local_blog_grid import patch as grid_patch
+from patch_home_sns_favicon import patch as sns_patch
+
+def patch(original):
+    task = os.environ.get("HOME_PATCH_TASK", "regional-blog-grid")
+    if task == "regional-blog-grid":
+        return grid_patch(original)
+    if task == "homepage-sns-favicon":
+        return sns_patch(original)
+    raise ValueError("Unsupported homepage patch task")
 
 ops = runpy.run_path(str(Path(__file__).with_name("publish-home-forecast-slots.py")))
 need, public, read_file, connect, replace, stage_id, digest = (
