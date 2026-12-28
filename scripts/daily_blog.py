@@ -269,7 +269,7 @@ def page(title: str, description: str, canonical: str, inner: str, image: str | 
         "<link rel=\"preconnect\" href=\"https://fonts.googleapis.com\"><link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin>"
         f"<link href=\"{html.escape(FONTS)}\" rel=\"stylesheet\">"
         "<link rel=\"stylesheet\" href=\"https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css\">"
-        "<link rel=\"icon\" href=\"/favicon.ico\" type=\"image/x-icon\">"
+        "<link rel=\"icon\" href=\"/img/favicon.png\" type=\"image/png\">"
         f"<style>{FALLBACK}</style>"
         "<link rel=\"stylesheet\" href=\"/nami_common.css?v=1018\">"
         f"<style>{STYLE}</style></head><body><a class=\"skip\" href=\"#main\">本文へ</a>\n"
