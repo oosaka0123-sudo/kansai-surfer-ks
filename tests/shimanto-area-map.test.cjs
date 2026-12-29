@@ -18,8 +18,10 @@ test('map attribution and location uncertainty are explicit',()=>{
 });
 test('only existing local blog index, no new forecast API or external scripts',()=>{
  assert.doesNotMatch(html,/<script[^>]+src=|XMLHttpRequest|api\.open-meteo|google\.maps/i);
- assert.equal((html.match(/fetch\s*\(/g)||[]).length,1);
+ assert.equal((html.match(/fetch\s*\(/g)||[]).length,2);
  assert.match(html,/fetch\("\/local-blog\/posts\.json"/);
+ assert.match(html,/fetch\("\/shimanto\/forecast-cache\.json"/);
+ assert.match(html,/data-cache-ready="false" data-source-approval=""/);
  assert.match(html,/link rel="canonical" href="https:\/\/kansai\.rss7\.net\/shimanto\/"/);
  assert.match(html,/aria-live="polite"/);
  assert.match(html,/<noscript>/);

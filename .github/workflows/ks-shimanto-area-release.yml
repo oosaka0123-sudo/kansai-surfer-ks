@@ -7,6 +7,7 @@ on:
       - 'scripts/publish_shimanto_area_update.py'
       - 'tests/test_shimanto_area_update.py'
       - 'tests/shimanto-area-map.test.cjs'
+      - 'tests/shimanto-comparison-cache.test.cjs'
       - 'shimanto/index.html'
       - 'search-pages-release/patch.py'
       - 'search-pages-release/test_patch.py'
@@ -47,7 +48,7 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 -m unittest discover -s tests -p 'test_shimanto_area*.py'
-      - run: node --test tests/shimanto-area-map.test.cjs
+      - run: node --test tests/shimanto-area-map.test.cjs tests/shimanto-comparison-cache.test.cjs
       - run: python3 -E search-pages-release/test_patch.py
   deploy:
     needs: test
