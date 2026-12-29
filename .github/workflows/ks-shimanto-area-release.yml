@@ -1,9 +1,15 @@
-name: KS production - Shimanto area first publication
+name: KS production - Shimanto area scoped publication
 on:
   pull_request:
     paths:
       - 'scripts/publish_shimanto_area.py'
       - 'tests/test_shimanto_area_release.py'
+      - 'scripts/publish_shimanto_area_update.py'
+      - 'tests/test_shimanto_area_update.py'
+      - 'tests/shimanto-area-map.test.cjs'
+      - 'shimanto/index.html'
+      - 'search-pages-release/patch.py'
+      - 'search-pages-release/test_patch.py'
       - '.github/workflows/ks-shimanto-area-release.yml'
   workflow_dispatch:
     inputs:
@@ -12,6 +18,15 @@ on:
         options: [preflight, publish]
         default: preflight
         required: true
+      target:
+        type: choice
+        options: [first_create, page_update, sitemap]
+        default: page_update
+        required: true
+      expected_live_sha256:
+        description: Required exact current file SHA for page_update or sitemap
+        type: string
+        required: false
       approved_main_sha:
         type: string
         required: true
@@ -31,7 +46,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - run: python3 -m unittest discover -s tests -p test_shimanto_area_release.py
+      - run: python3 -m unittest discover -s tests -p 'test_shimanto_area*.py'
+      - run: node --test tests/shimanto-area-map.test.cjs
+      - run: python3 -E search-pages-release/test_patch.py
   deploy:
     needs: test
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.run_attempt == 1
@@ -42,7 +59,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Verify exact approved main and page bytes
+      - name: Verify exact approved main
         env:
           APPROVED_MAIN_SHA: ${{ inputs.approved_main_sha }}
           EXPECTED_FILE_SHA256: ${{ inputs.expected_file_sha256 }}
@@ -52,11 +69,19 @@ jobs:
           test "$GITHUB_SHA" = "$APPROVED_MAIN_SHA"
           test "$(git rev-parse HEAD)" = "$APPROVED_MAIN_SHA"
           test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$APPROVED_MAIN_SHA"
-          test "$(sha256sum shimanto/index.html | cut -d ' ' -f1)" = "$EXPECTED_FILE_SHA256"
-      - name: Inspect or publish only new Shimanto landing page
+          test "${#EXPECTED_FILE_SHA256}" = 64
+      - name: Inspect or publish one approved Shimanto target
         env:
           MODE: ${{ inputs.mode }}
+          TARGET: ${{ inputs.target }}
+          EXPECTED_LIVE_SHA256: ${{ inputs.expected_live_sha256 }}
           EXPECTED_FILE_SHA256: ${{ inputs.expected_file_sha256 }}
           FTP_USERNAME: ${{ secrets.KS_NAMI_FTP_USER }}
           FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
-        run: python3 scripts/publish_shimanto_area.py
+        run: |
+          set -euo pipefail
+          case "$TARGET" in
+            first_create) python3 scripts/publish_shimanto_area.py ;;
+            page_update|sitemap) python3 -m scripts.publish_shimanto_area_update ;;
+            *) exit 1 ;;
+          esac
