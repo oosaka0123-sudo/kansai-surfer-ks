@@ -24,7 +24,7 @@ PAGES = (
     'ukibuchi.html', 'irino.html', 'futami.html', 'hirano.html', 'oki.html',
     'komatsu_guide.html', 'irago_guide.html', 'shizunami_guide.html',
     'hamadutu_guide.html', 'takahama_guide.html', 'hakuto_guide.html',
-    'line/', 'gear/', 'about.html', 'privacy.html',
+    'line/', 'gear/', 'about.html', 'privacy.html', 'shimanto/',
 )
 MAIN_LINE = 'Sitemap: ' + SITE + '/sitemap.xml'
 NEW_LINES = ('Sitemap: ' + SITE + '/' + SITEMAP, 'Sitemap: ' + SITE + '/local-blog/sitemap.xml')
