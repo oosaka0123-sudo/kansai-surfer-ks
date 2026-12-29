@@ -41,6 +41,7 @@ function ks_head(string $title, string $description, string $canonical, bool $in
     <a href="/hamadutu.html"><i class="fa-solid fa-water"></i>浜詰</a>
     <a href="/takahama.html"><i class="fa-solid fa-water"></i>高浜</a>
     <a href="/hakuto.html"><i class="fa-solid fa-water"></i>白兎</a>
+    <a href="/rider/" data-ks-rider-link="desktop">KSライダー募集</a>
   </nav>
   <div class="sns-buttons">
     <a href="https://www.instagram.com/kansaisurfer.ks/" target="_blank" rel="noopener" aria-label="Instagram">
@@ -61,6 +62,7 @@ function ks_head(string $title, string $description, string $canonical, bool $in
   <a href="/blog/index.php"><span class="mm-left"><i class="fa-solid fa-newspaper"></i>ブログ</span></a>
   <a href="https://suzuri.jp/kansaisurfer" target="_blank" rel="noopener"><span class="mm-left"><i class="fa-solid fa-shirt"></i>ショップ</span></a>
 
+  <a href="/rider/" data-ks-rider-link="menu"><span class="mm-left"><i class="fa-solid fa-users" aria-hidden="true"></i>KSライダー募集</span></a>
   <div class="mm-section">サーフポイント</div>
   <a href="/isonoura.html"><span class="mm-left"><i class="fa-solid fa-water"></i>磯ノ浦（和歌山）</span><span class="mm-guide-badge" onclick="event.preventDefault();event.stopPropagation();location.href='/isonoura_guide.html';">GUIDE</span></a>
   <a href="/kounohama.html"><span class="mm-left"><i class="fa-solid fa-water"></i>伊勢・国府の浜（三重）</span><span class="mm-guide-badge" onclick="event.preventDefault();event.stopPropagation();location.href='/kounohama_guide.html';">GUIDE</span></a>
@@ -110,6 +112,7 @@ function ks_footer():void{?>
     <a href="https://kansai.rss7.net/index.html"><i class="fa-solid fa-house" aria-hidden="true"></i> ホーム</a>
     <a href="https://kansai.rss7.net/blog/index.php"><i class="fa-solid fa-newspaper" aria-hidden="true"></i> ブログ</a>
     <a href="https://suzuri.jp/kansaisurfer" target="_blank" rel="noopener"><i class="fa-solid fa-shirt" aria-hidden="true"></i> ショップ</a>
+    <a href="/rider/" data-ks-rider-link="footer"><i class="fa-solid fa-users" aria-hidden="true"></i> KSライダー募集</a>
   </div>
 
   <div class="footer-links">
