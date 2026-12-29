@@ -1,0 +1,64 @@
+name: Guarded Isonoura guide article link repair
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - scripts/publish-isonoura-guide-link.py
+      - .github/workflows/isonoura-guide-link-release.yml
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Reviewed live guide SHA256
+        required: true
+        type: string
+      publish:
+        description: Apply only the reviewed one-link patch
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('ks-guide-link-pr-{0}', github.event.pull_request.number) || 'kansai-surfer-production-deploy' }}
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 scripts/publish-isonoura-guide-link.py selftest
+  scoped-release:
+    needs: test
+    if: >-
+      github.repository == 'oosaka0123-sudo/kansai-surfer-ks' &&
+      github.ref == 'refs/heads/main' &&
+      github.event_name == 'workflow_dispatch' &&
+      github.actor == 'oosaka0123-sudo' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 10
+    env:
+      EXPECTED_SHA: ${{ inputs.expected_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify current main revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$GITHUB_SHA"
+      - name: Read-only exact preflight
+        env:
+          KS_FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+          KS_FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        run: python3 scripts/publish-isonoura-guide-link.py prepare
+      - name: Publish one reviewed href and verify
+        if: inputs.publish == true
+        env:
+          KS_FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+          KS_FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$GITHUB_SHA"
+          python3 scripts/publish-isonoura-guide-link.py publish
