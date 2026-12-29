@@ -1,0 +1,62 @@
+name: KS production - Shimanto area first publication
+on:
+  pull_request:
+    paths:
+      - 'scripts/publish_shimanto_area.py'
+      - 'tests/test_shimanto_area_release.py'
+      - '.github/workflows/ks-shimanto-area-release.yml'
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [preflight, publish]
+        default: preflight
+        required: true
+      approved_main_sha:
+        type: string
+        required: true
+      expected_file_sha256:
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('ks-shimanto-area-check-{0}', github.event.pull_request.number) || 'kansai-surfer-production-deploy' }}
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests -p test_shimanto_area_release.py
+  deploy:
+    needs: test
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify exact approved main and page bytes
+        env:
+          APPROVED_MAIN_SHA: ${{ inputs.approved_main_sha }}
+          EXPECTED_FILE_SHA256: ${{ inputs.expected_file_sha256 }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_SHA" = "$APPROVED_MAIN_SHA"
+          test "$(git rev-parse HEAD)" = "$APPROVED_MAIN_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$APPROVED_MAIN_SHA"
+          test "$(sha256sum shimanto/index.html | cut -d ' ' -f1)" = "$EXPECTED_FILE_SHA256"
+      - name: Inspect or publish only new Shimanto landing page
+        env:
+          MODE: ${{ inputs.mode }}
+          EXPECTED_FILE_SHA256: ${{ inputs.expected_file_sha256 }}
+          FTP_USERNAME: ${{ secrets.KS_NAMI_FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        run: python3 scripts/publish_shimanto_area.py
