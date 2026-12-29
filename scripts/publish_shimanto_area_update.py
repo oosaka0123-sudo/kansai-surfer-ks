@@ -25,7 +25,7 @@ def candidate(target):
         spec = importlib.util.spec_from_file_location("patch", "search-pages-release/patch.py")
         patch = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(patch)
-        data = patch.sitemap_bytes()
+        data = patch.shimanto_sitemap_bytes()
         first.require(patch.locations(data).count(first.URL) == 1, "Missing unique area sitemap entry")
         return SITEMAP_DIR, SITEMAP_NAME, SITEMAP_URLS, data
     raise RuntimeError("Invalid target")

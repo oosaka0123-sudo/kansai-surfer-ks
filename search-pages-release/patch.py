@@ -24,7 +24,7 @@ PAGES = (
     'ukibuchi.html', 'irino.html', 'futami.html', 'hirano.html', 'oki.html',
     'komatsu_guide.html', 'irago_guide.html', 'shizunami_guide.html',
     'hamadutu_guide.html', 'takahama_guide.html', 'hakuto_guide.html',
-    'line/', 'gear/', 'about.html', 'privacy.html', 'shimanto/',
+    'line/', 'gear/', 'about.html', 'privacy.html',
 )
 MAIN_LINE = 'Sitemap: ' + SITE + '/sitemap.xml'
 NEW_LINES = ('Sitemap: ' + SITE + '/' + SITEMAP, 'Sitemap: ' + SITE + '/local-blog/sitemap.xml')
@@ -46,6 +46,11 @@ def sitemap_bytes():
     body = ''.join('  <url><loc>' + url(p) + '</loc></url>\n' for p in PAGES)
     return ('<?xml version="1.0" encoding="UTF-8"?>\n'
             '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + body + '</urlset>\n').encode('utf-8')
+
+
+def shimanto_sitemap_bytes():
+    """The area release extends the original static sitemap by exactly one URL."""
+    return sitemap_bytes().replace(b'</urlset>\n', b'  <url><loc>https://kansai.rss7.net/shimanto/</loc></url>\n</urlset>\n', 1)
 
 
 def locations(blob):
@@ -105,7 +110,7 @@ def already_done(live):
     """True when an earlier run already wrote every file."""
     if any(LABEL in live[p] or DISCLAIMER not in live[p] for p in SHIMANE):
         return False
-    if live[SITEMAP] != sitemap_bytes():
+    if live[SITEMAP] not in (sitemap_bytes(), shimanto_sitemap_bytes()):
         return False
     text = live[ROBOTS].decode('utf-8', 'replace')
     nl = '\r\n' if '\r\n' in text else '\n'
