@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 from patch_home_local_blog_grid import patch as grid_patch
 from patch_home_sns_favicon import patch as sns_patch
+from patch_home_youtube_date import patch as youtube_patch
 
 def patch(original):
     task = os.environ.get("HOME_PATCH_TASK", "regional-blog-grid")
@@ -14,6 +15,8 @@ def patch(original):
         return grid_patch(original)
     if task == "homepage-sns-favicon":
         return sns_patch(original)
+    if task == "homepage-youtube-date":
+        return youtube_patch(original)
     raise ValueError("Unsupported homepage patch task")
 
 ops = runpy.run_path(str(Path(__file__).with_name("publish-home-forecast-slots.py")))
