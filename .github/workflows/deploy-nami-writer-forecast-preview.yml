@@ -1,0 +1,100 @@
+name: Deploy KS writer wave forecast preview to nami (Phase 1)
+
+# Phase 1 先行検証専用ワークフロー。
+# ks-writer-forecast/dist/ のみを /nami/writer-forecast/ (https://nami.rss7.net/writer-forecast/) に公開する。
+# 本番 /kansai/・既存夕刊・波予報ロジックには一切触れない。
+
+on:
+  workflow_dispatch:
+    inputs:
+      deterministic:
+        description: '乱数シードを記事スラッグ固定にする（falseなら磯ノ浦など複数枚を毎回ランダム選択）'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kansai-surfer-nami-writer-forecast-preview
+  cancel-in-progress: false
+
+jobs:
+  deploy-nami-writer-forecast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DEPLOY_HOST: ftp.lolipop.jp
+      DEPLOY_SCHEME: ftp
+      DEPLOY_PORT: "21"
+      DEPLOY_ROOT: /nami
+      DEPLOY_SUBDIR: writer-forecast
+      SITE_URL: https://nami.rss7.net/writer-forecast/
+      DIST_DIR: ks-writer-forecast/dist
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Install build & FTP tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends lftp python3-pil fonts-noto-cjk
+
+      - name: Test and build Phase 1 preview
+        env:
+          DETERMINISTIC: ${{ github.event.inputs.deterministic }}
+        run: |
+          set -euo pipefail
+          python3 -m py_compile ks-writer-forecast/make_hero_webp.py ks-writer-forecast/build_preview.py
+          python3 -m unittest ks-writer-forecast/test_writer_forecast.py
+          if [ "$DETERMINISTIC" = "true" ]; then
+            python3 ks-writer-forecast/build_preview.py --deterministic
+          else
+            python3 ks-writer-forecast/build_preview.py
+          fi
+          test -f "$DIST_DIR/index.html"
+          test -f "$DIST_DIR/profile/index.html"
+
+      - name: Validate isolated nami target and upload
+        shell: bash
+        env:
+          DEPLOY_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+          DEPLOY_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          set +x
+          [[ -n "$DEPLOY_USER" && -n "$DEPLOY_PASSWORD" ]] || { echo "nami FTP secrets missing"; exit 1; }
+          [[ "$DEPLOY_HOST" == "ftp.lolipop.jp" ]] || { echo "invalid host"; exit 1; }
+          [[ "$DEPLOY_ROOT" == "/nami" ]] || { echo "DEPLOY_ROOT must be /nami"; exit 1; }
+          [[ "$DEPLOY_SUBDIR" == "writer-forecast" ]] || { echo "invalid subdir"; exit 1; }
+          [[ "${SITE_URL%/}" == "https://nami.rss7.net/writer-forecast" ]] || { echo "invalid SITE_URL"; exit 1; }
+
+          export LFTP_PASSWORD="$DEPLOY_PASSWORD"
+          encoded=$(node -e 'process.stdout.write([...Buffer.from(process.env.DEPLOY_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          echo "::add-mask::$encoded"
+
+          lftp <<LFTP
+          set cmd:fail-exit yes
+          set net:max-retries 2
+          set net:timeout 20
+          set ssl:verify-certificate yes
+          set ftp:ssl-force true
+          set ftp:ssl-protect-data true
+          set ftp:passive-mode true
+          open --env-password ftp://$encoded@$DEPLOY_HOST
+          mkdir -p -f "$DEPLOY_ROOT/$DEPLOY_SUBDIR"
+          mirror --reverse --delete --verbose "$DIST_DIR" "$DEPLOY_ROOT/$DEPLOY_SUBDIR"
+          bye
+          LFTP
+
+      - name: Verify live nami preview URL
+        run: |
+          set -euo pipefail
+          code=$(curl -4 -sS -o /tmp/preview-index.html -w '%{http_code}' "${SITE_URL}?v=${GITHUB_RUN_ID}")
+          test "$code" = "200" || { echo "::error::Preview returned HTTP $code"; exit 1; }
+          grep -q "ks-wave-hero" /tmp/preview-index.html
+          echo "VERIFIED: ${SITE_URL}"
