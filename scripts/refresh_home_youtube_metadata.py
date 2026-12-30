@@ -1,9 +1,10 @@
 """Fetch public channel metadata only; publish exactly one cache file."""
-import hashlib,io,json,os,re,ssl,sys,uuid
+import hashlib,io,json,os,re,ssl,sys,time,uuid
+from contextlib import contextmanager
 from datetime import datetime,timezone
 from ftplib import FTP_TLS
 from urllib.request import Request,urlopen
-from urllib.error import HTTPError
+from urllib.error import HTTPError,URLError
 import xml.etree.ElementTree as E
 
 CHANNEL="UCr3isu_iYJLLWLuZjKGLE7w"
@@ -31,6 +32,60 @@ def parse(raw,now):
     published,vid=max(entries)
     return (json.dumps({"schema":"ks-youtube-latest-v1","channel_id":CHANNEL,"video_id":vid,"published_at":published.astimezone(timezone.utc).isoformat(),"acquired_at":now.isoformat()},separators=(",",":"))+"\n").encode()
 
+def safe_error(exc):
+    """Never log raw exception strings, response bodies or credentials."""
+    if isinstance(exc,HTTPError):
+        return "HTTP "+str(exc.code)
+    if isinstance(exc,URLError):
+        return "TLS error" if isinstance(exc.reason,ssl.SSLError) else "Network error"
+    if isinstance(exc,ssl.SSLError):
+        return "TLS error"
+    if isinstance(exc,TimeoutError):
+        return "Timeout"
+    if isinstance(exc,E.ParseError):
+        return "Invalid XML"
+    if isinstance(exc,ValueError):
+        return "Validation error"
+    return "Operation error"
+
+
+@contextmanager
+def phase(name):
+    print("Phase:",name,"start",flush=True)
+    try:
+        yield
+    except Exception as exc:
+        print("Phase:",name,"failed:",safe_error(exc),flush=True)
+        raise
+    print("Phase:",name,"ok",flush=True)
+
+
+def fetch_feed(opener=urlopen,sleep=time.sleep):
+    """Retry only safe transient read failures; never retry writes or permanent denial."""
+    for attempt in range(3):
+        wait=(3,9)[min(attempt,1)]
+        try:
+            with opener(Request(FEED,headers={"User-Agent":"KansaiSurferKS/1.0"}),timeout=15) as r:
+                require(r.status==200,"Feed unavailable")
+                return r.read(250001)
+        except (HTTPError,URLError,TimeoutError) as exc:
+            if isinstance(exc,HTTPError):
+                retry=exc.code in (408,429,500,502,503,504)
+                header=exc.headers.get("Retry-After") if exc.headers else None
+                if header:
+                    # Respect delay guidance; don't wait indefinitely inside the job.
+                    if not header.isdigit() or int(header)>30:
+                        retry=False
+                    else:wait=max(wait,int(header))
+            elif isinstance(exc,URLError):
+                retry=not isinstance(exc.reason,ssl.SSLError)
+            else:retry=True
+            if not retry or attempt==2:
+                raise
+            print("RSS read retry",attempt+1,"after",safe_error(exc),flush=True)
+            sleep(wait)
+
+
 def public():
     try:
         with urlopen(URL+"?v="+uuid.uuid4().hex,timeout=20) as r:return r.read(4096)
@@ -47,31 +102,39 @@ def current(ftp):
 
 def run():
     # All metadata is parsed before connection; failures leave old cache untouched.
-    with urlopen(Request(FEED,headers={"User-Agent":"KansaiSurferKS/1.0"}),timeout=20) as r:
-        require(r.status==200,"Feed unavailable");raw=r.read(250001)
-    data=parse(raw,datetime.now(timezone.utc))
-    mode=os.environ["MODE"];require(mode in ("preflight","publish"),"Invalid mode")
-    require(os.environ.get("FTP_USERNAME") and os.environ.get("FTP_PASSWORD"),"Missing credentials")
+    with phase("RSS fetch"):
+        raw=fetch_feed()
+    with phase("Atom validation"):
+        data=parse(raw,datetime.now(timezone.utc))
+    with phase("Mode and configuration"):
+        mode=os.environ["MODE"];require(mode in ("preflight","publish"),"Invalid mode")
+        require(os.environ.get("FTP_USERNAME") and os.environ.get("FTP_PASSWORD"),"Missing credentials")
     with FTP_TLS(context=ssl.create_default_context(),timeout=25) as ftp:
-        ftp.connect("ftp.lolipop.jp");ftp.login(os.environ["FTP_USERNAME"],os.environ["FTP_PASSWORD"]);ftp.prot_p();ftp.cwd(DIR)
-        require(ftp.pwd().rstrip("/")==DIR,"Scope mismatch")
-        before=current(ftp);require(public()==before,"FTPS/HTTP baseline mismatch")
-        if before is not None:
-            prior=json.loads(before);require(prior.get("schema")=="ks-youtube-latest-v1" and prior.get("channel_id")==CHANNEL,"Unexpected existing cache")
+        with phase("FTPS connect and scope"):
+            ftp.connect("ftp.lolipop.jp");ftp.login(os.environ["FTP_USERNAME"],os.environ["FTP_PASSWORD"]);ftp.prot_p();ftp.cwd(DIR)
+            require(ftp.pwd().rstrip("/")==DIR,"Scope mismatch")
+        with phase("Existing cache baseline"):
+            before=current(ftp);require(public()==before,"FTPS/HTTP baseline mismatch")
+            if before is not None:
+                prior=json.loads(before);require(prior.get("schema")=="ks-youtube-latest-v1" and prior.get("channel_id")==CHANNEL,"Unexpected existing cache")
         print("Scope:",DIR+"/"+NAME,"mode:",mode)
         if mode=="preflight":return
         stage=".ks-youtube-"+uuid.uuid4().hex+".tmp"
         try:
-            ftp.storbinary("STOR "+stage,io.BytesIO(data))
-            require(get(ftp,stage)==data and current(ftp)==before,"Stage or concurrent edit")
-            ftp.rename(stage,NAME)
+            with phase("Stage and concurrent-edit check"):
+                ftp.storbinary("STOR "+stage,io.BytesIO(data))
+                require(get(ftp,stage)==data and current(ftp)==before,"Stage or concurrent edit")
+            with phase("Atomic cache rename"):
+                ftp.rename(stage,NAME)
         except Exception:
             try:ftp.delete(stage)
-            except Exception:pass
+            except Exception:print("Staging cleanup unverified; inspect state",flush=True)
             raise
-        require(get(ftp,NAME)==data and public()==data,"Readback mismatch")
+        with phase("FTPS and HTTPS readback"):
+            require(get(ftp,NAME)==data and public()==data,"Readback mismatch")
         print("Verified only metadata cache:",hashlib.sha256(data).hexdigest())
 
 if __name__=="__main__":
     try:run()
-    except Exception:sys.exit("YouTube metadata acquisition/publication failed; no retry.")
+    except Exception as exc:
+        sys.exit("YouTube metadata refresh failed: "+safe_error(exc)+". Inspect phase above; no write retry.")
