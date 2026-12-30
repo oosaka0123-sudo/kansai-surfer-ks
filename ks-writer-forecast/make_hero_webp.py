@@ -146,100 +146,6 @@ def measure_badge(
     return segments, int(round(total_w)), min_y, max_y
 
 
-DEFAULT_WRITER_AVATAR = ROOT / "assets" / "writer" / "avatar.webp"
-CYAN_RING = (125, 226, 245, 255)
-
-
-def draw_writer_badge(
-    base: Image.Image,
-    avatar_path: Path,
-    badge_font: ImageFont.FreeTypeFont,
-    label: str = "波予想：朝倉 渚",
-) -> Image.Image:
-    """Composite circular writer portrait and crisp name pill in bottom-right corner."""
-    avatar_size = 168
-    margin_r = 34
-    margin_b = 26
-
-    # Measure name pill placed just below/overlapping bottom of avatar circle
-    measure = ImageDraw.Draw(base)
-    label_font = ImageFont.truetype(badge_font.path, 22, index=0)
-    lbb = measure.textbbox((0, 0), label, font=label_font)
-    lw = lbb[2] - lbb[0]
-    lh = lbb[3] - lbb[1]
-    pill_pad_x, pill_pad_y = 14, 7
-    pill_w = lw + pill_pad_x * 2
-    pill_h = lh + pill_pad_y * 2
-
-    # Position circle centered above the pill, anchored to bottom-right
-    pill_right = WIDTH - margin_r
-    pill_left = pill_right - pill_w
-    pill_bottom = HEIGHT - margin_b
-    pill_top = pill_bottom - pill_h
-
-    cx = (pill_left + pill_right) // 2
-    if cx + avatar_size // 2 > WIDTH - margin_r:
-        cx = WIDTH - margin_r - avatar_size // 2
-    circle_left = cx - avatar_size // 2
-    circle_bottom = pill_top + 14  # slight overlap for polished broadcast badge look
-    circle_top = circle_bottom - avatar_size
-
-    # Soft drop shadow behind avatar circle
-    shadow = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
-    sd = ImageDraw.Draw(shadow)
-    sd.ellipse(
-        [circle_left - 4, circle_top + 4, circle_left + avatar_size + 4, circle_top + avatar_size + 10],
-        fill=(4, 14, 24, 190),
-    )
-    shadow = shadow.filter(ImageFilter.GaussianBlur(radius=10))
-    base = Image.alpha_composite(base, shadow)
-
-    # Circular avatar crop
-    with Image.open(avatar_path) as av_im:
-        av = ImageOps.fit(
-            ImageOps.exif_transpose(av_im).convert("RGBA"),
-            (avatar_size, avatar_size),
-            method=Image.LANCZOS,
-            centering=(0.5, 0.25),
-        )
-    mask = Image.new("L", (avatar_size, avatar_size), 0)
-    md = ImageDraw.Draw(mask)
-    md.ellipse([0, 0, avatar_size - 1, avatar_size - 1], fill=255)
-
-    av_layer = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
-    av_layer.paste(av, (circle_left, circle_top), mask)
-    ad = ImageDraw.Draw(av_layer)
-    ad.ellipse(
-        [circle_left - 3, circle_top - 3, circle_left + avatar_size + 2, circle_top + avatar_size + 2],
-        outline=CYAN_RING,
-        width=4,
-    )
-    ad.ellipse(
-        [circle_left, circle_top, circle_left + avatar_size - 1, circle_top + avatar_size - 1],
-        outline=CREAM,
-        width=2,
-    )
-    base = Image.alpha_composite(base, av_layer)
-
-    # Name pill
-    pill_layer = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
-    pd = ImageDraw.Draw(pill_layer)
-    pd.rounded_rectangle(
-        [pill_left, pill_top, pill_right, pill_bottom],
-        radius=pill_h // 2,
-        fill=(*NAVY, 232),
-        outline=CYAN_RING,
-        width=2,
-    )
-    pd.text(
-        (pill_left + pill_pad_x - lbb[0], pill_top + pill_pad_y - lbb[1]),
-        label,
-        font=label_font,
-        fill=CREAM,
-    )
-    return Image.alpha_composite(base, pill_layer)
-
-
 def compose(
     src: Path,
     dst: Path,
@@ -247,8 +153,6 @@ def compose(
     badge: str = "",
     position: str = "top-left",
     preview_png: Path | None = None,
-    writer_avatar: Path | None = DEFAULT_WRITER_AVATAR,
-    writer_label: str = "波予想：朝倉 渚",
 ) -> tuple[int, int]:
     lines = [ln.strip() for ln in title.replace("\\n", "\n").splitlines() if ln.strip()]
     if not lines:
@@ -351,9 +255,6 @@ def compose(
     for line, draw_x, draw_y in positions:
         fd.text((draw_x, draw_y), line, font=title_font, fill=CREAM, stroke_width=2, stroke_fill=(*NAVY, 220))
     base = Image.alpha_composite(base, fg_layer)
-
-    if writer_avatar is not None and writer_avatar.is_file():
-        base = draw_writer_badge(base, writer_avatar, badge_font, label=writer_label)
 
     final_rgb = base.convert("RGB")
     if preview_png is not None:
