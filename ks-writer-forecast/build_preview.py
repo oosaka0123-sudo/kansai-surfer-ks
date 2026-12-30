@@ -62,14 +62,37 @@ WRITER = {
     "name": "朝倉 渚",
     "kana": "あさくら なぎさ",
     "roman": "NAGISA ASAKURA",
-    "role": "専属モデル・ライター",
-    "origin": "大阪府出身",
+    "role": "専属モデル・公式ライター",
+    "catchphrase": "いい波の日も、そうじゃない日も、海が好き。",
+    "age": "27歳（7月17日生）",
+    "birthday": "7月17日",
+    "origin": "大阪府堺市出身",
+    "residence": "大阪市内",
+    "height": "163cm",
+    "blood_type": "O型",
     "home": "磯ノ浦",
-    "experience": "サーフィン歴10年・レギュラー",
-    "age": "26歳（2000年生）",
+    "favorite_spots": "国府の浜・生見・伊良湖",
+    "favorite_wave": "コシ〜ムネの面ツル",
+    "experience": "サーフィン歴8年・レギュラー",
+    "board": "ショートボード 5'7\"",
+    "hobby": "サーフィン・旅行・カフェ巡り・写真",
+    "personality": "明るく自然体、少し負けず嫌い",
+    "favorite_food": "たこ焼き・海鮮丼・アサイーボウル",
+    "car": "ホワイトのハイエース",
+    "duties": "波情報・地域ブログ・SNS・モデル",
     "bio": (
-        "磯ノ浦をホームポイントに、関西サーファーKS定番9地点の波予想や海辺の暮らしを"
-        "サーファー目線でお届けしています。"
+        "大阪生まれ、大阪育ち。19歳の夏に磯ノ浦でサーフィンに出会い、気づけば8年。"
+        "ホワイトのハイエースで和歌山・三重・四国・日本海まで波を求めて走り回りながら、"
+        "関西サーファーKSで波情報や海のある暮らしをお届けしています。"
+    ),
+    "intro_paragraphs": (
+        "はじめまして！関西サーファーKSの朝倉渚です。",
+        "大阪生まれ、大阪育ち。19歳の夏、友達に誘われて行った磯ノ浦でサーフィンに出会いました。",
+        "最初は立つことすらできなかったのに、初めて波に乗れた瞬間の感動が忘れられず、気がつけば8年。",
+        "今では早朝に大阪を出発して、和歌山、三重、四国、日本海まで、波を求めて走り回っています。",
+        "海上がりのご飯や、帰り道に見つけた小さなカフェも、私にとってはサーフィンの楽しみのひとつ。",
+        "関西サーファーKSでは、波情報はもちろん、海のある暮らしや地域の魅力も、私らしい目線でお届けしていきます。",
+        "海で会ったら、気軽に声をかけてくださいね！",
     ),
     "ai_note": (
         "※ 朝倉渚は関西サーファーKSのAIバーチャルモデルです"
@@ -571,23 +594,40 @@ def render_index_page(posts: list[dict[str, Any]]) -> str:
 
 
 def render_profile_page() -> str:
+    intro_html = "".join(f"<p>{E(p)}</p>" for p in WRITER["intro_paragraphs"])
     body = (
         '<section class="ks-profile-hero">'
         '<img src="../assets/writer/avatar.webp" width="512" height="512" alt="朝倉渚のプロフィール画像">'
-        '<div><p class="ks-writer-kicker">専属AIモデル / ライター</p>'
+        '<div><p class="ks-writer-kicker">関西サーファーKS 専属モデル・公式ライター</p>'
         f'<h1 style="margin:0 0 6px">{E(WRITER["name"])}</h1>'
-        f'<p class="ks-writer-roman" style="margin:0 0 14px">{E(WRITER["roman"])}</p>'
-        f'<p style="margin:0 0 12px">{E(WRITER["bio"])}</p>'
-        f'<p style="margin:0;color:var(--muted);font-size:.86rem">{E(WRITER["origin"])} ｜ ホームポイント：{E(WRITER["home"])}</p>'
+        f'<p class="ks-writer-roman" style="margin:0 0 12px">{E(WRITER["roman"])}</p>'
+        f'<p style="margin:0 0 14px;font-size:1.05rem;font-weight:700;color:var(--accent)">「{E(WRITER["catchphrase"])}」</p>'
+        f'<p style="margin:0;color:var(--muted);font-size:.86rem">{E(WRITER["origin"])}（{E(WRITER["residence"])}在住） ｜ ホームポイント：{E(WRITER["home"])}</p>'
         "</div></section>"
+        '<section style="margin-top:28px;padding:20px 22px;border-radius:14px;background:var(--panel);border:1px solid var(--line)">'
+        '<h2 style="margin:0 0 12px;padding-left:12px;border-left:4px solid var(--accent)">自己紹介</h2>'
+        f"{intro_html}"
+        f'<p style="margin:14px 0 0;font-weight:700;text-align:right">{E(WRITER["name"])}</p>'
+        "</section>"
+        '<section style="margin-top:28px">'
+        '<h2 style="margin:0 0 12px;padding-left:12px;border-left:4px solid var(--accent)">プロフィール</h2>'
         '<dl class="ks-profile-list">'
         f'<div><dt>名前</dt><dd>{E(WRITER["name"])}（{E(WRITER["kana"])}）</dd></div>'
-        f'<div><dt>年齢</dt><dd>{E(WRITER["age"])}</dd></div>'
-        f'<div><dt>出身</dt><dd>{E(WRITER["origin"])}</dd></div>'
-        f'<div><dt>ホームポイント</dt><dd>{E(WRITER["home"])}（和歌山）</dd></div>'
+        f'<div><dt>年齢 / 誕生日</dt><dd>{E(WRITER["age"])}</dd></div>'
+        f'<div><dt>出身地 / 居住地</dt><dd>{E(WRITER["origin"])}・{E(WRITER["residence"])}在住</dd></div>'
+        f'<div><dt>身長 / 血液型</dt><dd>{E(WRITER["height"])} / {E(WRITER["blood_type"])}</dd></div>'
         f'<div><dt>サーフィン歴</dt><dd>{E(WRITER["experience"])}</dd></div>'
-        '<div><dt>担当エリア</dt><dd>定番9地点（磯ノ浦・国府の浜・生見・小松海岸・伊良湖・静波・浜詰・高浜・白兎）＋広域番外メモ（北陸・島根・四万十）</dd></div>'
-        "</dl>"
+        f'<div><dt>愛用ボード</dt><dd>{E(WRITER["board"])}</dd></div>'
+        f'<div><dt>ホームポイント</dt><dd>{E(WRITER["home"])}（和歌山）</dd></div>'
+        f'<div><dt>好きなポイント</dt><dd>{E(WRITER["favorite_spots"])}</dd></div>'
+        f'<div><dt>好きな波</dt><dd>{E(WRITER["favorite_wave"])}</dd></div>'
+        f'<div><dt>趣味</dt><dd>{E(WRITER["hobby"])}</dd></div>'
+        f'<div><dt>性格</dt><dd>{E(WRITER["personality"])}</dd></div>'
+        f'<div><dt>好きな食べ物</dt><dd>{E(WRITER["favorite_food"])}</dd></div>'
+        f'<div><dt>愛車</dt><dd>{E(WRITER["car"])}</dd></div>'
+        f'<div><dt>担当</dt><dd>{E(WRITER["duties"])}</dd></div>'
+        '<div><dt>波予想エリア</dt><dd>定番9地点（磯ノ浦・国府の浜・生見・小松海岸・伊良湖・静波・浜詰・高浜・白兎）＋広域番外メモ（北陸・島根・四万十）</dd></div>'
+        "</dl></section>"
         '<section style="margin-top:32px">'
         '<h2 style="margin:0 0 14px;padding-left:12px;border-left:4px solid var(--accent)">ギャラリー</h2>'
         '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px">'
@@ -605,7 +645,7 @@ def render_profile_page() -> str:
     )
     return layout_page(
         f'{WRITER["name"]} プロフィール',
-        f'{BRAND} 専属モデル・ライター {WRITER["name"]} のプロフィール。',
+        f'{BRAND} {WRITER["role"]} {WRITER["name"]} のプロフィール。',
         body,
         "../",
     )

@@ -97,8 +97,9 @@ class WriterForecastTests(unittest.TestCase):
 
             # Writer profile card & horizontal related cards present
             self.assertIn("ks-writer-card", art_html)
-            self.assertIn("専属モデル・ライター", art_html)
+            self.assertIn("専属モデル・公式ライター", art_html)
             self.assertIn("ks-rel-card", art_html)
+            self.assertIn("いい波の日も、そうじゃない日も、海が好き。", profile_html)
 
 
 if __name__ == "__main__":
