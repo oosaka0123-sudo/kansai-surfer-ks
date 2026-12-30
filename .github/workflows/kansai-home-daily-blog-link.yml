@@ -30,13 +30,16 @@ on:
       - 'scripts/patch_home_youtube_date.py'
       - 'scripts/test_home_youtube_date.py'
       - 'scripts/refresh_home_youtube_metadata.py'
+      - 'scripts/home_point_map.html'
+      - 'scripts/patch_home_point_map.py'
+      - 'scripts/test_home_point_map.py'
       - '.github/workflows/kansai-home-daily-blog-link.yml'
   workflow_dispatch:
     inputs:
       task:
         description: Select the daily link or a reviewed homepage-only patch
         type: choice
-        options: [daily-link, regional-blog-grid, homepage-sns-favicon, homepage-youtube-date]
+        options: [daily-link, regional-blog-grid, homepage-sns-favicon, homepage-youtube-date, homepage-point-map]
         default: daily-link
       expected_sha:
         description: Reviewed index.html SHA-256 (homepage-only patches)
@@ -100,7 +103,7 @@ jobs:
         run: python3 scripts/publish-home-daily-blog-link.py publish
 
   grid-test:
-    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && (inputs.task == 'regional-blog-grid' || inputs.task == 'homepage-sns-favicon' || inputs.task == 'homepage-youtube-date'))
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && (inputs.task == 'regional-blog-grid' || inputs.task == 'homepage-sns-favicon' || inputs.task == 'homepage-youtube-date' || inputs.task == 'homepage-point-map'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -111,6 +114,7 @@ jobs:
         run: |
           python3 scripts/test_home_local_blog_grid.py
           python3 scripts/test_home_youtube_date.py
+          python3 scripts/test_home_point_map.py
           python3 -m py_compile scripts/publish-home-local-blog-grid.py
 
   regional-blog-grid:
@@ -120,7 +124,7 @@ jobs:
       github.ref == 'refs/heads/main' &&
       github.event_name == 'workflow_dispatch' &&
       github.actor == 'oosaka0123-sudo' &&
-      (inputs.task == 'regional-blog-grid' || inputs.task == 'homepage-sns-favicon' || inputs.task == 'homepage-youtube-date') && github.run_attempt == 1
+      (inputs.task == 'regional-blog-grid' || inputs.task == 'homepage-sns-favicon' || inputs.task == 'homepage-youtube-date' || inputs.task == 'homepage-point-map') && github.run_attempt == 1
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 10

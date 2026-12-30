@@ -31,7 +31,7 @@ test('common shell and SEO sections remain scoped to the new area',()=>{
  assert.match(html,/href="\/nami_common\.css\?v=1018"/);
  assert.match(html,/class="footer-sns"/);
  assert.equal((html.match(/class="ks-guide-row"/g)||[]).length,9);
- assert.match(html,/id="compare-title"/);
+ assert.doesNotMatch(html,/compare-title|compare-grid|サーフポイント比較|波情報を比較/);
  assert.match(html,/id="features-title"/);
  assert.match(html,/id="area-stories"/);
  assert.equal((html.match(/class="area-story"/g)||[]).length,4);
