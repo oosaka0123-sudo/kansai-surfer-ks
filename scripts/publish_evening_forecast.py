@@ -178,6 +178,102 @@ def _related_cards_html(articles: list[dict[str, Any]], current_slug: str) -> st
     )
 
 
+SPOT_META = {
+    "磯ノ浦": ("isonoura", "和歌山・太平洋"),
+    "国府の浜": ("kounohama", "三重・太平洋"),
+    "生見": ("ikumi", "高知・太平洋"),
+    "小松海岸": ("komatsu", "徳島・太平洋"),
+    "伊良湖": ("irago", "愛知・太平洋"),
+    "静波": ("shizunami", "静岡・太平洋"),
+    "浜詰": ("hamadutu", "京都・日本海"),
+    "高浜": ("takahama", "福井・日本海"),
+    "白兎": ("hakuto", "鳥取・日本海"),
+}
+RANK_BLOCK_RE = re.compile(
+    r"<h3>(\d+)位[：:]\s*([^（(<]+?)\s*(?:[（(]([^）)]+)[）)])?</h3>"
+    r"((?:<p>.*?</p>)+)"
+    r"<ul>((?:<li>[^<]+</li>)+)</ul>",
+    flags=re.S,
+)
+METRIC_ITEM_RE = re.compile(r"<li>([^<：:]+)[：:]\s*([^<]+)</li>")
+
+
+def _enhance_rank_cards(html_body: str) -> str:
+    def replace(m: re.Match[str]) -> str:
+        rank, name, area, paras, items_html = (
+            m.group(1),
+            m.group(2).strip(),
+            (m.group(3) or "").strip(),
+            m.group(4),
+            m.group(5),
+        )
+        metrics = METRIC_ITEM_RE.findall(items_html)
+        if not metrics:
+            return m.group(0)
+        rank_num = int(rank)
+        tier = f" ks-rank-{rank_num}" if rank_num in (1, 2, 3) else ""
+        info = SPOT_META.get(name)
+        if not area and info:
+            area = info[1]
+        area_html = f'<span class="ks-rank-area">{area}</span>' if area else ""
+        spot_link = (
+            f'<a class="ks-rank-spot" href="../../{_esc(info[0])}.html">地点詳細 →</a>'
+            if info
+            else ""
+        )
+        body_html = paras.replace("<p>", '<p class="ks-rank-body">')
+        metrics_html = "".join(
+            f'<div class="ks-rank-metric"><dt>{k.strip()}</dt><dd>{v.strip()}</dd></div>'
+            for k, v in metrics
+        )
+        return (
+            f'<div class="ks-rank-card{tier}">'
+            '<div class="ks-rank-head">'
+            f'<span class="ks-rank-badge">{rank}位</span>'
+            f'<h3 class="ks-rank-name">{name}</h3>'
+            f"{area_html}{spot_link}"
+            "</div>"
+            f"{body_html}"
+            f'<dl class="ks-rank-metrics">{metrics_html}</dl>'
+            "</div>"
+        )
+
+    enhanced = RANK_BLOCK_RE.sub(replace, html_body)
+    enhanced = re.sub(r"<p>(※[^<]+)</p>", r'<p class="ks-safety-note">\1</p>', enhanced)
+    return enhanced
+
+
+def _is_nagisa_article(entry: dict[str, Any]) -> bool:
+    hay = f"{entry.get('title', '')} {entry.get('excerpt', '')} {entry.get('body', '')}"
+    return "朝倉渚" in hay or "朝倉 渚" in hay or "ライター渚" in hay or "渚でした" in hay
+
+
+def _nagisa_writer_card() -> str:
+    return (
+        '<section class="ks-writer-card" aria-labelledby="ks-writer-heading">'
+        '<p class="ks-writer-kicker">WRITER｜この記事を書いたライター</p>'
+        '<div class="ks-writer-top">'
+        '<img class="ks-writer-avatar" src="../img/writer-nagisa-avatar.webp" width="84" height="84" '
+        'alt="朝倉渚のプロフィール画像" loading="lazy" decoding="async">'
+        '<div class="ks-writer-meta">'
+        '<div class="ks-writer-head">'
+        '<h2 class="ks-writer-name" id="ks-writer-heading">朝倉 渚</h2>'
+        '<span class="ks-writer-roman">NAGISA ASAKURA</span>'
+        "</div>"
+        '<span class="ks-writer-role">専属モデル・公式ライター</span>'
+        "</div></div>"
+        '<ul class="ks-writer-specs">'
+        "<li>大阪府堺市出身（大阪市内在住）</li>"
+        "<li>ホーム：磯ノ浦</li>"
+        "<li>サーフィン歴8年・レギュラー</li>"
+        "<li>27歳（7月17日生）</li>"
+        "</ul>"
+        '<p class="ks-writer-bio">「いい波の日も、そうじゃない日も、海が好き。」大阪生まれ・大阪育ち。ホワイトのハイエースで和歌山・三重・四国・日本海まで波を求めて走り回りながら、関西サーファーKSで波予想をお届けしています。</p>'
+        '<p class="ks-writer-note">※ 朝倉渚は関西サーファーKSのAIバーチャルモデルです（プロフィール・経歴はキャラクター設定、画像はAI生成・加工を含みます）。</p>'
+        "</section>"
+    )
+
+
 def render_post_html(entry: dict[str, Any], existing_articles: list[dict[str, Any]]) -> str:
     title_esc = _esc(entry["title"])
     excerpt_esc = _esc(entry["excerpt"])
@@ -186,6 +282,8 @@ def render_post_html(entry: dict[str, Any], existing_articles: list[dict[str, An
     date_esc = _esc(entry["date"])
     thumb_src = _esc("../" + entry["thumb"])
     related = _related_cards_html(existing_articles, entry["slug"])
+    rendered_body = _enhance_rank_cards(entry["htmlBody"])
+    writer_card = _nagisa_writer_card() if _is_nagisa_article(entry) else ""
 
     html_doc = (
         '<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8">'
@@ -236,6 +334,38 @@ def render_post_html(entry: dict[str, Any], existing_articles: list[dict[str, An
         ".article-content h3{margin:30px 0 0;padding:14px 16px;background:rgba(255,255,255,0.06);border-left:4px solid #ff6347;border-radius:10px 10px 0 0;font-size:1.15rem;}"
         ".article-content h3+p{margin:0 0 26px;padding:16px 18px 20px;background:rgba(255,255,255,0.035);border:1px solid rgba(255,255,255,0.08);border-top:none;border-radius:0 0 12px 12px;line-height:1.9;}"
         ".article-content ul{margin:12px 0 24px;padding-left:22px;line-height:1.9;}"
+        ".ks-safety-note{margin:16px 0 22px;padding:13px 15px;border-radius:12px;background:rgba(244,93,67,.1);border:1px solid rgba(244,93,67,.35);color:#f8dcd4;font-size:.88rem;line-height:1.75;}"
+        ".ks-rank-card{margin:16px 0;padding:16px 18px 15px;border-radius:14px;background:linear-gradient(160deg,#0c3041 0%,#071f2d 100%);border:1px solid rgba(172,207,222,.22);border-left:4px solid rgba(125,226,245,.65);box-shadow:0 10px 24px rgba(3,12,20,.28);}"
+        ".ks-rank-card.ks-rank-1{border-left-color:#f2be5c;border-color:rgba(242,190,92,.45);background:linear-gradient(160deg,#123544 0%,#08202e 100%);}"
+        ".ks-rank-card.ks-rank-2{border-left-color:#cadde8;border-color:rgba(202,221,232,.36);}"
+        ".ks-rank-card.ks-rank-3{border-left-color:#e89268;border-color:rgba(232,146,104,.38);}"
+        ".ks-rank-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding-bottom:11px;border-bottom:1px solid rgba(172,207,222,.16);}"
+        ".ks-rank-badge{display:inline-flex;align-items:center;justify-content:center;min-width:44px;padding:3px 10px;border-radius:999px;font:700 .8rem/1.3 ui-monospace,monospace;background:rgba(125,226,245,.16);color:#7de2f5;border:1px solid rgba(125,226,245,.4);}"
+        ".ks-rank-1 .ks-rank-badge{background:#f2be5c;color:#061220;border-color:#f2be5c;}"
+        ".ks-rank-2 .ks-rank-badge{background:#cadde8;color:#061220;border-color:#cadde8;}"
+        ".ks-rank-3 .ks-rank-badge{background:#e89268;color:#061220;border-color:#e89268;}"
+        ".article-content .ks-rank-name{margin:0;padding:0;background:none;border:0;border-radius:0;font-size:1.12rem;line-height:1.35;color:#f4efe6;}"
+        ".ks-rank-area{font-size:.8rem;color:#9fc6d8;padding:2px 9px;border-radius:999px;background:rgba(172,207,222,.1);border:1px solid rgba(172,207,222,.2);}"
+        ".ks-rank-spot{margin-left:auto;font-size:.8rem;font-weight:700;color:#7de2f5;text-decoration:none;padding:4px 10px;border-radius:999px;border:1px solid rgba(125,226,245,.38);background:rgba(125,226,245,.08);}"
+        ".ks-rank-spot:hover{background:#7de2f5;color:#061220;}"
+        ".article-content .ks-rank-body{margin:12px 0 14px;padding:0;background:none;border:0;color:#f4efe6;font-size:.96rem;line-height:1.85;}"
+        ".ks-rank-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0;padding:10px;border-radius:10px;background:rgba(4,16,26,.52);border:1px solid rgba(172,207,222,.15);}"
+        ".ks-rank-metric{min-width:0;padding:6px 8px;border-radius:8px;background:rgba(12,44,60,.5);}"
+        ".ks-rank-metric dt{margin:0 0 3px;font-size:.72rem;font-weight:700;color:#7de2f5;}"
+        ".ks-rank-metric dd{margin:0;font-size:.86rem;font-weight:600;line-height:1.45;color:#f4efe6;overflow-wrap:anywhere;}"
+        ".ks-writer-card{margin:32px 0 12px;padding:18px 20px;border-radius:16px;background:linear-gradient(155deg,#0d3245 0%,#071d2b 100%);border:1px solid rgba(125,226,245,.28);box-shadow:0 12px 28px rgba(3,12,20,.34);}"
+        ".ks-writer-kicker{margin:0 0 12px;color:#f45d43;font:700 .72rem/1.3 ui-monospace,monospace;letter-spacing:.14em;}"
+        ".ks-writer-top{display:grid;grid-template-columns:84px minmax(0,1fr);gap:12px 16px;align-items:center;}"
+        ".ks-writer-avatar{display:block;width:84px;height:84px;border-radius:14px;object-fit:cover;object-position:center top;border:2px solid rgba(125,226,245,.45);background:#061220;}"
+        ".ks-writer-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:0 0 6px;}"
+        ".ks-writer-name{margin:0;padding:0;border:0;font-size:1.18rem;line-height:1.3;color:#f4efe6;}"
+        ".ks-writer-roman{font:600 .72rem/1.3 ui-monospace,monospace;letter-spacing:.12em;color:#8fb5c4;}"
+        ".ks-writer-role{display:inline-flex;align-items:center;padding:2px 10px;border-radius:999px;background:rgba(125,226,245,.14);border:1px solid rgba(125,226,245,.34);color:#7de2f5;font-size:.74rem;font-weight:700;}"
+        ".ks-writer-specs{display:flex;flex-wrap:wrap;gap:6px;margin:13px 0 0;padding:0;list-style:none;}"
+        ".ks-writer-specs li{margin:0;padding:4px 10px;border-radius:6px;background:rgba(4,16,26,.55);border:1px solid rgba(172,207,222,.16);color:#c4dde8;font-size:.76rem;}"
+        ".ks-writer-bio{margin:13px 0 12px;color:#e6eef2;font-size:.92rem;line-height:1.8;}"
+        ".ks-writer-note{margin:12px 0 0;padding-top:10px;border-top:1px solid rgba(172,207,222,.14);color:#8fb5c4;font-size:.74rem;line-height:1.6;}"
+        "@media (max-width:600px){.ks-rank-metrics{grid-template-columns:1fr;gap:6px;}.ks-rank-metric{display:grid;grid-template-columns:88px 1fr;align-items:baseline;gap:8px;}.ks-writer-top{grid-template-columns:72px minmax(0,1fr);}.ks-writer-avatar{width:72px;height:72px;}}"
         "</style>"
         '<main class="article-wrap">'
         f'<div class="blog-meta"><span class="blog-badge hot">{cat_esc}</span>'
@@ -244,7 +374,8 @@ def render_post_html(entry: dict[str, Any], existing_articles: list[dict[str, An
         f'<h1 class="article-title">{title_esc}</h1>'
         f'<p class="article-lead">{excerpt_esc}</p>'
         f'<figure class="article-thumb"><img src="{thumb_src}" alt="{title_esc}"></figure>'
-        f'<div class="article-content">{entry["htmlBody"]}</div>'
+        f'<div class="article-content">{rendered_body}</div>'
+        f"{writer_card}"
         "</main>"
         f"{related}"
         '<footer><a href="../../index.html" class="logo" style="text-decoration:none;justify-content:center;">'
