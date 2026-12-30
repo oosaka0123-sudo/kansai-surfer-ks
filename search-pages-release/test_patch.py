@@ -54,6 +54,8 @@ def main():
        b'Sitemap: https://kansai.rss7.net/local-blog/sitemap.xml\n', 'robots.txt gains exactly two lines: ' + repr(out[patch.ROBOTS]))
     locs = patch.locations(out[patch.SITEMAP])
     ok(len(locs) == len(set(locs)) == len(patch.PAGES) == 20, 'twenty distinct pages')
+    ok(patch.locations(patch.shimanto_sitemap_bytes()) == locs + ['https://kansai.rss7.net/shimanto/'], 'Shimanto extends original sitemap by one URL')
+    ok(patch.already_done({**out, patch.SITEMAP: patch.shimanto_sitemap_bytes()}), 'legacy release does not overwrite expanded sitemap')
     ok(all(u.startswith('https://kansai.rss7.net/') for u in locs), 'same-site URLs only')
     ok('https://kansai.rss7.net/sitemap.xml' not in locs and not any('local-blog' in u for u in locs), 'no sitemap or local blog in the page list')
     ok(not any(u.endswith(('forecast-10day/', 'daily/')) for u in locs), 'forecast-10day (PR #341) and daily (other project) stay out')

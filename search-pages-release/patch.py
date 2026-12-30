@@ -48,6 +48,11 @@ def sitemap_bytes():
             '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + body + '</urlset>\n').encode('utf-8')
 
 
+def shimanto_sitemap_bytes():
+    """The area release extends the original static sitemap by exactly one URL."""
+    return sitemap_bytes().replace(b'</urlset>\n', b'  <url><loc>https://kansai.rss7.net/shimanto/</loc></url>\n</urlset>\n', 1)
+
+
 def locations(blob):
     xml = ET.fromstring(blob)
     check(xml.tag == NS + 'urlset', 'Unexpected sitemap type')
@@ -105,7 +110,7 @@ def already_done(live):
     """True when an earlier run already wrote every file."""
     if any(LABEL in live[p] or DISCLAIMER not in live[p] for p in SHIMANE):
         return False
-    if live[SITEMAP] != sitemap_bytes():
+    if live[SITEMAP] not in (sitemap_bytes(), shimanto_sitemap_bytes()):
         return False
     text = live[ROBOTS].decode('utf-8', 'replace')
     nl = '\r\n' if '\r\n' in text else '\n'
