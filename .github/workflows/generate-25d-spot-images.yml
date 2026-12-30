@@ -1,0 +1,77 @@
+name: Generate 2.5D anime spot images (Gemini API)
+
+# オーナー承認済みの GEMINI_API_KEY を使い、残り8地点（磯ノ浦3枚＋7地点＝計10枚）の
+# ベース画像を2.5Dアニメ映画風へ変換し、新ブランチ＋PRを作成する専用ワークフロー。
+# main への直接プッシュや本番 /kansai/ への変更は一切行わない。
+
+on:
+  workflow_dispatch:
+    inputs:
+      spots:
+        description: '対象地点キーをスペース区切りで指定（空欄なら国府の浜を除く全8地点・10枚）'
+        required: false
+        default: ''
+        type: string
+      model:
+        description: '使用モデル上書き（空欄なら gemini-2.5-flash-image 等を自動選択）'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: kansai-surfer-generate-25d-spots
+  cancel-in-progress: false
+
+jobs:
+  generate-25d:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Pillow and Noto CJK fonts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-pil fonts-noto-cjk
+
+      - name: Run Gemini API 2.5D conversion
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          INPUT_SPOTS: ${{ github.event.inputs.spots }}
+          INPUT_MODEL: ${{ github.event.inputs.model }}
+        run: |
+          set -euo pipefail
+          test -n "$GEMINI_API_KEY" || { echo "::error::GEMINI_API_KEY secret is not set"; exit 1; }
+          args=(--include-kounohama)
+          if [ -n "$INPUT_SPOTS" ]; then
+            # shellcheck disable=SC2206
+            args+=(--spots $INPUT_SPOTS)
+          fi
+          if [ -n "$INPUT_MODEL" ]; then
+            args+=(--model "$INPUT_MODEL")
+          fi
+          python3 ks-writer-forecast/generate_25d_spots.py "${args[@]}"
+          python3 -m unittest -v ks-writer-forecast/test_writer_forecast.py
+
+      - name: Push converted 2.5D spot images branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- ks-writer-forecast/assets/spots/; then
+            echo "No spot image changes to commit."
+            exit 0
+          fi
+          BRANCH="assets/ks-spots-25d-nagisa-${GITHUB_RUN_ID}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add ks-writer-forecast/assets/spots/
+          git commit -m "Generate 2.5D anime spot images with Nagisa Asakura naturally in-scene"
+          git push -u origin "$BRANCH"
+          echo "PUSHED_BRANCH=$BRANCH"
