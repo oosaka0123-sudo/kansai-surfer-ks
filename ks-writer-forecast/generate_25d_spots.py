@@ -42,16 +42,23 @@ SPOT_DESCRIPTIONS = {
 }
 
 
+WRITER_REF = ROOT / "assets" / "writer" / "reference" / "nagisa-head-sheet.webp"
+
+
 def build_prompt(spot_key: str) -> str:
     place = SPOT_DESCRIPTIONS.get(spot_key, f"{spot_key} coast, Japan")
     return (
-        f"Transform this real surf beach photograph of {place} into a gorgeous 2.5D Japanese anime film "
-        "background illustration (Makoto Shinkai / CoMix Wave Films aesthetic). "
-        "Preserve the exact coastline, landmarks, breakwaters, hills, buildings, shoreline geometry, "
-        "and wave shapes from the reference photo. "
-        "Luminous morning sky with crisp clouds, sparkling turquoise-blue ocean swells breaking cleanly "
-        "along the beach, crisp light rays, rich painterly detail. "
-        "Leave slightly cleaner sky space in the top-left corner for a title overlay. "
+        f"Create a single cohesive 2.5D Japanese anime film illustration (Makoto Shinkai / warm painterly anime aesthetic) "
+        f"set at {place}, using the first image as the exact beach/coastline/wave background and the second image "
+        "as the character reference for a friendly 27-year-old Japanese female surfer (Nagisa Asakura). "
+        "Place Nagisa naturally standing on the right third of the beach foreground (waist-up / three-quarter shot), "
+        "matching her exact face from the reference sheet (short wavy brown bob hair with light see-through bangs, "
+        "warm natural smile, small beauty mark under her left lower lip, healthy lightly sun-kissed skin). "
+        "She wears a sleek black surfer wetsuit (or casual black surf jacket over a black wetsuit) and holds a shortboard "
+        "or relaxes happily by the ocean, naturally lit by the same morning coastal sunlight and sea breeze as the scene. "
+        "Preserve the coastline, landmarks, breakwaters, and clean ocean swells from the first image on the left and center. "
+        "Keep the top-left sky area clean and uncluttered for a headline overlay. "
+        "NOT a pasted cutout or sticker — she must be drawn in the exact same 2.5D anime illustration style and lighting as the scenery. "
         "Strictly NO text, NO letters, NO numbers, NO logos, NO watermarks, NO UI."
     )
 
@@ -69,23 +76,30 @@ def call_gemini_image(
     model: str,
     src_path: pathlib.Path,
     prompt: str,
+    writer_ref: pathlib.Path | None = WRITER_REF,
     timeout: int = 90,
 ) -> bytes:
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-    payload = {
-        "contents": [
-            {
-                "parts": [
-                    {
-                        "inlineData": {
-                            "mimeType": "image/png",
-                            "data": image_to_png_b64(src_path),
-                        }
-                    },
-                    {"text": prompt},
-                ]
+    parts: list[dict] = [
+        {
+            "inlineData": {
+                "mimeType": "image/png",
+                "data": image_to_png_b64(src_path),
             }
-        ],
+        }
+    ]
+    if writer_ref is not None and writer_ref.is_file():
+        parts.append(
+            {
+                "inlineData": {
+                    "mimeType": "image/png",
+                    "data": image_to_png_b64(writer_ref),
+                }
+            }
+        )
+    parts.append({"text": prompt})
+    payload = {
+        "contents": [{"parts": parts}],
         "generationConfig": {
             "responseModalities": ["IMAGE"],
             "imageConfig": {"aspectRatio": "16:9"},
@@ -155,7 +169,7 @@ def convert_one(
 def collect_targets(
     spots_dir: pathlib.Path,
     only_spots: list[str] | None,
-    include_kounohama: bool,
+    include_kounohama: bool = True,
 ) -> list[tuple[str, pathlib.Path]]:
     targets: list[tuple[str, pathlib.Path]] = []
     for spot_dir in sorted(spots_dir.iterdir()):

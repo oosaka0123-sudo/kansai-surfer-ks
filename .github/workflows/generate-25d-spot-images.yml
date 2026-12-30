@@ -47,7 +47,7 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$GEMINI_API_KEY" || { echo "::error::GEMINI_API_KEY secret is not set"; exit 1; }
-          args=()
+          args=(--include-kounohama)
           if [ -n "$INPUT_SPOTS" ]; then
             # shellcheck disable=SC2206
             args+=(--spots $INPUT_SPOTS)
@@ -58,7 +58,7 @@ jobs:
           python3 ks-writer-forecast/generate_25d_spots.py "${args[@]}"
           python3 -m unittest -v ks-writer-forecast/test_writer_forecast.py
 
-      - name: Open PR with converted 2.5D spot images
+      - name: Push converted 2.5D spot images branch
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -67,15 +67,11 @@ jobs:
             echo "No spot image changes to commit."
             exit 0
           fi
-          BRANCH="assets/ks-spots-25d-${GITHUB_RUN_ID}"
+          BRANCH="assets/ks-spots-25d-nagisa-${GITHUB_RUN_ID}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$BRANCH"
           git add ks-writer-forecast/assets/spots/
-          git commit -m "Convert KS spot base images to 2.5D anime film style via Gemini API"
+          git commit -m "Generate 2.5D anime spot images with Nagisa Asakura naturally in-scene"
           git push -u origin "$BRANCH"
-          gh pr create \
-            --base main \
-            --head "$BRANCH" \
-            --title "KS波予想: 残り8地点（10枚）の2.5Dアニメ映画風ベース画像へ差し替え" \
-            --body "Gemini API（\`GEMINI_API_KEY\`）を用いて、残り8地点（磯ノ浦3枚＋静波・浜詰・高浜・白兎・伊良湖・小松海岸・生見）のベース画像を2.5Dアニメ映画風16:9 WebPへ変換しました。\n\nユニットテスト合格済み。承認・マージ後に \`deploy-nami-writer-forecast-preview.yml\` で \`nami.rss7.net/writer-forecast/\` へ反映できます。"
+          echo "PUSHED_BRANCH=$BRANCH"
