@@ -59,9 +59,9 @@ SPOT_BY_NAME = {name: (key, area) for key, name, area in SPOTS}
 SPOT_BY_KEY = {key: (name, area) for key, name, area in SPOTS}
 
 WRITER = {
-    "name": "海野 みなみ",
-    "kana": "うみの みなみ",
-    "roman": "MINAMI UMINO",
+    "name": "朝倉 渚",
+    "kana": "あさくら なぎさ",
+    "roman": "NAGISA ASAKURA",
     "role": "専属モデル・ライター",
     "origin": "大阪府出身",
     "home": "磯ノ浦",
@@ -72,7 +72,7 @@ WRITER = {
         "サーファー目線でお届けしています。"
     ),
     "ai_note": (
-        "※ 海野みなみは関西サーファーKSのAIバーチャルモデルです"
+        "※ 朝倉渚は関西サーファーKSのAIバーチャルモデルです"
         "（プロフィール・経歴はキャラクター設定、画像はAI生成・加工を含みます）。"
     ),
 }
@@ -443,7 +443,7 @@ def layout_page(title: str, description: str, body_html: str, rel_root: str, ext
         '<footer class="ks-foot">'
         f'<p>{BRAND} 専属モデル・ライター毎日波予想（Phase 1: nami.rss7.net 先行検証）</p>'
         f'<p><a href="{rel_root}index.html">波予想一覧</a> ｜ '
-        f'<a href="{rel_root}profile/index.html">海野みなみプロフィール</a> ｜ '
+        f'<a href="{rel_root}profile/index.html">朝倉渚プロフィール</a> ｜ '
         f'<a href="{SITE_ORIGIN}/" rel="noopener">関西サーファーKS 本番トップ</a></p>'
         "</footer></body></html>"
     )
@@ -563,8 +563,8 @@ def render_index_page(posts: list[dict[str, Any]]) -> str:
         + "</section>"
     )
     return layout_page(
-        "海野みなみの関西波予想（Phase 1 検証）",
-        "関西サーファーKS 専属モデル・ライター海野みなみによる定番9地点 BEST9 毎日波予想（nami.rss7.net 先行検証）。",
+        "朝倉渚の関西波予想（Phase 1 検証）",
+        "関西サーファーKS 専属モデル・ライター朝倉渚による定番9地点 BEST9 毎日波予想（nami.rss7.net 先行検証）。",
         hero_html + list_html + writer_card_html(""),
         "",
     )
@@ -573,7 +573,7 @@ def render_index_page(posts: list[dict[str, Any]]) -> str:
 def render_profile_page() -> str:
     body = (
         '<section class="ks-profile-hero">'
-        '<img src="../assets/writer/avatar.webp" width="512" height="512" alt="海野みなみのプロフィール画像">'
+        '<img src="../assets/writer/avatar.webp" width="512" height="512" alt="朝倉渚のプロフィール画像">'
         '<div><p class="ks-writer-kicker">専属AIモデル / ライター</p>'
         f'<h1 style="margin:0 0 6px">{E(WRITER["name"])}</h1>'
         f'<p class="ks-writer-roman" style="margin:0 0 14px">{E(WRITER["roman"])}</p>'
@@ -592,13 +592,13 @@ def render_profile_page() -> str:
         '<h2 style="margin:0 0 14px;padding-left:12px;border-left:4px solid var(--accent)">ギャラリー</h2>'
         '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px">'
         '<figure style="margin:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden">'
-        '<img src="../assets/writer/studio.webp" alt="サーフボードのあるスタジオでの海野みなみ" width="800" height="800" style="width:100%;height:auto;display:block;aspect-ratio:1;object-fit:cover" loading="lazy">'
+        '<img src="../assets/writer/studio.webp" alt="サーフボードのあるスタジオでの朝倉渚" width="800" height="800" style="width:100%;height:auto;display:block;aspect-ratio:1;object-fit:cover" loading="lazy">'
         '<figcaption style="padding:10px 12px;font-size:.86rem;font-weight:600">波予想スタジオ</figcaption></figure>'
         '<figure style="margin:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden">'
-        '<img src="../assets/writer/portrait.webp" alt="海野みなみのポートレート" width="800" height="800" style="width:100%;height:auto;display:block;aspect-ratio:1;object-fit:cover" loading="lazy">'
+        '<img src="../assets/writer/portrait.webp" alt="朝倉渚のポートレート" width="800" height="800" style="width:100%;height:auto;display:block;aspect-ratio:1;object-fit:cover" loading="lazy">'
         '<figcaption style="padding:10px 12px;font-size:.86rem;font-weight:600">ポートレート</figcaption></figure>'
         '<figure style="margin:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden">'
-        '<img src="../assets/writer/resort.webp" alt="海辺のリゾートでの海野みなみ" width="800" height="800" style="width:100%;height:auto;display:block;aspect-ratio:1;object-fit:cover" loading="lazy">'
+        '<img src="../assets/writer/resort.webp" alt="海辺のリゾートでの朝倉渚" width="800" height="800" style="width:100%;height:auto;display:block;aspect-ratio:1;object-fit:cover" loading="lazy">'
         '<figcaption style="padding:10px 12px;font-size:.86rem;font-weight:600">オフショット</figcaption></figure>'
         "</div></section>"
         f'<p class="ks-writer-note" style="margin-top:20px">{E(WRITER["ai_note"])}</p>'
@@ -635,7 +635,7 @@ def build_site(
         slug_dir.mkdir(parents=True, exist_ok=True)
         seed = art.get("hero_seed") or (art["slug"] if deterministic_seed else None)
         base_img = make_hero_webp.select_spot_image(art["top_spot"], spots_dir=spots_dir, seed=seed)
-        badge = art.get("hero_badge") or f"#関西サーファー みなみの波予想"
+        badge = art.get("hero_badge") or "#関西サーファー 渚の波予想"
         make_hero_webp.compose(
             src=base_img,
             dst=slug_dir / "cover.webp",

@@ -35,7 +35,7 @@ class WriterForecastTests(unittest.TestCase):
                 src=src,
                 dst=dst,
                 title="12/30 関西波予想\n1位は三重・国府の浜 朝イチ狙い目",
-                badge="#関西サーファー みなみの波予想 12/30(水)",
+                badge="#関西サーファー 渚の波予想 12/30(水)",
             )
             self.assertTrue(dst.is_file())
             self.assertGreater(size, 1000)
@@ -76,7 +76,7 @@ class WriterForecastTests(unittest.TestCase):
             self.assertIn("ks-writer-card", index_html)
 
             profile_html = (dist / "profile" / "index.html").read_text(encoding="utf-8")
-            self.assertIn("海野 みなみ", profile_html)
+            self.assertIn("朝倉 渚", profile_html)
             self.assertTrue((dist / "assets" / "writer" / "avatar.webp").is_file())
 
             latest = posts[0]
