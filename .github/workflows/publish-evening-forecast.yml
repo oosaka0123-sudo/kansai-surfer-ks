@@ -91,6 +91,12 @@ jobs:
           cmp "$W/before/articles.json" "$W/http-articles.json"
 
           THUMB=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["thumb"])' "$ARTICLE")
+          if [ -f "blog-evening/$THUMB" ]; then
+            printf 'put "blog-evening/%s" -o "/kansai/blog/%s"\n' "$THUMB" "$THUMB" | ftp
+          fi
+          if [ -f "ks-writer-forecast/assets/writer/avatar.webp" ]; then
+            printf 'put "ks-writer-forecast/assets/writer/avatar.webp" -o "/kansai/blog/img/writer-nagisa-avatar.webp"\n' | ftp
+          fi
           thumb_code=$(curl -4 -sS -o /dev/null -w '%{http_code}' -I "$SITE/blog/$THUMB")
           test "$thumb_code" = "200" || { echo "::error::Existing thumbnail not reachable ($thumb_code): $SITE/blog/$THUMB"; exit 1; }
 
