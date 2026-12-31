@@ -1,0 +1,248 @@
+name: Publish Kansai morning wave blog (Kiyama)
+
+# 朝刊「今日の波情報」（木山）記事1本だけを /kansai/blog/posts/<slug>.php、
+# /kansai/blog/img/...、/kansai/blog/articles.json、/kansai/sitemap.xml へ
+# 安全に公開する専用ワークフロー。
+# トップHTML・夕刊・地域ブログ・波予報グラフ・他サイトには一切触れない。
+# 記事JSONと画像は専用コンテンツブランチ kansai-morning-blog に置く（mainには置かない）。
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/publish_morning_wave.py'
+      - 'scripts/test_publish_morning_wave.py'
+      - 'ks-morning-wave/**'
+      - '.github/workflows/publish-morning-wave.yml'
+  workflow_dispatch:
+    inputs:
+      slug:
+        description: '公開するスラッグ（空欄なら本日JST分 YYYY-MM-DD-wave-today-YYYYMMDD）'
+        required: false
+        default: ''
+        type: string
+      dry_run:
+        description: 'true の場合は本番書き込みを行わず、検証とビルド試験のみ実行'
+        required: false
+        default: false
+        type: boolean
+      allow_replace:
+        description: 'true の場合のみ同日スラッグの差し替えを許可（通常は false で二重投稿を防止）'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('kansai-morning-wave-pr-{0}', github.event.pull_request.number) || 'kansai-morning-wave-publish' }}
+  cancel-in-progress: false
+
+env:
+  CONTENT_BRANCH: kansai-morning-blog
+  SITE: https://kansai.rss7.net
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Compile and run morning wave unit tests
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/publish_morning_wave.py scripts/test_publish_morning_wave.py
+          python3 -m unittest -v scripts/test_publish_morning_wave.py
+          test -f ks-morning-wave/assets/writer/avatar.webp
+
+  publish:
+    needs: test
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 8
+    env:
+      FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+      FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+      INPUT_SLUG: ${{ github.event.inputs.slug }}
+      DRY_RUN: ${{ github.event.inputs.dry_run }}
+      ALLOW_REPLACE: ${{ github.event.inputs.allow_replace }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Fetch staged morning article from content branch
+        id: target
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "$INPUT_SLUG" ]; then
+            SLUG="$INPUT_SLUG"
+          else
+            SLUG="$(python3 scripts/publish_morning_wave.py default-slug)"
+          fi
+          if [[ ! "$SLUG" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}-wave-today-[0-9]{8}$ ]]; then
+            echo "::error::Invalid morning wave slug: $SLUG"
+            exit 1
+          fi
+          echo "slug=$SLUG" >> "$GITHUB_OUTPUT"
+
+          CONTENT_DIR="$RUNNER_TEMP/ks-morning-content"
+          echo "CONTENT_DIR=$CONTENT_DIR" >> "$GITHUB_ENV"
+          if ! git ls-remote --exit-code "https://github.com/$GITHUB_REPOSITORY.git" "refs/heads/$CONTENT_BRANCH" >/dev/null; then
+            echo "::notice::Content branch $CONTENT_BRANCH does not exist yet; skipping without touching production."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git clone --quiet --depth 1 --branch "$CONTENT_BRANCH" "https://github.com/$GITHUB_REPOSITORY.git" "$CONTENT_DIR"
+
+          ARTICLE="$CONTENT_DIR/blog-morning/${SLUG}.json"
+          echo "article=$ARTICLE" >> "$GITHUB_OUTPUT"
+          if [ ! -f "$ARTICLE" ]; then
+            echo "::notice::No staged morning article found at blog-morning/${SLUG}.json on $CONTENT_BRANCH; skipping without touching production."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          python3 scripts/publish_morning_wave.py validate --article "$ARTICLE"
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - name: Dry-run build against live HTTPS (no FTP write)
+        if: steps.target.outputs.ready == 'true' && env.DRY_RUN == 'true'
+        shell: bash
+        env:
+          SLUG: ${{ steps.target.outputs.slug }}
+          ARTICLE: ${{ steps.target.outputs.article }}
+        run: |
+          set -euo pipefail
+          W="$RUNNER_TEMP/ks-morning-dryrun"
+          mkdir -p "$W"/{before,after}
+          curl -4 -fsSL --retry 2 "$SITE/blog/articles.json?morning-dryrun=$GITHUB_RUN_ID" -o "$W/before/articles.json"
+          curl -4 -fsSL --retry 2 "$SITE/sitemap.xml?morning-dryrun=$GITHUB_RUN_ID" -o "$W/before/sitemap.xml"
+          REPLACE_FLAG=""
+          if [ "$ALLOW_REPLACE" = "true" ]; then
+            REPLACE_FLAG="--allow-replace"
+          fi
+          python3 scripts/publish_morning_wave.py build \
+            --article "$ARTICLE" \
+            --articles-in "$W/before/articles.json" \
+            --post-out "$W/after/${SLUG}.php" \
+            --articles-out "$W/after/articles.json" \
+            --sitemap-in "$W/before/sitemap.xml" \
+            --sitemap-out "$W/after/sitemap.xml" \
+            $REPLACE_FLAG
+          echo "DRY_RUN_OK: validated and built ${SLUG}.php without touching production."
+
+      - name: Backup articles.json and sitemap.xml and build single morning post
+        if: steps.target.outputs.ready == 'true' && env.DRY_RUN != 'true'
+        shell: bash
+        env:
+          SLUG: ${{ steps.target.outputs.slug }}
+          ARTICLE: ${{ steps.target.outputs.article }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y lftp
+          W="$RUNNER_TEMP/ks-morning-wave"
+          echo "W=$W" >> "$GITHUB_ENV"
+          mkdir -p "$W"/{before,after,verify}
+          test -n "$FTP_USER" && test -n "$FTP_PASS"
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          echo "::add-mask::$encoded"
+          opts='set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;'
+          ftp() { { printf '%s\n' "$opts" "open --env-password ftp://$encoded@ftp.lolipop.jp"; cat; echo bye; } | lftp; }
+
+          printf 'get /kansai/blog/articles.json -o "%s/before/articles.json"\n' "$W" | ftp
+          curl -4 -fsSL --retry 2 "$SITE/blog/articles.json?morning-pre=$GITHUB_RUN_ID" -o "$W/http-articles.json"
+          cmp "$W/before/articles.json" "$W/http-articles.json"
+
+          printf 'get /kansai/sitemap.xml -o "%s/before/sitemap.xml"\n' "$W" | ftp
+          curl -4 -fsSL --retry 2 "$SITE/sitemap.xml?morning-pre=$GITHUB_RUN_ID" -o "$W/http-sitemap.xml"
+          cmp "$W/before/sitemap.xml" "$W/http-sitemap.xml"
+
+          THUMB=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["thumb"])' "$ARTICLE")
+          if [ -f "$CONTENT_DIR/blog-morning/$THUMB" ]; then
+            printf 'put "%s/blog-morning/%s" -o "/kansai/blog/%s"\n' "$CONTENT_DIR" "$THUMB" "$THUMB" | ftp
+          fi
+          if [ -f "ks-morning-wave/assets/writer/avatar.webp" ]; then
+            printf 'put "ks-morning-wave/assets/writer/avatar.webp" -o "/kansai/blog/img/writer-kiyama-avatar.webp"\n' | ftp
+          fi
+
+          thumb_code=$(curl -4 -sS -o /dev/null -w '%{http_code}' -I "$SITE/blog/$THUMB")
+          test "$thumb_code" = "200" || { echo "::error::Thumbnail not reachable ($thumb_code): $SITE/blog/$THUMB"; exit 1; }
+          avatar_code=$(curl -4 -sS -o /dev/null -w '%{http_code}' -I "$SITE/blog/img/writer-kiyama-avatar.webp")
+          test "$avatar_code" = "200" || { echo "::error::Kiyama avatar not reachable ($avatar_code)"; exit 1; }
+
+          REPLACE_FLAG=""
+          if [ "$ALLOW_REPLACE" = "true" ]; then
+            REPLACE_FLAG="--allow-replace"
+          fi
+          python3 scripts/publish_morning_wave.py build \
+            --article "$ARTICLE" \
+            --articles-in "$W/before/articles.json" \
+            --post-out "$W/after/${SLUG}.php" \
+            --articles-out "$W/after/articles.json" \
+            --sitemap-in "$W/before/sitemap.xml" \
+            --sitemap-out "$W/after/sitemap.xml" \
+            $REPLACE_FLAG
+
+      - name: Check runner-local rollback copies
+        if: steps.target.outputs.ready == 'true' && env.DRY_RUN != 'true'
+        run: python3 scripts/backup_artifact_guard.py check-dir "${{ runner.temp }}/ks-morning-wave/before"
+
+      - name: Publish single morning article, articles.json, and sitemap.xml with rollback
+        if: steps.target.outputs.ready == 'true' && env.DRY_RUN != 'true'
+        shell: bash
+        env:
+          SLUG: ${{ steps.target.outputs.slug }}
+        run: |
+          set -euo pipefail
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          echo "::add-mask::$encoded"
+          opts='set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;'
+          ftp() { { printf '%s\n' "$opts" "open --env-password ftp://$encoded@ftp.lolipop.jp"; cat; echo bye; } | lftp; }
+
+          # Re-verify articles.json and sitemap.xml did not change between prepare and publish (TOCTOU guard)
+          printf 'get /kansai/blog/articles.json -o "%s/verify/articles.json"\n' "$W" | ftp
+          cmp "$W/before/articles.json" "$W/verify/articles.json"
+          printf 'get /kansai/sitemap.xml -o "%s/verify/sitemap.xml"\n' "$W" | ftp
+          cmp "$W/before/sitemap.xml" "$W/verify/sitemap.xml"
+
+          rollback() {
+            trap - ERR
+            printf 'put "%s/before/articles.json" -o /kansai/blog/articles.json\n' "$W" | ftp || true
+            printf 'put "%s/before/sitemap.xml" -o /kansai/sitemap.xml\n' "$W" | ftp || true
+            curl -4 -fsSL --retry 2 "$SITE/blog/articles.json?morning-rollback=$GITHUB_RUN_ID" -o "$W/http-rollback-articles.json" || true
+          }
+          trap rollback ERR
+
+          # 1. Upload only the single post .php and verify over HTTPS
+          printf 'put "%s/after/%s.php" -o "/kansai/blog/posts/%s.php"\n' "$W" "$SLUG" "$SLUG" | ftp
+          curl -4 -fsSL --retry 3 "$SITE/blog/posts/${SLUG}.php?morning-verify=$GITHUB_RUN_ID" -o "$W/http-post.html"
+          cmp "$W/after/${SLUG}.php" "$W/http-post.html"
+
+          # 2. Upload updated articles.json and verify exact bytes + live blog index
+          printf 'put "%s/after/articles.json" -o /kansai/blog/articles.json\n' "$W" | ftp
+          curl -4 -fsSL --retry 3 "$SITE/blog/articles.json?morning-verify=$GITHUB_RUN_ID" -o "$W/http-articles-after.json"
+          cmp "$W/after/articles.json" "$W/http-articles-after.json"
+
+          curl -4 -fsSL --retry 3 "$SITE/blog/index.php?morning-verify=$GITHUB_RUN_ID" -o "$W/http-blog-index.html"
+          grep -q "posts/${SLUG}.php" "$W/http-blog-index.html"
+
+          # 3. Upload updated sitemap.xml and verify URL presence
+          printf 'put "%s/after/sitemap.xml" -o /kansai/sitemap.xml\n' "$W" | ftp
+          curl -4 -fsSL --retry 3 "$SITE/sitemap.xml?morning-verify=$GITHUB_RUN_ID" -o "$W/http-sitemap-after.xml"
+          cmp "$W/after/sitemap.xml" "$W/http-sitemap-after.xml"
+          grep -q "$SITE/blog/posts/${SLUG}.php" "$W/http-sitemap-after.xml"
+
+          # 4. Verify homepage responds HTTP 200
+          home_code=$(curl -4 -sS -o /dev/null -w '%{http_code}' "$SITE/?morning-verify=$GITHUB_RUN_ID")
+          test "$home_code" = "200"
+
+          trap - ERR
+          echo "VERIFIED: published $SITE/blog/posts/${SLUG}.php and updated articles.json + sitemap.xml"
