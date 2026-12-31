@@ -43,22 +43,25 @@ SPOT_DESCRIPTIONS = {
 
 
 WRITER_REF = ROOT / "assets" / "writer" / "reference" / "nagisa-head-sheet.webp"
+WRITER_BODY_REF = ROOT / "assets" / "writer" / "reference" / "nagisa-body-sheet.webp"
 
 
 def build_prompt(spot_key: str) -> str:
     place = SPOT_DESCRIPTIONS.get(spot_key, f"{spot_key} coast, Japan")
     return (
-        f"Create a single cohesive 2.5D Japanese anime film illustration (Makoto Shinkai / warm painterly anime aesthetic) "
-        f"set at {place}, using the first image as the exact beach/coastline/wave background and the second image "
-        "as the character reference for a friendly 27-year-old Japanese female surfer (Nagisa Asakura). "
+        f"Create a single cohesive 2.5D Japanese anime film illustration (Makoto Shinkai / realistic painterly anime aesthetic) "
+        f"set at {place}, using image 1 as the exact beach/coastline/wave background, image 2 as the face/hair reference, "
+        "and image 3 as the EXACT full-body proportion reference for a 27-year-old Japanese female surfer (Nagisa Asakura). "
+        "CRITICAL PROPORTION RULE: Match the realistic adult 7.5-head-tall body proportions and small natural head size "
+        "from image 3 (163cm slender adult woman). Do NOT enlarge her head or use big-headed anime/chibi proportions. "
         "Place Nagisa naturally standing on the right third of the beach foreground (waist-up / three-quarter shot), "
-        "matching her exact face from the reference sheet (short wavy brown bob hair with light see-through bangs, "
-        "warm natural smile, small beauty mark under her left lower lip, healthy lightly sun-kissed skin). "
-        "She wears a sleek black surfer wetsuit (or casual black surf jacket over a black wetsuit) and holds a shortboard "
-        "or relaxes happily by the ocean, naturally lit by the same morning coastal sunlight and sea breeze as the scene. "
-        "Preserve the coastline, landmarks, breakwaters, and clean ocean swells from the first image on the left and center. "
+        "matching her face from image 2 (short wavy brown bob hair with light see-through bangs, warm natural smile, "
+        "small beauty mark under her left lower lip, healthy lightly sun-kissed skin). "
+        "She wears a sleek black surfer wetsuit and holds a shortboard, naturally lit by the same morning coastal sunlight "
+        "and sea breeze as the scene. "
+        "Preserve the coastline, landmarks, breakwaters, and clean ocean swells from image 1 on the left and center. "
         "Keep the top-left sky area clean and uncluttered for a headline overlay. "
-        "NOT a pasted cutout or sticker — she must be drawn in the exact same 2.5D anime illustration style and lighting as the scenery. "
+        "NOT a pasted cutout or sticker — drawn in the exact same realistic 2.5D anime film style and lighting as the scenery. "
         "Strictly NO text, NO letters, NO numbers, NO logos, NO watermarks, NO UI."
     )
 
@@ -77,6 +80,7 @@ def call_gemini_image(
     src_path: pathlib.Path,
     prompt: str,
     writer_ref: pathlib.Path | None = WRITER_REF,
+    writer_body_ref: pathlib.Path | None = WRITER_BODY_REF,
     timeout: int = 90,
 ) -> bytes:
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
@@ -88,15 +92,16 @@ def call_gemini_image(
             }
         }
     ]
-    if writer_ref is not None and writer_ref.is_file():
-        parts.append(
-            {
-                "inlineData": {
-                    "mimeType": "image/png",
-                    "data": image_to_png_b64(writer_ref),
+    for ref in (writer_ref, writer_body_ref):
+        if ref is not None and ref.is_file():
+            parts.append(
+                {
+                    "inlineData": {
+                        "mimeType": "image/png",
+                        "data": image_to_png_b64(ref),
+                    }
                 }
-            }
-        )
+            )
     parts.append({"text": prompt})
     payload = {
         "contents": [{"parts": parts}],
