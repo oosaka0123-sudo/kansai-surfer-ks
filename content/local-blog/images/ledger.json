@@ -43,5 +43,12 @@
     "tier": "flex",
     "note": "ok",
     "input": "svg"
+  },
+  "2026-12-31#3": {
+    "post": "2026-12-31-tottori-sand-museum-spain",
+    "status": "reserved",
+    "calls": 0,
+    "model": "gemini-2.5-flash-image",
+    "tier": "flex"
   }
 }
