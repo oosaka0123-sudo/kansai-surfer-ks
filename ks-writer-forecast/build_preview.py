@@ -494,7 +494,6 @@ def writer_card_html(rel_root: str) -> str:
         "</ul>"
         f'<p class="ks-writer-bio">{E(WRITER["bio"])}</p>'
         f'<a class="ks-writer-link" href="{rel_root}profile/index.html">詳しいプロフィールを見る →</a>'
-        f'<p class="ks-writer-note">{E(WRITER["ai_note"])}</p>'
         "</section>"
     )
 
@@ -641,7 +640,6 @@ def render_profile_page() -> str:
         '<img src="../assets/writer/resort.webp" alt="海辺のリゾートでの朝倉渚" width="800" height="800" style="width:100%;height:auto;display:block;aspect-ratio:1;object-fit:cover" loading="lazy">'
         '<figcaption style="padding:10px 12px;font-size:.86rem;font-weight:600">オフショット</figcaption></figure>'
         "</div></section>"
-        f'<p class="ks-writer-note" style="margin-top:20px">{E(WRITER["ai_note"])}</p>'
     )
     return layout_page(
         f'{WRITER["name"]} プロフィール',
