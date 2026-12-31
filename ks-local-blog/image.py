@@ -141,7 +141,7 @@ COMPOSITION_CLUSTERS = (
             "position": "top-right",
             "framing": "Close-up 85mm portrait shot (chest-up with creamy soft bokeh background), character placed in the left third of the frame",
             "pose": "leaning slightly near the seasonal scenery or coastal breeze with a soft natural smile, gently holding her scarf or hair",
-            "space": "Leave clean uncluttered sky or dark soft-bokeh negative space in the upper-right area for text overlay.",
+            "space": "Leave clean uncluttered natural sky or softly blurred sunlit scenery in the upper-right area for text overlay (never a black void, vignette fade, or empty dark border).",
         },
         {
             "position": "top-right",
