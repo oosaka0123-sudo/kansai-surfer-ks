@@ -269,7 +269,6 @@ def _nagisa_writer_card() -> str:
         "<li>27歳（7月17日生）</li>"
         "</ul>"
         '<p class="ks-writer-bio">「いい波の日も、そうじゃない日も、海が好き。」大阪生まれ・大阪育ち。ホワイトのハイエースで和歌山・三重・四国・日本海まで波を求めて走り回りながら、関西サーファーKSで波予想をお届けしています。</p>'
-        '<p class="ks-writer-note">※ 朝倉渚は関西サーファーKSのAIバーチャルモデルです（プロフィール・経歴はキャラクター設定、画像はAI生成・加工を含みます）。</p>'
         "</section>"
     )
 
@@ -483,6 +482,47 @@ def cmd_build(args: argparse.Namespace) -> int:
     return 0
 
 
+def remove_article(
+    existing: list[dict[str, Any]], slug: str
+) -> tuple[list[dict[str, Any]], bool]:
+    if not isinstance(existing, list):
+        raise ValueError("articles.json must be a JSON array")
+    clean_slug = str(slug or "").strip()
+    if not SLUG_RE.fullmatch(clean_slug):
+        raise ValueError(f"invalid evening forecast slug: {clean_slug!r}")
+    updated = [
+        item
+        for item in existing
+        if not (isinstance(item, dict) and item.get("slug") == clean_slug)
+    ]
+    removed = len(updated) != len(existing)
+    if len(existing) - len(updated) > 1:
+        raise ValueError(f"unexpected multiple entries matched slug {clean_slug!r}")
+    return updated, removed
+
+
+def cmd_remove(args: argparse.Namespace) -> int:
+    existing = json.loads(pathlib.Path(args.articles_in).read_text(encoding="utf-8"))
+    updated, removed = remove_article(existing, args.slug)
+    articles_out = pathlib.Path(args.articles_out)
+    articles_out.parent.mkdir(parents=True, exist_ok=True)
+    articles_out.write_text(
+        json.dumps(updated, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    print(
+        json.dumps(
+            {
+                "slug": args.slug,
+                "removed": removed,
+                "before_count": len(existing),
+                "after_count": len(updated),
+            },
+            ensure_ascii=False,
+        )
+    )
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -501,6 +541,12 @@ def main(argv: list[str] | None = None) -> int:
     p_build.add_argument("--post-out", required=True)
     p_build.add_argument("--articles-out", required=True)
     p_build.set_defaults(func=cmd_build)
+
+    p_remove = sub.add_parser("remove")
+    p_remove.add_argument("--slug", required=True)
+    p_remove.add_argument("--articles-in", required=True)
+    p_remove.add_argument("--articles-out", required=True)
+    p_remove.set_defaults(func=cmd_remove)
 
     args = ap.parse_args(argv)
     return int(args.func(args))

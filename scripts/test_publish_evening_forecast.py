@@ -123,6 +123,20 @@ class PublishEveningForecastTests(unittest.TestCase):
             self.assertIn("2026-12-22-wave-today-20261222.php", html_doc)
             self.assertNotIn("2026-12-22-wave-forecast-20261223.php", html_doc)
 
+    def test_remove_article_only_drops_matching_slug(self) -> None:
+        existing = [
+            {"slug": "2026-12-31-wave-forecast-20270101", "title": "1/1予想"},
+            {"slug": "2026-12-31-wave-today-20261231", "title": "12/31波情報"},
+        ]
+        updated, removed = pef.remove_article(existing, "2026-12-31-wave-forecast-20270101")
+        self.assertTrue(removed)
+        self.assertEqual(updated, [existing[1]])
+        updated2, removed2 = pef.remove_article(updated, "2026-12-31-wave-forecast-20270101")
+        self.assertFalse(removed2)
+        self.assertEqual(updated2, [existing[1]])
+        with self.assertRaises(ValueError):
+            pef.remove_article(existing, "2026-12-31-wave-today-20261231")
+
 
 if __name__ == "__main__":
     unittest.main()

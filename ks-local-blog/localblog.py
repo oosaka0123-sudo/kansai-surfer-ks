@@ -604,9 +604,14 @@ def _page(cfg: dict, title: str, description: str, canonical: str, body: str, ve
             '</head><body class="klb-body"><a class="skip" href="#main">本文へ</a>\n' + header + body + "\n" + footer + "</body></html>\n")
 
 
-def _image_url(post: dict, images: dict[str, bytes]) -> str:
+def _image_url(post: dict, images: dict[str, bytes], cache_bust: bool = True) -> str:
     base = f'/local-blog/{post["_id"]}/'
-    return base + ("hero.webp" if post["_id"] in images else "art.svg")
+    if post["_id"] in images:
+        if cache_bust:
+            ver = hashlib.sha256(images[post["_id"]]).hexdigest()[:8]
+            return f"{base}hero.webp?v={ver}"
+        return base + "hero.webp"
+    return base + "art.svg"
 
 
 def _card(post: dict, cfg: dict, images: dict[str, bytes], heading: str = "h2") -> str:
@@ -628,7 +633,7 @@ def index_json(posts: list[dict], cfg: dict, images: dict[str, bytes]) -> bytes:
             "area": p["area"], "area_name": area["name"], "region": area["region"],
             "region_slug": cfg["regions"][area["region"]], "spots": area["spots"],
             "category": p["category"], "category_name": cfg["categories"][p["category"]],
-            "url": f'/local-blog/{p["_id"]}/', "image": _image_url(p, images), "date_label": jp_date(p["date"]),
+            "url": f'/local-blog/{p["_id"]}/', "image": _image_url(p, images, cache_bust=False), "date_label": jp_date(p["date"]),
         })
     doc = {"schema": INDEX_SCHEMA, "latest": items[0]["id"] if items else "", "posts": items}
     return (json.dumps(doc, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")

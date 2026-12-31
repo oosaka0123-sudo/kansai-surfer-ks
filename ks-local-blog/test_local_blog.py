@@ -381,15 +381,34 @@ def test_image_rules():
             calls.append(json.loads(body))
             return 200, answer(fake_png())
         ok(image.generate(posts, pid, images, p["date"], call, lambda s: None, fake_png(1200, 675)) == "ok", "200 answer gives an image")
-        ok(len(calls) == 1 and calls[0]["service_tier"] == "flex" and len(calls[0]["contents"][0]["parts"]) == 2, "one Flex call with the input picture")
-        ok("no people" in calls[0]["contents"][0]["parts"][0]["text"], "prompt forbids people")
+        parts = calls[0]["contents"][0]["parts"]
+        prompt_text = parts[0]["text"]
+        ok(len(calls) == 1 and calls[0]["service_tier"] == "flex" and len(parts) >= 2, "one Flex call with visual reference(s)")
+        ok("no other people" in prompt_text and "no text" in prompt_text and "COMPACT HUMAN NECK" in prompt_text,
+           "prompt keeps solo character, no text, and natural neck rule")
         ok(image.valid_file(images / f"{pid}.webp"), "saved WebP is valid")
-        ok(image.generate(posts, pid, images, p["date"], call, lambda s: None) .startswith("failed: no fresh"), "no second paid call the same day")
+        ok(image.generate(posts, pid, images, p["date"], call, lambda s: None).startswith("failed: no fresh"), "no second paid call the same day")
         ok(len(calls) == 1, "still one call")
         ledger = json.loads((images / "ledger.json").read_text())
         ok(ledger[p["date"]]["status"] == "ok" and ledger[p["date"]]["model"] == "gemini-2.5-flash-image", "ledger records the result")
         built = lb.build(posts, CFG, lb.load_images([images]), now=dt.datetime.fromisoformat("2026-12-12T13:00:00+09:00"), log=lambda m: None)
-        ok(f'local-blog/{pid}/hero.webp' in built and b"hero.webp" in built["local-blog/posts.json"], "the build uses the generated image")
+        pj = json.loads(built["local-blog/posts.json"].decode())
+        ok(f'local-blog/{pid}/hero.webp' in built and pj["posts"][0]["image"] == f"/local-blog/{pid}/hero.webp", "posts.json keeps clean hero.webp path for top-page widget")
+        ok(b"hero.webp?v=" in built["local-blog/index.html"], "local-blog HTML keeps cache-busting hash")
+
+        # Explicit manual regeneration updates the WebP and logs under regen:<pid>
+        ok(image.regenerate(posts, pid, images, call, lambda s: None) == "ok", "regenerate succeeds for existing post")
+        ledger2 = json.loads((images / "ledger.json").read_text())
+        ok(ledger2.get(f"regen:{pid}", {}).get("status") == "ok", "regenerate records regen entry in ledger")
+
+    # Three posts on the same day must receive distinct layout corners and distinct seasonal outfits
+    p1 = sample(slug="day-one", area="isonoura", date="2026-12-30")
+    p2 = sample(slug="day-two", area="shimanto", date="2026-12-30")
+    p3 = sample(slug="day-three", area="shimane", date="2026-12-30")
+    same_day = {x["_id"]: x for x in (p1, p2, p3)}
+    layouts = [image.select_layout(x, same_day) for x in (p1, p2, p3)]
+    ok(len({pr["position"] for pr, _ in layouts}) == 3, "same-day 3 posts get 3 distinct title corners")
+    ok(len({out for _, out in layouts}) == 3, "same-day 3 posts get 3 distinct outfits")
 
     for statuses, expect_calls, expect in (([429, 200], 2, "ok"), ([500], 1, "failed"), ([503, 503], 2, "failed")):
         with tempfile.TemporaryDirectory() as tmp:
