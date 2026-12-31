@@ -52,5 +52,14 @@
     "tier": "flex",
     "note": "ok",
     "input": "svg"
+  },
+  "regen:2026-12-29-kochi-castle-kaitokukan": {
+    "post": "2026-12-29-kochi-castle-kaitokukan",
+    "status": "ok",
+    "calls": 1,
+    "model": "gemini-2.5-flash-image",
+    "tier": "flex",
+    "input": "char_refs",
+    "note": "ok"
   }
 }
