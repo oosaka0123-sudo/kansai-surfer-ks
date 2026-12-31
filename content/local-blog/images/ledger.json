@@ -61,5 +61,14 @@
     "tier": "flex",
     "input": "char_refs",
     "note": "ok"
+  },
+  "regen:2026-12-30-atsumi-nanohana-festival-2027": {
+    "post": "2026-12-30-atsumi-nanohana-festival-2027",
+    "status": "ok",
+    "calls": 1,
+    "model": "gemini-2.5-flash-image",
+    "tier": "flex",
+    "input": "char_refs",
+    "note": "ok"
   }
 }
