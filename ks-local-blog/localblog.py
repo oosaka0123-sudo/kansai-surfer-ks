@@ -606,7 +606,10 @@ def _page(cfg: dict, title: str, description: str, canonical: str, body: str, ve
 
 def _image_url(post: dict, images: dict[str, bytes]) -> str:
     base = f'/local-blog/{post["_id"]}/'
-    return base + ("hero.webp" if post["_id"] in images else "art.svg")
+    if post["_id"] in images:
+        ver = hashlib.sha256(images[post["_id"]]).hexdigest()[:8]
+        return f"{base}hero.webp?v={ver}"
+    return base + "art.svg"
 
 
 def _card(post: dict, cfg: dict, images: dict[str, bytes], heading: str = "h2") -> str:
