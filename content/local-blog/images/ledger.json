@@ -97,5 +97,14 @@
     "tier": "flex",
     "input": "char_refs",
     "note": "ok"
+  },
+  "regen:2026-12-31-tottori-sand-museum-spain": {
+    "post": "2026-12-31-tottori-sand-museum-spain",
+    "status": "ok",
+    "calls": 1,
+    "model": "gemini-2.5-flash-image",
+    "tier": "flex",
+    "input": "char_refs",
+    "note": "ok"
   }
 }
