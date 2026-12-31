@@ -1,0 +1,110 @@
+name: Unpublish single Kansai evening wave forecast
+
+# 指定した夕刊「明日の波予想」記事1本だけを /kansai/blog/articles.json と
+# /kansai/blog/posts/<slug>.php（および専用サムネ）から安全に削除する手動専用ワークフロー。
+# 他記事・トップHTML・波予報ロジック・採点・他サイトには一切触れない。
+
+on:
+  workflow_dispatch:
+    inputs:
+      slug:
+        description: '削除する夕刊波予想スラッグ（YYYY-MM-DD-wave-forecast-YYYYMMDD）'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kansai-evening-forecast-publish
+  cancel-in-progress: false
+
+jobs:
+  unpublish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 8
+    env:
+      FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+      FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+      SITE: https://kansai.rss7.net
+      SLUG: ${{ github.event.inputs.slug }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Validate slug and unit tests
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/publish_evening_forecast.py
+          python3 -m unittest scripts/test_publish_evening_forecast.py
+          if [[ ! "$SLUG" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}-wave-forecast-[0-9]{8}$ ]]; then
+            echo "::error::Invalid evening forecast slug: $SLUG"
+            exit 1
+          fi
+
+      - name: Backup articles.json and remove single entry
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y lftp
+          W="$RUNNER_TEMP/ks-evening-unpublish"
+          echo "W=$W" >> "$GITHUB_ENV"
+          mkdir -p "$W"/{before,after,verify}
+          test -n "$FTP_USER" && test -n "$FTP_PASS"
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          echo "::add-mask::$encoded"
+          opts='set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;'
+          ftp() { { printf '%s\n' "$opts" "open --env-password ftp://$encoded@ftp.lolipop.jp"; cat; echo bye; } | lftp; }
+
+          printf 'get /kansai/blog/articles.json -o "%s/before/articles.json"\n' "$W" | ftp
+          curl -4 -fsSL --retry 2 "$SITE/blog/articles.json?unpublish-pre=$GITHUB_RUN_ID" -o "$W/http-articles.json"
+          cmp "$W/before/articles.json" "$W/http-articles.json"
+
+          python3 scripts/publish_evening_forecast.py remove \
+            --slug "$SLUG" \
+            --articles-in "$W/before/articles.json" \
+            --articles-out "$W/after/articles.json"
+
+      - name: Check runner-local articles rollback copy
+        run: python3 scripts/backup_artifact_guard.py check-dir "${{ runner.temp }}/ks-evening-unpublish/before/articles.json"
+
+      - name: Remove single article from production with rollback
+        run: |
+          set -euo pipefail
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          echo "::add-mask::$encoded"
+          opts='set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;'
+          ftp() { { printf '%s\n' "$opts" "open --env-password ftp://$encoded@ftp.lolipop.jp"; cat; echo bye; } | lftp; }
+
+          # Re-verify articles.json did not change between prepare and publish (TOCTOU guard)
+          printf 'get /kansai/blog/articles.json -o "%s/verify/articles.json"\n' "$W" | ftp
+          cmp "$W/before/articles.json" "$W/verify/articles.json"
+
+          rollback() {
+            trap - ERR
+            printf 'put "%s/before/articles.json" -o /kansai/blog/articles.json\n' "$W" | ftp || true
+            curl -4 -fsSL --retry 2 "$SITE/blog/articles.json?unpublish-rollback=$GITHUB_RUN_ID" -o "$W/http-rollback.json" || true
+          }
+          trap rollback ERR
+
+          # 1. Update articles.json first and verify over HTTPS
+          printf 'put "%s/after/articles.json" -o /kansai/blog/articles.json\n' "$W" | ftp
+          curl -4 -fsSL --retry 3 "$SITE/blog/articles.json?unpublish-verify=$GITHUB_RUN_ID" -o "$W/http-articles-after.json"
+          cmp "$W/after/articles.json" "$W/http-articles-after.json"
+          ! grep -q "\"slug\": \"${SLUG}\"" "$W/http-articles-after.json"
+
+          # 2. Remove the single post .php and dedicated slug .webp (ignore if already absent)
+          printf 'rm -f "/kansai/blog/posts/%s.php"\nrm -f "/kansai/blog/img/%s.webp"\n' "$SLUG" "$SLUG" | ftp
+
+          # 3. Verify live blog index and 404 on deleted post
+          curl -4 -fsSL --retry 3 "$SITE/blog/index.php?unpublish-verify=$GITHUB_RUN_ID" -o "$W/http-blog-index.html"
+          ! grep -q "posts/${SLUG}.php" "$W/http-blog-index.html"
+          post_code=$(curl -4 -sS -o /dev/null -w '%{http_code}' -I "$SITE/blog/posts/${SLUG}.php?unpublish-verify=$GITHUB_RUN_ID")
+          test "$post_code" = "404" || { echo "::error::Expected 404 for deleted post, got $post_code"; exit 1; }
+
+          trap - ERR
+          echo "VERIFIED: unpublished $SITE/blog/posts/${SLUG}.php and removed from /kansai/blog/articles.json"
