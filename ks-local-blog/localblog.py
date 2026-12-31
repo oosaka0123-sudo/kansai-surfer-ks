@@ -604,14 +604,15 @@ def _page(cfg: dict, title: str, description: str, canonical: str, body: str, ve
             '</head><body class="klb-body"><a class="skip" href="#main">本文へ</a>\n' + header + body + "\n" + footer + "</body></html>\n")
 
 
-def _image_url(post: dict, images: dict[str, bytes], cache_bust: bool = True) -> str:
+def _hero_name(data: bytes) -> str:
+    # The hash is in the file name, not a query string: the homepage and Isonoura panels only accept
+    # plain paths from posts.json, and a replaced picture must get a new URL or phones keep the old one.
+    return f"hero-{hashlib.sha256(data).hexdigest()[:8]}.webp"
+
+
+def _image_url(post: dict, images: dict[str, bytes]) -> str:
     base = f'/local-blog/{post["_id"]}/'
-    if post["_id"] in images:
-        if cache_bust:
-            ver = hashlib.sha256(images[post["_id"]]).hexdigest()[:8]
-            return f"{base}hero.webp?v={ver}"
-        return base + "hero.webp"
-    return base + "art.svg"
+    return base + (_hero_name(images[post["_id"]]) if post["_id"] in images else "art.svg")
 
 
 def _card(post: dict, cfg: dict, images: dict[str, bytes], heading: str = "h2") -> str:
@@ -633,7 +634,7 @@ def index_json(posts: list[dict], cfg: dict, images: dict[str, bytes]) -> bytes:
             "area": p["area"], "area_name": area["name"], "region": area["region"],
             "region_slug": cfg["regions"][area["region"]], "spots": area["spots"],
             "category": p["category"], "category_name": cfg["categories"][p["category"]],
-            "url": f'/local-blog/{p["_id"]}/', "image": _image_url(p, images, cache_bust=False), "date_label": jp_date(p["date"]),
+            "url": f'/local-blog/{p["_id"]}/', "image": _image_url(p, images), "date_label": jp_date(p["date"]),
         })
     doc = {"schema": INDEX_SCHEMA, "latest": items[0]["id"] if items else "", "posts": items}
     return (json.dumps(doc, ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8")
@@ -804,7 +805,7 @@ def build(posts: dict[str, dict], cfg: dict, images: dict[str, bytes], now: dt.d
         files[f'local-blog/{p["_id"]}/index.html'] = render_post(p, ordered, cfg, img, version, key).encode("utf-8")
         files[f'local-blog/{p["_id"]}/art.svg'] = art_svg(p, cfg).encode("utf-8")
         if p["_id"] in img:
-            files[f'local-blog/{p["_id"]}/hero.webp'] = img[p["_id"]]
+            files[f'local-blog/{p["_id"]}/{_hero_name(img[p["_id"]])}'] = img[p["_id"]]
     return files
 
 
