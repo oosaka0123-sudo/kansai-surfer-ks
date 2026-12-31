@@ -6,6 +6,7 @@ import datetime as dt
 import io
 import json
 import os
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -393,8 +394,15 @@ def test_image_rules():
         ok(ledger[p["date"]]["status"] == "ok" and ledger[p["date"]]["model"] == "gemini-2.5-flash-image", "ledger records the result")
         built = lb.build(posts, CFG, lb.load_images([images]), now=dt.datetime.fromisoformat("2026-12-12T13:00:00+09:00"), log=lambda m: None)
         pj = json.loads(built["local-blog/posts.json"].decode())
-        ok(f'local-blog/{pid}/hero.webp' in built and pj["posts"][0]["image"] == f"/local-blog/{pid}/hero.webp", "posts.json keeps clean hero.webp path for top-page widget")
-        ok(b"hero.webp?v=" in built["local-blog/index.html"], "local-blog HTML keeps cache-busting hash")
+        hero = pj["posts"][0]["image"]
+        # Same check as the homepage and Isonoura panels (scripts/patch_home_local_blog_grid.py).
+        ok(re.fullmatch(r"/local-blog/[a-z0-9-]+/[a-z0-9-]+\.(?:webp|png|jpe?g|svg)", hero) and hero.startswith(f"/local-blog/{pid}/hero-"),
+           "posts.json gives a hashed image path that the top-page widget accepts")
+        ok(hero[1:] in built, "the hashed image is in the build")
+        ok(hero.encode() in built["local-blog/index.html"] and hero.encode() in built[f"local-blog/{pid}/index.html"],
+           "list and article use the same hashed image")
+        other = lb.build(posts, CFG, {pid: b"replaced picture"}, now=dt.datetime.fromisoformat("2026-12-12T13:00:00+09:00"), log=lambda m: None)
+        ok(json.loads(other["local-blog/posts.json"])["posts"][0]["image"] != hero, "a replaced image gets a new URL")
 
         # Explicit manual regeneration updates the WebP and logs under regen:<pid>
         ok(image.regenerate(posts, pid, images, call, lambda s: None) == "ok", "regenerate succeeds for existing post")
