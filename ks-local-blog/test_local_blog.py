@@ -392,7 +392,9 @@ def test_image_rules():
         ledger = json.loads((images / "ledger.json").read_text())
         ok(ledger[p["date"]]["status"] == "ok" and ledger[p["date"]]["model"] == "gemini-2.5-flash-image", "ledger records the result")
         built = lb.build(posts, CFG, lb.load_images([images]), now=dt.datetime.fromisoformat("2026-12-12T13:00:00+09:00"), log=lambda m: None)
-        ok(f'local-blog/{pid}/hero.webp' in built and b"hero.webp?v=" in built["local-blog/posts.json"] and b"hero.webp?v=" in built["local-blog/index.html"], "the build uses the generated image with cache-busting hash")
+        pj = json.loads(built["local-blog/posts.json"].decode())
+        ok(f'local-blog/{pid}/hero.webp' in built and pj["posts"][0]["image"] == f"/local-blog/{pid}/hero.webp", "posts.json keeps clean hero.webp path for top-page widget")
+        ok(b"hero.webp?v=" in built["local-blog/index.html"], "local-blog HTML keeps cache-busting hash")
 
         # Explicit manual regeneration updates the WebP and logs under regen:<pid>
         ok(image.regenerate(posts, pid, images, call, lambda s: None) == "ok", "regenerate succeeds for existing post")
