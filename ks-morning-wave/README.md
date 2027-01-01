@@ -7,7 +7,7 @@
 * `scripts/publish_morning_wave.py` — 朝刊JSON検証・HTML生成（木山ライターカード＆Facebookリンク付き）・`articles.json` 重複防止マージ・`sitemap.xml` 追記
 * `scripts/test_publish_morning_wave.py` — 単体テスト
 * `.github/workflows/publish-morning-wave.yml` — 専用コンテンツブランチ（`kansai-morning-blog`）から当日記事1本・サムネイルWebP・木山アバター・`articles.json`・`sitemap.xml` のみを本番へ安全配信（TOCTOU検証・自動ロールバック・HTTPS照合付き）
-* `ks-morning-wave/assets/writer/avatar.webp` — 木山の2.5Dセミリアル調アバター（`256×256` WebP）
+* `ks-morning-wave/assets/writer/avatar.webp` — 木山の実写プロフィールアバター（`256×256` WebP）
 
 ## ルールと安全制約
 
