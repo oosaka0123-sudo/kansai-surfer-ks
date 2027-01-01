@@ -55,10 +55,12 @@
   },
   "2027-01-01": {
     "post": "2027-01-01-fukui-echizen-suisen-park",
-    "status": "reserved",
-    "calls": 0,
+    "status": "ok",
+    "calls": 1,
     "model": "gemini-2.5-flash-image",
-    "tier": "flex"
+    "tier": "flex",
+    "note": "ok",
+    "input": "char_refs"
   },
   "regen:2026-12-29-kochi-castle-kaitokukan": {
     "post": "2026-12-29-kochi-castle-kaitokukan",
