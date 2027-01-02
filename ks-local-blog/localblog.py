@@ -615,11 +615,12 @@ def _image_url(post: dict, images: dict[str, bytes]) -> str:
     return base + (_hero_name(images[post["_id"]]) if post["_id"] in images else "art.svg")
 
 
-def _card(post: dict, cfg: dict, images: dict[str, bytes], heading: str = "h2") -> str:
+def _card(post: dict, cfg: dict, images: dict[str, bytes], heading: str = "h2", lazy: bool = True) -> str:
     area = cfg["areas"][post["area"]]
     region_slug = cfg["regions"][area["region"]]
+    loading = ' loading="lazy"' if lazy else ""
     return (f'<li class="klb-item" data-region="{region_slug}"><a class="klb-card" href="/local-blog/{post["_id"]}/">'
-            f'<img src="{_image_url(post, images)}" alt="" width="1200" height="675" loading="lazy" decoding="async">'
+            f'<img src="{_image_url(post, images)}" alt="" width="1200" height="675"{loading} decoding="async">'
             f'<span class="klb-card-body"><span class="klb-meta"><span class="klb-tag">#{E(area["region"])}</span>'
             f'<span class="klb-cat">{E(cfg["categories"][post["category"]])}</span><time datetime="{post["date"]}">{E(jp_date(post["date"]))}</time></span>'
             f'<{heading} class="klb-card-title">{E(post["title"])}</{heading}><span class="klb-desc">{E(post["description"])}</span></span></a></li>')
@@ -739,7 +740,7 @@ def render_post(post: dict, posts: list[dict], cfg: dict, images: dict[str, byte
                          for s in area["spots"])
     others = [p for p in posts if p["_id"] != post["_id"]]
     others.sort(key=lambda p: (p["area"] != post["area"], cfg["areas"][p["area"]]["region"] != area["region"], [-ord(c) for c in p["_id"]]))
-    related = "".join(_card(p, cfg, images, "h3") for p in others[:3])
+    related = "".join(_card(p, cfg, images, "h3", lazy=False) for p in others[:3])
     related_html = f'<section class="klb-related"><h2>ほかの地域の話題</h2><ul class="klb-list">{related}</ul></section>' if related else ""
     img = _image_url(post, images)
     body = ('<main class="klb klb-article-main" id="main">'
