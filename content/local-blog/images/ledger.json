@@ -98,6 +98,13 @@
     "note": "ok",
     "input": "char_refs"
   },
+  "2027-01-02#3": {
+    "post": "2027-01-02-susaki-nabeyaki-ramen",
+    "status": "reserved",
+    "calls": 0,
+    "model": "gemini-2.5-flash-image",
+    "tier": "flex"
+  },
   "regen:2026-12-29-kochi-castle-kaitokukan": {
     "post": "2026-12-29-kochi-castle-kaitokukan",
     "status": "ok",
