@@ -33,13 +33,15 @@ on:
       - 'scripts/home_point_map.html'
       - 'scripts/patch_home_point_map.py'
       - 'scripts/test_home_point_map.py'
+      - 'scripts/patch_home_sister_sites.py'
+      - 'scripts/test_home_sister_sites.py'
       - '.github/workflows/kansai-home-daily-blog-link.yml'
   workflow_dispatch:
     inputs:
       task:
         description: Select the daily link or a reviewed homepage-only patch
         type: choice
-        options: [daily-link, regional-blog-grid, homepage-sns-favicon, homepage-youtube-date, homepage-point-map]
+        options: [daily-link, regional-blog-grid, homepage-sns-favicon, homepage-youtube-date, homepage-point-map, homepage-sister-sites]
         default: daily-link
       expected_sha:
         description: Reviewed index.html SHA-256 (homepage-only patches)
@@ -103,7 +105,7 @@ jobs:
         run: python3 scripts/publish-home-daily-blog-link.py publish
 
   grid-test:
-    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && (inputs.task == 'regional-blog-grid' || inputs.task == 'homepage-sns-favicon' || inputs.task == 'homepage-youtube-date' || inputs.task == 'homepage-point-map'))
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && (inputs.task == 'regional-blog-grid' || inputs.task == 'homepage-sns-favicon' || inputs.task == 'homepage-youtube-date' || inputs.task == 'homepage-point-map' || inputs.task == 'homepage-sister-sites'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -115,6 +117,7 @@ jobs:
           python3 scripts/test_home_local_blog_grid.py
           python3 scripts/test_home_youtube_date.py
           python3 scripts/test_home_point_map.py
+          python3 scripts/test_home_sister_sites.py
           python3 -m py_compile scripts/publish-home-local-blog-grid.py
 
   regional-blog-grid:
@@ -124,7 +127,7 @@ jobs:
       github.ref == 'refs/heads/main' &&
       github.event_name == 'workflow_dispatch' &&
       github.actor == 'oosaka0123-sudo' &&
-      (inputs.task == 'regional-blog-grid' || inputs.task == 'homepage-sns-favicon' || inputs.task == 'homepage-youtube-date' || inputs.task == 'homepage-point-map') && github.run_attempt == 1
+      (inputs.task == 'regional-blog-grid' || inputs.task == 'homepage-sns-favicon' || inputs.task == 'homepage-youtube-date' || inputs.task == 'homepage-point-map' || inputs.task == 'homepage-sister-sites') && github.run_attempt == 1
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 10
