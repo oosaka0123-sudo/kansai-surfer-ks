@@ -1,0 +1,122 @@
+name: Kiyama profile guarded design update
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'ks-morning-wave/profile/**'
+      - 'tests/kiyama_profile_test.php'
+      - '.github/workflows/deploy-kiyama-profile-update.yml'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'false verifies baseline; true updates ONLY /kansai/kiyama/index.php'
+        type: boolean
+        default: false
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('kiyama-profile-update-pr-{0}', github.event.pull_request.number) || 'kansai-surfer-production-deploy' }}
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate profile and common shell
+        run: |
+          set -euo pipefail
+          php -l ks-morning-wave/profile/index.php
+          php tests/kiyama_profile_test.php
+          test -s ks-morning-wave/assets/writer/kiyama_reference_sheet.jpg
+  publish:
+    needs: validate
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 8
+    env:
+      FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+      FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+      PUBLISH: ${{ inputs.publish }}
+      SITE: https://kansai.rss7.net
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install FTPS client
+        run: sudo apt-get update -qq && sudo apt-get install -y lftp
+      - name: Read-only preflight or guarded single-page update
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          set +x
+          test "$SITE" = 'https://kansai.rss7.net'
+          test -n "$FTP_USER" && test -n "$FTP_PASS"
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          echo "::add-mask::$encoded"
+          ftp() {
+            { printf '%s\n' 'set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;' "open --env-password ftp://$encoded@ftp.lolipop.jp" "$1" bye; } | lftp
+          }
+          root='/kansai/kiyama/index.php'
+          src='ks-morning-wave/profile/index.php'
+          stage="$RUNNER_TEMP/kiyama-profile-update"
+          mkdir -p "$stage"
+          # Prior exact Git blob was independently FTPS-read-back verified by run 53246236208.
+          previous='8a18227addb11bbb2584c37e2f2882dbc5830bfb'
+          current=$(git hash-object "$src")
+          ftp "get $root -o \"$stage/before.php\""
+          actual=$(git hash-object "$stage/before.php")
+          if [[ "$actual" != "$previous" && "$actual" != "$current" ]]; then
+            echo "::error::Unexpected profile baseline; refusing overwrite."
+            exit 1
+          fi
+          curl -4 -fsSL --retry 2 --max-time 25 "$SITE/kiyama/?preflight=$GITHUB_RUN_ID" -o "$stage/before.html"
+          grep -q 'class="top-bar"' "$stage/before.html"
+          curl -4 -fsSL --retry 2 --max-time 20 "$SITE/kiyama/reference.jpg?preflight=$GITHUB_RUN_ID" -o "$stage/reference.jpg"
+          cmp ks-morning-wave/assets/writer/kiyama_reference_sheet.jpg "$stage/reference.jpg"
+          curl -4 -fsSL --retry 2 --max-time 20 "$SITE/nami_common.css?v=1018" -o "$stage/common.css"
+          grep -q -- '--ink-deep: #061220' "$stage/common.css"
+          echo 'KIYAMA_PROFILE_UPDATE_PREFLIGHT_OK'
+          if [[ "$PUBLISH" != true ]]; then exit 0; fi
+          verify() {
+            ftp "get $root -o \"$stage/readback.php\""
+            cmp "$src" "$stage/readback.php"
+            curl -4 -fsSL --retry 3 --max-time 25 "$SITE/kiyama/?verify=$GITHUB_RUN_ID" -o "$stage/after.html"
+            grep -q 'class="top-bar"' "$stage/after.html"
+            grep -q 'id="mobileMenu"' "$stage/after.html"
+            grep -q '/nami_common.css?v=1018' "$stage/after.html"
+            grep -q 'data-ks-regional-sites="1"' "$stage/after.html"
+            grep -q '木山の最新記事' "$stage/after.html"
+            if grep -q 'バーチャルライター' "$stage/after.html"; then
+              echo "::error::Unrequested label remains."
+              return 1
+            fi
+            grep -q 'www.facebook.com/mkkiyama' "$stage/after.html"
+            test "$(grep -o '/blog/posts/[0-9-]*-wave-today-[0-9]*.php' "$stage/after.html" | sort -u | wc -l)" -ge 1
+          }
+          if [[ "$actual" == "$current" ]]; then verify; echo 'KIYAMA_PROFILE_UPDATE_VERIFIED'; exit 0; fi
+          # Re-read immediately before the lone write to avoid unrecognized concurrent change.
+          ftp "get $root -o \"$stage/pre-write.php\""
+          cmp "$stage/before.php" "$stage/pre-write.php"
+          rollback() {
+            trap - ERR
+            set +e
+            ftp "get $root -o \"$stage/rollback-current.php\""
+            if cmp -s "$src" "$stage/rollback-current.php"; then
+              ftp "put \"$stage/before.php\" -o $root"
+              ftp "get $root -o \"$stage/rollback-readback.php\""
+              cmp "$stage/before.php" "$stage/rollback-readback.php" || echo "::error::Rollback readback mismatch"
+            else
+              echo "::error::Unrecognized live bytes; no automatic overwrite attempted."
+            fi
+            exit 1
+          }
+          trap rollback ERR
+          ftp "put $src -o $root"
+          verify
+          trap - ERR
+          echo 'KIYAMA_PROFILE_UPDATE_VERIFIED'

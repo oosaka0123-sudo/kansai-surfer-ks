@@ -1,0 +1,56 @@
+name: Kansai static regional footer patch
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/patch_static_sister_sites.py'
+      - 'scripts/test_static_sister_sites.py'
+      - 'scripts/publish-static-sister-sites.py'
+      - 'docs/static-sister-sites-reviewed.json'
+      - '.github/workflows/kansai-static-sister-sites.yml'
+  workflow_dispatch:
+    inputs:
+      group:
+        type: choice
+        options: [primary, regional, guides, other, all]
+        default: primary
+      publish:
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('ks-static-footer-pr-{0}', github.event.pull_request.number) || 'kansai-surfer-production-deploy' }}
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          python3 scripts/test_static_sister_sites.py
+          python3 scripts/test_home_sister_sites.py
+          python3 -m py_compile scripts/publish-static-sister-sites.py
+  scoped:
+    needs: test
+    if: github.repository == 'oosaka0123-sudo/kansai-surfer-ks' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.actor == 'oosaka0123-sudo' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify current main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$GITHUB_SHA"
+      - name: Scoped read-only preflight or approved publish
+        env:
+          KS_FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+          KS_FTP_PASSWORD: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+          FOOTER_GROUP: ${{ inputs.group }}
+          MODE: ${{ inputs.publish && 'publish' || 'preflight' }}
+        run: python3 scripts/publish-static-sister-sites.py "$MODE"
