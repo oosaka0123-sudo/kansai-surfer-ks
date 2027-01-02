@@ -1,0 +1,115 @@
+name: Generate single image PR (Gemini API, manual only)
+
+# 既存の GitHub Secrets (GEMINI_API_KEY) を安全に利用し、
+# 手動実行時のみ「1回1枚限定・自動再試行なし」で画像を生成し、
+# main へ直接書き込まず PR 経由で差し替える専用ワークフロー。
+# - APIキーの再発行・表示・取得・ログ出力は一切行わない。
+# - 既存の自動投稿処理（朝刊・夕刊・地域ブログ等）には一切影響しない。
+# - デフォルトは dry_run=true（課金APIを呼ばず入力検証のみ実施）。
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_path:
+        description: '差し替え先の相対パス（例: blog-morning/img/2027-01-02-wave-today-20270102.webp）'
+        required: true
+        type: string
+      prompt:
+        description: '画像生成プロンプト（1枚のみ生成・最大1500文字）'
+        required: true
+        type: string
+      model:
+        description: '使用モデル（許可リスト内のみ）'
+        required: false
+        default: 'gemini-2.5-flash-image'
+        type: choice
+        options:
+          - gemini-2.5-flash-image
+          - gemini-3.1-flash-image
+          - gemini-3.1-flash-image-preview
+      dry_run:
+        description: 'true なら入力検証のみ（API呼び出し・課金なし）'
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: kansai-single-image-gemini-pr
+  cancel-in-progress: false
+
+jobs:
+  generate-single-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+
+      - name: Install Pillow
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends python3-pil
+
+      - name: Run unit tests and validate inputs (no API call)
+        env:
+          INPUT_TARGET_PATH: ${{ github.event.inputs.target_path }}
+          INPUT_PROMPT: ${{ github.event.inputs.prompt }}
+          INPUT_MODEL: ${{ github.event.inputs.model }}
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/generate_single_image_pr.py
+          python3 -m unittest -v scripts/test_generate_single_image_pr.py
+          python3 scripts/generate_single_image_pr.py validate \
+            --target-path "$INPUT_TARGET_PATH" \
+            --prompt "$INPUT_PROMPT" \
+            --model "$INPUT_MODEL"
+
+      - name: Generate exactly one WebP image (skipped on dry_run)
+        if: ${{ github.event.inputs.dry_run != true && github.event.inputs.dry_run != 'true' }}
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          INPUT_TARGET_PATH: ${{ github.event.inputs.target_path }}
+          INPUT_PROMPT: ${{ github.event.inputs.prompt }}
+          INPUT_MODEL: ${{ github.event.inputs.model }}
+        run: |
+          set -euo pipefail
+          if [ -z "${GEMINI_API_KEY:-}" ]; then
+            echo "::error::GEMINI_API_KEY secret is not set"
+            exit 1
+          fi
+          python3 scripts/generate_single_image_pr.py generate \
+            --target-path "$INPUT_TARGET_PATH" \
+            --prompt "$INPUT_PROMPT" \
+            --model "$INPUT_MODEL"
+
+      - name: Push new branch and open PR (never writes to main)
+        if: ${{ github.event.inputs.dry_run != true && github.event.inputs.dry_run != 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TARGET_PATH: ${{ github.event.inputs.target_path }}
+          INPUT_MODEL: ${{ github.event.inputs.model }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- "$INPUT_TARGET_PATH" && [ -z "$(git ls-files --others --exclude-standard -- "$INPUT_TARGET_PATH")" ]; then
+            echo "::error::Expected generated image file not found: $INPUT_TARGET_PATH"
+            exit 1
+          fi
+          BRANCH="assets/gemini-single-${GITHUB_RUN_ID}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$BRANCH"
+          git add -- "$INPUT_TARGET_PATH"
+          git commit -m "Replace single image via Gemini API: ${INPUT_TARGET_PATH}"
+          git push -u origin "$BRANCH"
+          gh pr create \
+            --base main \
+            --head "$BRANCH" \
+            --title "Replace image: ${INPUT_TARGET_PATH}" \
+            --body "Gemini API (${INPUT_MODEL}) で手動生成した1枚の画像差し替えPRです。目視確認後にマージしてください。"
