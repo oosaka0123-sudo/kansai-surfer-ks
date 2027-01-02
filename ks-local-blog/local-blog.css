@@ -19,7 +19,7 @@ body.klb-body{background:var(--ink,#0b1d2a);color:var(--cream,#f2ead9);font-fami
 .klb-list{list-style:none;margin:0;padding:0;display:grid;gap:1rem;grid-template-columns:repeat(auto-fill,minmax(16rem,1fr))}
 .klb-item[hidden]{display:none}
 .klb-card{display:flex;flex-direction:column;height:100%;background:var(--ink-deep,#061220);border:1px solid var(--line,rgba(136,177,182,.25));border-radius:.875rem;overflow:hidden;text-decoration:none;color:var(--cream,#f2ead9)!important}
-.klb-card img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;background:var(--teal,#2d6470)}
+.klb-card img{display:block;width:100%;height:auto;aspect-ratio:16/9;flex-shrink:0;object-fit:cover;background:var(--teal,#2d6470)}
 .klb-card-body{display:flex;flex-direction:column;gap:.4rem;padding:.85rem .95rem 1rem}
 .klb-card-title{margin:0;font-size:1.02rem;line-height:1.5}
 .klb-desc{font-size:.85rem;line-height:1.65;color:var(--teal-pale,#88b1b6)}
