@@ -1,0 +1,202 @@
+[
+  {
+    "group": "primary",
+    "path": "isonoura.html",
+    "sha256": "75d8613e1dbb960f09628a6e03d3db433af91ba5c0271d20769b0e78da02caba"
+  },
+  {
+    "group": "primary",
+    "path": "kounohama.html",
+    "sha256": "0f29edcc16fcfdf617a3998c3fddc8a24be7f9746f3f4d0d97d69252f88d9fe3"
+  },
+  {
+    "group": "primary",
+    "path": "ikumi.html",
+    "sha256": "d6b0bf54342e7aa71880d35e4c3c7a7db5ede736066810b1967b3467f98a9448"
+  },
+  {
+    "group": "primary",
+    "path": "komatsu.html",
+    "sha256": "870ffa5c7fac9a2a4f1f538ec89fa8e4f2739ce0f436764ae33049609a079aa5"
+  },
+  {
+    "group": "primary",
+    "path": "irago.html",
+    "sha256": "54e35a69c0e4eb996acd7c7be7418b5468f738d372f0d5b76ad899024ed89259"
+  },
+  {
+    "group": "primary",
+    "path": "shizunami.html",
+    "sha256": "2a65a508622a4ef703ea7f383a8772cf5604da3ce8d68f66f79f2134ce8f59bd"
+  },
+  {
+    "group": "primary",
+    "path": "hamadutu.html",
+    "sha256": "25fad8593878999a0dd366b5d60db1a50a5a2ca5170e4434be67febf4d0e0337"
+  },
+  {
+    "group": "primary",
+    "path": "takahama.html",
+    "sha256": "c3e881ba81398cb0be52f36a42da24747c38e1a4605a1d40b66c6b530475d013"
+  },
+  {
+    "group": "primary",
+    "path": "hakuto.html",
+    "sha256": "00150f7603c68620a41674aecba647170bbf47241c0e3be0d750ec8e0d1d5d1b"
+  },
+  {
+    "group": "regional",
+    "path": "ukibuchi.html",
+    "sha256": "9bcc8f5604ee90df0148ddd29172f5b3ced8af7496bccff101bd01d4a7972752"
+  },
+  {
+    "group": "regional",
+    "path": "irino.html",
+    "sha256": "11b3ecc2820a8a3b421209691ee4c48c64ff3e72d3ea742e2cc350aa72d8e7ef"
+  },
+  {
+    "group": "regional",
+    "path": "futami.html",
+    "sha256": "41eb24807fe38b3912728bb1f8d26af58054ecf1b364fbac28107d5c32e6ed4e"
+  },
+  {
+    "group": "regional",
+    "path": "hirano.html",
+    "sha256": "922199da41836579f182ebe577904e2db5a364056442a186c368888d106e7e3b"
+  },
+  {
+    "group": "regional",
+    "path": "oki.html",
+    "sha256": "d2d35867a85d3a3e5fde19ae73ff2ebfe07388834dcacccffb06220dc74ce257"
+  },
+  {
+    "group": "regional",
+    "path": "shimane-hane.html",
+    "sha256": "d50b986b3f8f247956809ecb1684683f2082effe2b50c453bf07357130ebb1c2"
+  },
+  {
+    "group": "regional",
+    "path": "shimane-koura.html",
+    "sha256": "5e41ae98ad65ac56509dac86a1512ed4a586b1466f50def1d4262e983daa6e2c"
+  },
+  {
+    "group": "regional",
+    "path": "shimane-kumura.html",
+    "sha256": "608ee88e2851970795b912e643312972bfd0efa23f02e4b6df5303593086f6ca"
+  },
+  {
+    "group": "regional",
+    "path": "shimane-otsuka.html",
+    "sha256": "cad28fb529338ae79af32c052dfc0019022c9a1ecac9a5144988391814e1fb8d"
+  },
+  {
+    "group": "regional",
+    "path": "shimane-senjo.html",
+    "sha256": "dba1fe5bcb679708a0c8e48ef803b0298af13b7803ea20ea8fbadc7e1fe3cab0"
+  },
+  {
+    "group": "regional",
+    "path": "hokuriku-mikuni-itsuki.html",
+    "sha256": "0df9454aca8aaab39296a0e13d3dca5f0ccb6a425edce411c7edd8397d0711b8"
+  },
+  {
+    "group": "regional",
+    "path": "hokuriku-mikuni-shinko.html",
+    "sha256": "51d49404a2f15a5b17986184483bbdba7a5c33ef21a3d064ef5648aab6f40a77"
+  },
+  {
+    "group": "regional",
+    "path": "hokuriku-ohama.html",
+    "sha256": "929ff7797b5a072d3bfd3cea742497776077e6a60970da6205bf2099bc69358c"
+  },
+  {
+    "group": "regional",
+    "path": "hokuriku-tokumitsu.html",
+    "sha256": "3f8dfb09a6fe080e04459922aa2e0d3460e5aea99024c98394491d6cb9d9f50d"
+  },
+  {
+    "group": "regional",
+    "path": "shimanto/index.html",
+    "sha256": "8d781608e5e1561a0e344201871859d3bb009dceafa75b0b48274c3e01d7b122"
+  },
+  {
+    "group": "guides",
+    "path": "isonoura_guide.html",
+    "sha256": "5cdbb71ef82a109d017447ba46a85b7462cebc11c268fc3d572d3f5ae393595c"
+  },
+  {
+    "group": "guides",
+    "path": "kounohama_guide.html",
+    "sha256": "10f8606ab4a12e9a0c976a05c8332c0642cd840789f521a85fc4f64f20100e47"
+  },
+  {
+    "group": "guides",
+    "path": "ikumi_guide.html",
+    "sha256": "18bddaccb734a4456ee37df6964c3ec9885c5bf97c32fc8cb39d1a5a3dccafa6"
+  },
+  {
+    "group": "guides",
+    "path": "komatsu_guide.html",
+    "sha256": "f1e682bd4744a0a48e08251e7e97c44384bee2dfe2800018037ccab21e694c76"
+  },
+  {
+    "group": "guides",
+    "path": "irago_guide.html",
+    "sha256": "90236ab73f6ca26c6c80e3d7626a069b968dea2fa55190b2969981dc9fbcf8df"
+  },
+  {
+    "group": "guides",
+    "path": "shizunami_guide.html",
+    "sha256": "da262cb4d3ea8bd519b1b4e9423e612c48acedf014f1c965e1e0ca7c45f1a71a"
+  },
+  {
+    "group": "guides",
+    "path": "hamadutu_guide.html",
+    "sha256": "c8a7cb2d864582bd0b33dbe5500ffb8ddba5ecffbe3ea63910f8b44e522645c1"
+  },
+  {
+    "group": "guides",
+    "path": "takahama_guide.html",
+    "sha256": "372dcd0cab88538daf69512662aedd01a3440ee656e4535ce49f9b9494d3592c"
+  },
+  {
+    "group": "guides",
+    "path": "hakuto_guide.html",
+    "sha256": "9aa5ad687cb234ab48fd1977dabce44f955792805fbc7592be5fe1ba7fb26ee4"
+  },
+  {
+    "group": "guides",
+    "path": "hokuriku-mikuni-itsuki_guide.html",
+    "sha256": "dcea2a905631c511fb5c509147966e94aa3d45f4602ac3649d6fa1221224e8bb"
+  },
+  {
+    "group": "other",
+    "path": "about.html",
+    "sha256": "925887d075f12005a6ccb8dbcb062c5fa798815a90ee208fc7c9effc350d99f8"
+  },
+  {
+    "group": "other",
+    "path": "contact.html",
+    "sha256": "47bd43eccc692abe43021da33608849be8a719ab1c77b7ca881a49e5cdbf514a"
+  },
+  {
+    "group": "other",
+    "path": "privacy.html",
+    "sha256": "a6d3918ce1098bbd71e292d1cbfffebf5175ab109d9054c63d66d6d1004b52d9"
+  },
+  {
+    "group": "other",
+    "path": "gear/index.html",
+    "sha256": "aab6d4ad0d34bc909102773b8d09e01776162a2526ecced7bb73d0956353fd41"
+  },
+  {
+    "group": "other",
+    "path": "line/index.html",
+    "sha256": "363271c07a09940ef99a07247ef16e91edbca188505fdd98a8f82b2a9f425aea"
+  },
+  {
+    "group": "other",
+    "path": "forecast-10day/index.html",
+    "sha256": "8d386160bc596cd45e317b0fe5fb88926538ce74a96f144aa514e90f703edc82"
+  }
+]

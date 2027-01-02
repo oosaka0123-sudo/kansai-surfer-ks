@@ -9,6 +9,7 @@ from patch_home_local_blog_grid import patch as grid_patch
 from patch_home_sns_favicon import patch as sns_patch
 from patch_home_youtube_date import patch as youtube_patch
 from patch_home_point_map import patch as point_map_patch
+from patch_home_sister_sites import patch as sister_sites_patch
 
 def patch(original):
     task = os.environ.get("HOME_PATCH_TASK", "regional-blog-grid")
@@ -20,6 +21,8 @@ def patch(original):
         return youtube_patch(original)
     if task == "homepage-point-map":
         return point_map_patch(original)
+    if task == "homepage-sister-sites":
+        return sister_sites_patch(original)
     raise ValueError("Unsupported homepage patch task")
 
 ops = runpy.run_path(str(Path(__file__).with_name("publish-home-forecast-slots.py")))
