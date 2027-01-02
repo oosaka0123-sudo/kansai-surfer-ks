@@ -160,6 +160,10 @@ def validate_article(path: pathlib.Path) -> dict[str, Any]:
             raise ValueError(f"{field_name} references forbidden Open-Meteo")
         if FABRICATED_VISIT_RE.search(value):
             raise ValueError(f"{field_name} contains fabricated on-site visit phrasing")
+        if re.search(r"\\[nrt]", value):
+            raise ValueError(
+                f"{field_name} contains literal escaped newline/tab sequence"
+            )
 
     _validate_sources(raw.get("sources"))
 
