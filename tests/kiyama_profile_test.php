@@ -32,3 +32,5 @@ check(str_contains($page,'aria-controls="mobileMenu"') && str_contains($page,'/f
 check(str_contains($page,'<footer>') && str_contains($page,'data-ks-regional-sites="1"') && str_contains($page,'data-ks-hokuriku-footer="1"'), 'canonical footer with regional links');
 check(str_contains($page,'.kp-main{background:var(--ink);color:var(--cream)') && str_contains($page,'grid-template-columns:1fr;gap:9px'), 'dark site palette and compact mobile list');
 check(!str_contains($page,'class="sitebar"') && !str_contains($page,'--paper:#f7f6f0'), 'old independent theme removed');
+
+check(!str_contains($page,'バーチャルライター'), 'unrequested label removed');

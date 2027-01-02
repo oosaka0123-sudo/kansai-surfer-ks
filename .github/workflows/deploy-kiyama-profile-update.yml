@@ -65,8 +65,8 @@ jobs:
           src='ks-morning-wave/profile/index.php'
           stage="$RUNNER_TEMP/kiyama-profile-update"
           mkdir -p "$stage"
-          # Prior exact Git blob was independently FTPS-read-back verified by run 53244511874.
-          previous='4b5bdaa581e7abb099ac5b42fac5b2b7a4db031e'
+          # Prior exact Git blob was independently FTPS-read-back verified by run 53246236208.
+          previous='8a18227addb11bbb2584c37e2f2882dbc5830bfb'
           current=$(git hash-object "$src")
           ftp "get $root -o \"$stage/before.php\""
           actual=$(git hash-object "$stage/before.php")
@@ -75,11 +75,7 @@ jobs:
             exit 1
           fi
           curl -4 -fsSL --retry 2 --max-time 25 "$SITE/kiyama/?preflight=$GITHUB_RUN_ID" -o "$stage/before.html"
-          if [[ "$actual" == "$previous" ]]; then
-            grep -q 'class="sitebar"' "$stage/before.html"
-          else
-            grep -q 'class="top-bar"' "$stage/before.html"
-          fi
+          grep -q 'class="top-bar"' "$stage/before.html"
           curl -4 -fsSL --retry 2 --max-time 20 "$SITE/kiyama/reference.jpg?preflight=$GITHUB_RUN_ID" -o "$stage/reference.jpg"
           cmp ks-morning-wave/assets/writer/kiyama_reference_sheet.jpg "$stage/reference.jpg"
           curl -4 -fsSL --retry 2 --max-time 20 "$SITE/nami_common.css?v=1018" -o "$stage/common.css"
@@ -95,6 +91,10 @@ jobs:
             grep -q '/nami_common.css?v=1018' "$stage/after.html"
             grep -q 'data-ks-regional-sites="1"' "$stage/after.html"
             grep -q '木山の最新記事' "$stage/after.html"
+            if grep -q 'バーチャルライター' "$stage/after.html"; then
+              echo "::error::Unrequested label remains."
+              return 1
+            fi
             grep -q 'www.facebook.com/mkkiyama' "$stage/after.html"
             test "$(grep -o '/blog/posts/[0-9-]*-wave-today-[0-9]*.php' "$stage/after.html" | sort -u | wc -l)" -ge 1
           }

@@ -155,6 +155,8 @@ class PublishMorningWaveTests(unittest.TestCase):
             self.assertIn("writer-kiyama-avatar.webp", html_doc)
             self.assertIn("Main Forecaster / Surf Writer", html_doc)
             self.assertIn("https://www.facebook.com/mkkiyama", html_doc)
+            self.assertIn(pmw.KIYAMA_PROFILE_LINK_HTML, html_doc)
+            self.assertEqual(html_doc.count('href="/kiyama/"'), 1)
             self.assertIn("../../isonoura.html", html_doc)
             self.assertIn("../../ikumi.html", html_doc)
             self.assertNotIn("Open-Meteo", html_doc)

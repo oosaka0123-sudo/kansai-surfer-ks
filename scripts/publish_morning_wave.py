@@ -34,6 +34,10 @@ FABRICATED_VISIT_RE = re.compile(
 KIYAMA_GREETING = "おはようございます、木山です。"
 SITE_ORIGIN = "https://kansai.rss7.net"
 KIYAMA_FACEBOOK_URL = "https://www.facebook.com/mkkiyama"
+KIYAMA_PROFILE_LINK_HTML = (
+    '<a class="ks-writer-sns ks-writer-profile" href="/kiyama/">'
+    '<i class="fa-solid fa-user"></i> 木山 誠のプロフィールを見る</a>'
+)
 
 SPOT_META = {
     "磯ノ浦": ("isonoura", "和歌山・太平洋"),
@@ -244,6 +248,7 @@ def _kiyama_writer_card() -> str:
         "</ul>"
         '<p class="ks-writer-bio">温厚で親しみやすく、面倒見の良い関西サーファーKSのメイン予報担当。毎朝の気圧配置や風・うねりの変化を丁寧に整理し、無理のない海選びに役立つ朝刊ブログをお届けしています。</p>'
         '<div class="ks-writer-links">'
+        f"{KIYAMA_PROFILE_LINK_HTML}"
         f'<a class="ks-writer-sns" href="{KIYAMA_FACEBOOK_URL}" target="_blank" rel="noopener">'
         '<i class="fa-brands fa-facebook"></i> Facebookを見る</a>'
         "</div>"
