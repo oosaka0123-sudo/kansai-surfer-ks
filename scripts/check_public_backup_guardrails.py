@@ -27,7 +27,8 @@ FULL_SITE_MIRROR_RE = re.compile(
     r"""(?i)\bmirror\b[^\n]*(?:["']/(?:kansai|nami)?["']|\s/(?:kansai|nami)(?:\s|$)|["']?\$FTP_SERVER_DIR["']?|\$\{?ROOT\}?["']?\s)"""
 )
 
-UPLOAD_ARTIFACT_RE = re.compile(r"uses:\s*actions/upload-artifact@", re.IGNORECASE)
+# YAML permits quoted keys and quoted action references.
+UPLOAD_ARTIFACT_RE = re.compile(r"""["']?uses["']?\s*:\s*["']?actions/upload-artifact@""", re.IGNORECASE)
 # Credential/transport references are a conservative signal, not proof a workflow
 # downloaded private bytes. During migration, only exact legacy definitions are
 # grandfathered. New or edited FTP + Artifact workflows must remove the upload,

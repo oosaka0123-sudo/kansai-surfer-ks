@@ -209,6 +209,27 @@ class TestWorkflowAuditor(unittest.TestCase):
             wf.write_text("jobs:\n  deploy:\n    steps:\n      - run: echo public output\n")
             self.assertEqual(auditor.audit_repository(root), [])
 
+    def test_blocks_quoted_upload_artifact_yaml(self):
+        # Quoted YAML keys and values are valid; neither may bypass either rule.
+        for key in ("uses", "'uses'", '"uses"'):
+            for value in ("actions/upload-artifact@v4",
+                          "'actions/upload-artifact@v4'",
+                          '"actions/upload-artifact@v4"'):
+                with self.subTest(key=key, value=value), tempfile.TemporaryDirectory() as td:
+                    root = Path(td)
+                    wf = root / ".github/workflows/fixture.yml"
+                    wf.parent.mkdir(parents=True)
+                    wf.write_text(
+                        "jobs:\n  deploy:\n    env:\n"
+                        "      FTP_USER: ${{ secrets.TEST_FTP_USER }}\n"
+                        f"    steps:\n      - {key}: {value}\n"
+                        "        with:\n          path: original.php\n",
+                        encoding="utf-8",
+                    )
+                    findings = auditor.audit_repository(root)
+                    self.assertTrue(any("UNENCRYPTED_SENSITIVE_ARTIFACT" in v for v in findings))
+                    self.assertTrue(any("FTP_ARTIFACT_REVIEW_REQUIRED" in v for v in findings))
+
     def test_blocks_full_site_mirror_with_upload_artifact(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             repo = Path(td)
