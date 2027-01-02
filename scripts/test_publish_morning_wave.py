@@ -113,6 +113,14 @@ class PublishMorningWaveTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "greeting"):
                 pmw.validate_article(p)
 
+    def test_validate_rejects_literal_escaped_newline(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            p = pathlib.Path(tmp) / "2027-01-02-wave-today-20270102.json"
+            body = str(_sample_article()["htmlBody"]).replace("</p><h2>", "</p>\\n<h2>")
+            p.write_text(json.dumps(_sample_article(htmlBody=body), ensure_ascii=False), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "escaped newline"):
+                pmw.validate_article(p)
+
     def test_merge_articles_blocks_duplicate_by_default(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             p = pathlib.Path(tmp) / "2027-01-02-wave-today-20270102.json"
