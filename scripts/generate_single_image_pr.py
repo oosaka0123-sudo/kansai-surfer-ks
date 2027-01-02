@@ -31,6 +31,10 @@ ALLOWED_MODELS = (
 TARGET_PATH_RE = re.compile(
     r"^(?:ks-morning-wave/assets|ks-writer-forecast/assets|blog-morning/img)/[A-Za-z0-9_./-]+\.webp$"
 )
+REF_PATH_RE = re.compile(
+    r"^(?:ks-morning-wave/assets|ks-writer-forecast/assets|blog-morning/img)/[A-Za-z0-9_./-]+\.(?:webp|png|jpe?g)$"
+)
+MAX_REF_IMAGES = 3
 MAX_PROMPT_CHARS = 1500
 DEFAULT_WIDTH = 1200
 DEFAULT_HEIGHT = 675
@@ -51,6 +55,38 @@ def validate_target_path(path_str: str) -> pathlib.PurePosixPath:
             f"ks-writer-forecast/assets/, or blog-morning/img/: {path_str!r}"
         )
     return pathlib.PurePosixPath(cleaned)
+
+
+def validate_ref_paths(raw: str | None) -> list[pathlib.PurePosixPath]:
+    """Validate optional comma- or space-separated reference image paths."""
+    if not raw or not raw.strip():
+        return []
+    tokens = [t.strip() for t in re.split(r"[\s,]+", raw.strip()) if t.strip()]
+    if len(tokens) > MAX_REF_IMAGES:
+        raise ValueError(f"at most {MAX_REF_IMAGES} reference images are allowed")
+    validated: list[pathlib.PurePosixPath] = []
+    for token in tokens:
+        if token.startswith("/") or "\\" in token:
+            raise ValueError(f"ref_path must be a relative POSIX path: {token!r}")
+        parts = token.split("/")
+        if any(p in ("", ".", "..") for p in parts):
+            raise ValueError(f"ref_path contains disallowed segment: {token!r}")
+        if not REF_PATH_RE.fullmatch(token):
+            raise ValueError(
+                "ref_path must be a .webp/.png/.jpg/.jpeg file under "
+                f"ks-morning-wave/assets/, ks-writer-forecast/assets/, or blog-morning/img/: {token!r}"
+            )
+        validated.append(pathlib.PurePosixPath(token))
+    return validated
+
+
+def _mime_for_path(path: pathlib.PurePosixPath) -> str:
+    ext = path.suffix.lower()
+    if ext == ".webp":
+        return "image/webp"
+    if ext == ".png":
+        return "image/png"
+    return "image/jpeg"
 
 
 def validate_model(model: str | None) -> str:
@@ -91,6 +127,7 @@ def call_gemini_once(
     model: str,
     prompt: str,
     *,
+    ref_images: list[tuple[str, bytes]] | None = None,
     opener: Callable[..., object] = urllib.request.urlopen,
     timeout: int = 90,
 ) -> bytes:
@@ -101,8 +138,19 @@ def call_gemini_once(
         f"https://generativelanguage.googleapis.com/v1beta/models/"
         f"{model}:generateContent"
     )
+    parts: list[dict[str, object]] = []
+    for mime_type, raw_ref in ref_images or []:
+        parts.append(
+            {
+                "inlineData": {
+                    "mimeType": mime_type,
+                    "data": base64.b64encode(raw_ref).decode("ascii"),
+                }
+            }
+        )
+    parts.append({"text": prompt})
     payload = {
-        "contents": [{"parts": [{"text": prompt}]}],
+        "contents": [{"parts": parts}],
         "generationConfig": {
             "responseModalities": ["IMAGE"],
             "imageConfig": {"aspectRatio": "16:9"},
@@ -176,14 +224,26 @@ def main(argv: list[str] | None = None) -> int:
         p.add_argument("--target-path", required=True)
         p.add_argument("--prompt", required=True)
         p.add_argument("--model", default=DEFAULT_MODEL)
+        p.add_argument("--ref-paths", default="")
 
     args = parser.parse_args(argv)
     target = validate_target_path(args.target_path)
     prompt = validate_prompt(args.prompt)
     model = validate_model(args.model)
+    ref_paths = validate_ref_paths(args.ref_paths)
+
+    ref_images: list[tuple[str, bytes]] = []
+    for rp in ref_paths:
+        disk = pathlib.Path(str(rp))
+        if not disk.is_file():
+            raise FileNotFoundError(f"reference image not found: {rp}")
+        ref_images.append((_mime_for_path(rp), disk.read_bytes()))
 
     if args.cmd == "validate":
-        print(f"VALID target={target} model={model} prompt_chars={len(prompt)}")
+        print(
+            f"VALID target={target} model={model} "
+            f"prompt_chars={len(prompt)} refs={len(ref_images)}"
+        )
         return 0
 
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
@@ -191,9 +251,9 @@ def main(argv: list[str] | None = None) -> int:
         print("ERROR: GEMINI_API_KEY is not set", file=sys.stderr)
         return 1
 
-    raw_image = call_gemini_once(api_key, model, prompt)
+    raw_image = call_gemini_once(api_key, model, prompt, ref_images=ref_images)
     size = convert_to_webp(raw_image, pathlib.Path(str(target)))
-    print(f"GENERATED target={target} model={model} bytes={size}")
+    print(f"GENERATED target={target} model={model} refs={len(ref_images)} bytes={size}")
     return 0
 
 

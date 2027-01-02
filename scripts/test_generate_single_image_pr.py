@@ -135,6 +135,57 @@ class GenerateSingleImagePrTests(unittest.TestCase):
         self.assertNotIn("SECRET_KEY_VALUE", str(ctx.exception))
         self.assertNotIn("SECRET_BODY_VALUE", str(ctx.exception))
 
+    def test_validate_ref_paths_allows_max_three_and_rejects_bad(self) -> None:
+        self.assertEqual(gsi.validate_ref_paths(""), [])
+        refs = gsi.validate_ref_paths(
+            "ks-morning-wave/assets/writer/kiyama_reference_sheet.jpg, "
+            "blog-morning/img/sample.webp"
+        )
+        self.assertEqual(len(refs), 2)
+        with self.assertRaises(ValueError):
+            gsi.validate_ref_paths(
+                "blog-morning/img/1.webp blog-morning/img/2.webp "
+                "blog-morning/img/3.webp blog-morning/img/4.webp"
+            )
+        with self.assertRaises(ValueError):
+            gsi.validate_ref_paths("ks-morning-wave/assets/../secret.jpg")
+
+    def test_call_gemini_once_includes_ref_images_as_inline_data(self) -> None:
+        img_bytes = _tiny_png_bytes()
+        captured_bodies: list[dict] = []
+
+        def fake_opener(req: object, timeout: int = 0) -> _FakeResponse:
+            captured_bodies.append(json.loads(req.data.decode("utf-8")))  # type: ignore[attr-defined]
+            body = {
+                "candidates": [
+                    {
+                        "content": {
+                            "parts": [
+                                {
+                                    "inlineData": {
+                                        "mimeType": "image/png",
+                                        "data": base64.b64encode(img_bytes).decode("ascii"),
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                ]
+            }
+            return _FakeResponse(json.dumps(body).encode("utf-8"))
+
+        gsi.call_gemini_once(
+            "TEST_DUMMY_KEY",
+            "gemini-2.5-flash-image",
+            "theatrical anime prompt",
+            ref_images=[("image/jpeg", img_bytes)],
+            opener=fake_opener,
+        )
+        parts = captured_bodies[0]["contents"][0]["parts"]
+        self.assertEqual(len(parts), 2)
+        self.assertEqual(parts[0]["inlineData"]["mimeType"], "image/jpeg")
+        self.assertEqual(parts[1]["text"], "theatrical anime prompt")
+
     def test_convert_to_webp_produces_1200x675_within_limit(self) -> None:
         from PIL import Image
 
