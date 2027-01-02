@@ -152,7 +152,7 @@ class PublishMorningWaveTests(unittest.TestCase):
                 }
             ]
             html_doc = pmw.render_post_html(entry, existing)
-            self.assertIn("writer-kiyama-avatar.webp", html_doc)
+            self.assertIn("writer-kiyama-avatar.webp?v=20270102-photo", html_doc)
             self.assertIn("Main Forecaster / Surf Writer", html_doc)
             self.assertIn("https://www.facebook.com/mkkiyama", html_doc)
             self.assertIn(pmw.KIYAMA_PROFILE_LINK_HTML, html_doc)

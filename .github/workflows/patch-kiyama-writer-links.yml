@@ -1,4 +1,4 @@
-name: Patch Kiyama profile links in two existing morning posts
+name: Patch Kiyama photo and profile links in two existing morning posts
 on:
   pull_request:
     branches: [main]
@@ -6,11 +6,12 @@ on:
       - 'scripts/patch_kiyama_writer_link.py'
       - 'scripts/test_patch_kiyama_writer_link.py'
       - 'scripts/publish_morning_wave.py'
+      - 'ks-morning-wave/assets/writer/avatar.webp'
       - '.github/workflows/patch-kiyama-writer-links.yml'
   workflow_dispatch:
     inputs:
       publish:
-        description: 'false validates existing post bytes; true patches only Jan 1 and Jan 2 posts'
+        description: 'false validates two posts and avatar; true updates only those three files'
         required: true
         default: false
         type: boolean
@@ -43,7 +44,7 @@ jobs:
         with:
           persist-credentials: false
       - run: sudo apt-get update -qq && sudo apt-get install -y lftp
-      - name: Verify exact known articles and patch only writer link
+      - name: Verify exact known articles and avatar, then publish photo and writer links
         shell: bash
         run: |
           set -Eeuo pipefail
@@ -68,14 +69,28 @@ jobs:
           }
           expected_after() {
             case "$1" in
-              2027-01-01-wave-today-20270101) echo 7489c51cd8c07675def887dcf20c45bec79cd172ab362659bb39f6fc35decc34 ;;
-              2027-01-02-wave-today-20270102) echo a2f0191975344e061b4a32676ee678f6f232cc986325c7fd41f154592617fa1a ;;
+              2027-01-01-wave-today-20270101) echo eeeda341cb5e515bba0b09846a194bb42d44bd0c63ddf09cc780903cd74c87bf ;;
+              2027-01-02-wave-today-20270102) echo 761c2152a3becfc8f97d9ffaf1b9b9805cca356e4387469ea356b5d0c4867f43 ;;
               *) return 1 ;;
             esac
           }
           sha() { sha256sum "$1" | cut -d' ' -f1; }
           curl -4 -fsSL --retry 2 --max-time 20 "$SITE/kiyama/?link-check=$GITHUB_RUN_ID" -o "$stage/profile.html"
           grep -q 'MAKOTO KIYAMA' "$stage/profile.html"
+          avatar_source="$PWD/ks-morning-wave/assets/writer/avatar.webp"
+          avatar_remote=/kansai/blog/img/writer-kiyama-avatar.webp
+          avatar_url="$SITE/blog/img/writer-kiyama-avatar.webp"
+          avatar_before_sha=ad469c5bdad04a4dbc6cdf28e7a7ca456c4369a7e30a5d6bc8ccc7c620d95d86
+          avatar_after_sha=cd358fa9406ddd2716764f7f6488a4bd3b96c0bdfcb845089e80eb2259841235
+          test "$(sha "$avatar_source")" = "$avatar_after_sha"
+          ftp "get $avatar_remote -o \"$stage/before/avatar.webp\""
+          curl -4 -fsSL --retry 2 --max-time 25 "$avatar_url?preflight=$GITHUB_RUN_ID" -o "$stage/http/avatar.webp"
+          cmp "$stage/before/avatar.webp" "$stage/http/avatar.webp"
+          avatar_actual=$(sha "$stage/before/avatar.webp")
+          if [[ "$avatar_actual" != "$avatar_before_sha" && "$avatar_actual" != "$avatar_after_sha" ]]; then
+            echo "::error::Unknown avatar baseline; refusing overwrite."
+            exit 1
+          fi
           for slug in "${slugs[@]}"; do
             # Explicit fixed source files; no CMS write, directory sync, sitemap or article index updates.
             ftp "get /kansai/blog/posts/$slug.php -o \"$stage/before/$slug.php\""
@@ -92,6 +107,7 @@ jobs:
           echo 'KIYAMA_WRITER_LINKS_PREFLIGHT_OK'
           if [[ "$PUBLISH" != true ]]; then exit 0; fi
           changed=()
+          avatar_changed=false
           rollback() {
             trap - ERR
             set +e
@@ -105,9 +121,29 @@ jobs:
                 echo "::error::Unrecognized bytes for $slug; no automatic overwrite."
               fi
             done
+            if [[ "$avatar_changed" = true ]]; then
+              ftp "get $avatar_remote -o \"$stage/readback/rollback-avatar.webp\""
+              if cmp -s "$avatar_source" "$stage/readback/rollback-avatar.webp"; then
+                ftp "put \"$stage/before/avatar.webp\" -o $avatar_remote"
+                ftp "get $avatar_remote -o \"$stage/readback/restored-avatar.webp\""
+                cmp "$stage/before/avatar.webp" "$stage/readback/restored-avatar.webp" || echo "::error::Avatar rollback readback mismatch"
+              else
+                echo "::error::Unrecognized avatar bytes; no automatic overwrite."
+              fi
+            fi
             exit 1
           }
           trap rollback ERR
+          ftp "get $avatar_remote -o \"$stage/readback/pre-avatar.webp\""
+          cmp "$stage/before/avatar.webp" "$stage/readback/pre-avatar.webp"
+          if ! cmp -s "$avatar_source" "$stage/before/avatar.webp"; then
+            avatar_changed=true
+            ftp "put \"$avatar_source\" -o $avatar_remote"
+          fi
+          ftp "get $avatar_remote -o \"$stage/readback/avatar.webp\""
+          cmp "$avatar_source" "$stage/readback/avatar.webp"
+          curl -4 -fsSL --retry 3 --max-time 25 "$avatar_url?v=20270102-photo" -o "$stage/http/after-avatar.webp"
+          cmp "$avatar_source" "$stage/http/after-avatar.webp"
           for slug in "${slugs[@]}"; do
             ftp "get /kansai/blog/posts/$slug.php -o \"$stage/readback/pre-$slug.php\""
             cmp "$stage/before/$slug.php" "$stage/readback/pre-$slug.php"
@@ -120,6 +156,7 @@ jobs:
             curl -4 -fsSL --retry 3 --max-time 25 "$SITE/blog/posts/$slug.php?verify=$GITHUB_RUN_ID" -o "$stage/http/after-$slug.php"
             cmp "$stage/after/$slug.php" "$stage/http/after-$slug.php"
             grep -q 'href="/kiyama/"' "$stage/http/after-$slug.php"
+            grep -Fq 'writer-kiyama-avatar.webp?v=20270102-photo' "$stage/http/after-$slug.php"
           done
           trap - ERR
           echo 'KIYAMA_WRITER_LINKS_VERIFIED'

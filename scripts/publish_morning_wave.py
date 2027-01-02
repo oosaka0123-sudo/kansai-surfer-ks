@@ -34,6 +34,7 @@ FABRICATED_VISIT_RE = re.compile(
 KIYAMA_GREETING = "おはようございます、木山です。"
 SITE_ORIGIN = "https://kansai.rss7.net"
 KIYAMA_FACEBOOK_URL = "https://www.facebook.com/mkkiyama"
+KIYAMA_AVATAR_VERSION = "?v=20270102-photo"
 KIYAMA_PROFILE_LINK_HTML = (
     '<a class="ks-writer-sns ks-writer-profile" href="/kiyama/">'
     '<i class="fa-solid fa-user"></i> 木山 誠のプロフィールを見る</a>'
@@ -232,7 +233,7 @@ def _kiyama_writer_card() -> str:
         '<section class="ks-writer-card" aria-labelledby="ks-writer-heading">'
         '<p class="ks-writer-kicker">WRITER｜この記事を書いたライター</p>'
         '<div class="ks-writer-top">'
-        '<img class="ks-writer-avatar" src="../img/writer-kiyama-avatar.webp" width="84" height="84" '
+        f'<img class="ks-writer-avatar" src="../img/writer-kiyama-avatar.webp{KIYAMA_AVATAR_VERSION}" width="84" height="84" '
         'alt="木山のプロフィール画像" loading="lazy" decoding="async">'
         '<div class="ks-writer-meta">'
         '<div class="ks-writer-head">'
