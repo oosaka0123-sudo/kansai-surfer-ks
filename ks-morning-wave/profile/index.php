@@ -18,7 +18,7 @@ function kiyama_articles(string $file): array {
         if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})-wave-today-\1\2\3$/D', $slug)) continue;
         $body = $item['htmlBody'] ?? $item['body'] ?? '';
         // Require a byline marker, not just a morning slug (maintenance posts share that pattern).
-        if (!is_string($body) || !preg_match('/木山(?:です|でした)', strip_tags($body))) continue;
+        if (!is_string($body) || !preg_match('/木山(?:です|でした)/u', strip_tags($body))) continue;
         $thumb = $item['thumb'] ?? '';
         if (!is_string($thumb) || !preg_match('~^img/[a-zA-Z0-9._-]+\.(?:webp|png|jpe?g)$~D', $thumb)) $thumb = '';
         $out[$slug] = ['slug'=>$slug,'title'=>$title,'date'=>substr($slug,0,10),'thumb'=>$thumb];
