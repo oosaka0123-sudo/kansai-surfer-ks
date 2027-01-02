@@ -1,0 +1,162 @@
+name: Patch Kiyama photo and profile links in two existing morning posts
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/patch_kiyama_writer_link.py'
+      - 'scripts/test_patch_kiyama_writer_link.py'
+      - 'scripts/publish_morning_wave.py'
+      - 'ks-morning-wave/assets/writer/avatar.webp'
+      - '.github/workflows/patch-kiyama-writer-links.yml'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'false validates two posts and avatar; true updates only those three files'
+        required: true
+        default: false
+        type: boolean
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('kiyama-writer-links-pr-{0}', github.event.pull_request.number) || 'kansai-morning-wave-publish' }}
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest -v scripts/test_publish_morning_wave.py scripts/test_patch_kiyama_writer_link.py
+  patch:
+    needs: validate
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    environment: production
+    env:
+      FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+      FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+      PUBLISH: ${{ inputs.publish }}
+      SITE: https://kansai.rss7.net
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y lftp
+      - name: Verify exact known articles and avatar, then publish photo and writer links
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          set +x
+          test "$SITE" = 'https://kansai.rss7.net'
+          test -n "$FTP_USER" && test -n "$FTP_PASS"
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          echo "::add-mask::$encoded"
+          ftp() {
+            { printf '%s\n' 'set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;' "open --env-password ftp://$encoded@ftp.lolipop.jp" "$1" bye; } | lftp
+          }
+          stage="$RUNNER_TEMP/kiyama-writer-links"
+          mkdir -p "$stage"/{before,after,http,readback}
+          slugs=(2027-01-01-wave-today-20270101 2027-01-02-wave-today-20270102)
+          expected_before() {
+            case "$1" in
+              2027-01-01-wave-today-20270101) echo 4199f6e499ca41ddf930dfd1c44b2b5d1ea159e69f86a02b26254d30ea660024 ;;
+              2027-01-02-wave-today-20270102) echo 32db6d32ffabc3a66cc669ebb149808394fdda24a5faf0aee9b9c941fa8ce9e6 ;;
+              *) return 1 ;;
+            esac
+          }
+          expected_after() {
+            case "$1" in
+              2027-01-01-wave-today-20270101) echo eeeda341cb5e515bba0b09846a194bb42d44bd0c63ddf09cc780903cd74c87bf ;;
+              2027-01-02-wave-today-20270102) echo 761c2152a3becfc8f97d9ffaf1b9b9805cca356e4387469ea356b5d0c4867f43 ;;
+              *) return 1 ;;
+            esac
+          }
+          sha() { sha256sum "$1" | cut -d' ' -f1; }
+          curl -4 -fsSL --retry 2 --max-time 20 "$SITE/kiyama/?link-check=$GITHUB_RUN_ID" -o "$stage/profile.html"
+          grep -q 'MAKOTO KIYAMA' "$stage/profile.html"
+          avatar_source="$PWD/ks-morning-wave/assets/writer/avatar.webp"
+          avatar_remote=/kansai/blog/img/writer-kiyama-avatar.webp
+          avatar_url="$SITE/blog/img/writer-kiyama-avatar.webp"
+          avatar_before_sha=ad469c5bdad04a4dbc6cdf28e7a7ca456c4369a7e30a5d6bc8ccc7c620d95d86
+          avatar_after_sha=cd358fa9406ddd2716764f7f6488a4bd3b96c0bdfcb845089e80eb2259841235
+          test "$(sha "$avatar_source")" = "$avatar_after_sha"
+          ftp "get $avatar_remote -o \"$stage/before/avatar.webp\""
+          curl -4 -fsSL --retry 2 --max-time 25 "$avatar_url?preflight=$GITHUB_RUN_ID" -o "$stage/http/avatar.webp"
+          cmp "$stage/before/avatar.webp" "$stage/http/avatar.webp"
+          avatar_actual=$(sha "$stage/before/avatar.webp")
+          if [[ "$avatar_actual" != "$avatar_before_sha" && "$avatar_actual" != "$avatar_after_sha" ]]; then
+            echo "::error::Unknown avatar baseline; refusing overwrite."
+            exit 1
+          fi
+          for slug in "${slugs[@]}"; do
+            # Explicit fixed source files; no CMS write, directory sync, sitemap or article index updates.
+            ftp "get /kansai/blog/posts/$slug.php -o \"$stage/before/$slug.php\""
+            curl -4 -fsSL --retry 2 --max-time 25 "$SITE/blog/posts/$slug.php?preflight=$GITHUB_RUN_ID" -o "$stage/http/$slug.php"
+            cmp "$stage/before/$slug.php" "$stage/http/$slug.php"
+            actual=$(sha "$stage/before/$slug.php")
+            if [[ "$actual" != "$(expected_before "$slug")" && "$actual" != "$(expected_after "$slug")" ]]; then
+              echo "::error::Unknown article baseline for $slug; refusing overwrite."
+              exit 1
+            fi
+            python3 scripts/patch_kiyama_writer_link.py "$stage/before/$slug.php" "$stage/after/$slug.php"
+            test "$(sha "$stage/after/$slug.php")" = "$(expected_after "$slug")"
+          done
+          echo 'KIYAMA_WRITER_LINKS_PREFLIGHT_OK'
+          if [[ "$PUBLISH" != true ]]; then exit 0; fi
+          changed=()
+          avatar_changed=false
+          rollback() {
+            trap - ERR
+            set +e
+            for slug in "${changed[@]}"; do
+              ftp "get /kansai/blog/posts/$slug.php -o \"$stage/readback/rollback-$slug.php\""
+              if cmp -s "$stage/after/$slug.php" "$stage/readback/rollback-$slug.php"; then
+                ftp "put \"$stage/before/$slug.php\" -o /kansai/blog/posts/$slug.php"
+                ftp "get /kansai/blog/posts/$slug.php -o \"$stage/readback/restored-$slug.php\""
+                cmp "$stage/before/$slug.php" "$stage/readback/restored-$slug.php" || echo "::error::Rollback readback mismatch for $slug"
+              else
+                echo "::error::Unrecognized bytes for $slug; no automatic overwrite."
+              fi
+            done
+            if [[ "$avatar_changed" = true ]]; then
+              ftp "get $avatar_remote -o \"$stage/readback/rollback-avatar.webp\""
+              if cmp -s "$avatar_source" "$stage/readback/rollback-avatar.webp"; then
+                ftp "put \"$stage/before/avatar.webp\" -o $avatar_remote"
+                ftp "get $avatar_remote -o \"$stage/readback/restored-avatar.webp\""
+                cmp "$stage/before/avatar.webp" "$stage/readback/restored-avatar.webp" || echo "::error::Avatar rollback readback mismatch"
+              else
+                echo "::error::Unrecognized avatar bytes; no automatic overwrite."
+              fi
+            fi
+            exit 1
+          }
+          trap rollback ERR
+          ftp "get $avatar_remote -o \"$stage/readback/pre-avatar.webp\""
+          cmp "$stage/before/avatar.webp" "$stage/readback/pre-avatar.webp"
+          if ! cmp -s "$avatar_source" "$stage/before/avatar.webp"; then
+            avatar_changed=true
+            ftp "put \"$avatar_source\" -o $avatar_remote"
+          fi
+          ftp "get $avatar_remote -o \"$stage/readback/avatar.webp\""
+          cmp "$avatar_source" "$stage/readback/avatar.webp"
+          curl -4 -fsSL --retry 3 --max-time 25 "$avatar_url?v=20270102-photo" -o "$stage/http/after-avatar.webp"
+          cmp "$avatar_source" "$stage/http/after-avatar.webp"
+          for slug in "${slugs[@]}"; do
+            ftp "get /kansai/blog/posts/$slug.php -o \"$stage/readback/pre-$slug.php\""
+            cmp "$stage/before/$slug.php" "$stage/readback/pre-$slug.php"
+            if ! cmp -s "$stage/before/$slug.php" "$stage/after/$slug.php"; then
+              changed+=("$slug")
+              ftp "put \"$stage/after/$slug.php\" -o /kansai/blog/posts/$slug.php"
+            fi
+            ftp "get /kansai/blog/posts/$slug.php -o \"$stage/readback/$slug.php\""
+            cmp "$stage/after/$slug.php" "$stage/readback/$slug.php"
+            curl -4 -fsSL --retry 3 --max-time 25 "$SITE/blog/posts/$slug.php?verify=$GITHUB_RUN_ID" -o "$stage/http/after-$slug.php"
+            cmp "$stage/after/$slug.php" "$stage/http/after-$slug.php"
+            grep -q 'href="/kiyama/"' "$stage/http/after-$slug.php"
+            grep -Fq 'writer-kiyama-avatar.webp?v=20270102-photo' "$stage/http/after-$slug.php"
+          done
+          trap - ERR
+          echo 'KIYAMA_WRITER_LINKS_VERIFIED'

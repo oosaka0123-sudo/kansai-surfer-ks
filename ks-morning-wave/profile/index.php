@@ -221,7 +221,7 @@ body.ks-kiyama-page {padding-bottom:0}
 <div class="kp-portrait"><img src="reference.jpg" alt="海を背景にサングラスをかけた木山誠" width="1024" height="683" fetchpriority="high"><span class="kp-portrait-note">KANSAI SURFER KS</span></div>
 </section>
 <dl class="kp-facts"><div class="kp-fact"><dt>サーフィン歴</dt><dd>20年以上</dd></div><div class="kp-fact"><dt>拠点</dt><dd>大阪</dd></div><div class="kp-fact"><dt>ホームポイント</dt><dd>磯ノ浦</dd></div></dl>
-<section class="kp-story" aria-labelledby="story"><div><h2 id="story">海を愛し、波を読み、<br>仲間をつなぐ。</h2><div class="kp-quote">今日も良い波を！</div></div><div><p>木山 誠（きやま まこと）、52歳。関西サーファーKSの朝刊ライターとして、太平洋側から日本海側まで、定番9地点の波や風の変化を日々整理しています。</p><p>長年のサーフィン経験を活かし、海況の良し悪しを率直に伝えることを大切にしています。初心者にも分かりやすく、無理のない海選びをサポート。海への敬意とローカルルールを忘れず、安全第一の情報発信を心がけています。</p><p>関西サーファーKSのバーチャルライターとして、確認できた情報に基づいて記事を制作しています。</p></div></section>
+<section class="kp-story" aria-labelledby="story"><div><h2 id="story">海を愛し、波を読み、<br>仲間をつなぐ。</h2><div class="kp-quote">今日も良い波を！</div></div><div><p>木山 誠（きやま まこと）、52歳。関西サーファーKSの朝刊ライターとして、太平洋側から日本海側まで、定番9地点の波や風の変化を日々整理しています。</p><p>長年のサーフィン経験を活かし、海況の良し悪しを率直に伝えることを大切にしています。初心者にも分かりやすく、無理のない海選びをサポート。海への敬意とローカルルールを忘れず、安全第一の情報発信を心がけています。</p></div></section>
 </div>
 <section class="kp-articles" id="articles"><div class="kp-wrap"><div class="kp-sectionhead"><h2><?= $live ? '木山の最新記事' : '木山の掲載記事' ?></h2><a href="/blog/index.php">全ブログへ →</a></div>
 <?php if (!$live): ?><p class="kp-note">最新一覧を取得できなかったため、確認済みの記事を掲載しています。</p><?php endif; ?>
