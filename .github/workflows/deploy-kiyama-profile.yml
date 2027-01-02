@@ -1,0 +1,97 @@
+name: Kiyama profile first release
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'ks-morning-wave/profile/**'
+      - 'tests/kiyama_profile_test.php'
+      - '.github/workflows/deploy-kiyama-profile.yml'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'false checks only; true creates ONLY the new /kansai/kiyama directory (refuses existing directory)'
+        type: boolean
+        default: false
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: kansai-surfer-production-deploy
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate profile
+        run: |
+          set -euo pipefail
+          php -l ks-morning-wave/profile/index.php
+          php tests/kiyama_profile_test.php
+          test -s ks-morning-wave/assets/writer/kiyama_reference_sheet.jpg
+  first_release:
+    needs: validate
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 8
+    env:
+      FTP_USER: ${{ secrets.KS_NAMI_FTP_USER }}
+      FTP_PASS: ${{ secrets.KS_NAMI_FTP_PASSWORD }}
+      PUBLISH: ${{ inputs.publish }}
+      SITE: https://kansai.rss7.net
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install FTPS client
+        run: sudo apt-get update -qq && sudo apt-get install -y lftp
+      - name: Inspect target and publish first-release files only
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          set +x
+          test "$SITE" = 'https://kansai.rss7.net'
+          test -n "$FTP_USER" && test -n "$FTP_PASS"
+          export LFTP_PASSWORD="$FTP_PASS"
+          encoded=$(node -e 'process.stdout.write([...Buffer.from(process.env.FTP_USER,"utf8")].map(b=>"%"+b.toString(16).padStart(2,"0")).join(""))')
+          echo "::add-mask::$encoded"
+          ftp() {
+            { printf '%s\n' 'set cmd:fail-exit true; set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true; set ftp:passive-mode true; set net:timeout 20; set net:max-retries 2;' "open --env-password ftp://$encoded@ftp.lolipop.jp" "$1" bye; } | lftp
+          }
+          stage="$RUNNER_TEMP/kiyama-profile-first"
+          mkdir -p "$stage"
+          # Listings remain runner-local; no backup or runtime content is downloaded.
+          ftp 'cls -1 /kansai/' > "$stage/list"
+          if grep -Eiq '(^|/)kiyama/?$' "$stage/list"; then
+            echo "::error::Existing production kiyama path: first-release workflow refuses any overwrite."
+            exit 1
+          fi
+          curl -4 -fsSL --retry 2 --max-time 20 "$SITE/" -o /dev/null
+          curl -4 -fsSL --retry 2 --max-time 20 "$SITE/blog/posts/2027-01-02-wave-today-20270102.php" -o /dev/null
+          code=$(curl -4 -sS --max-time 20 -o /dev/null -w '%{http_code}' "$SITE/kiyama/")
+          if [[ "$code" != 404 && "$code" != 410 && "$code" != 500 ]]; then
+            echo "::error::Unexpected existing public response ($code); refusing first release."
+            exit 1
+          fi
+          echo "PREFLIGHT_OK: FTPS path absent; HTTPS not published ($code)"
+          if [[ "$PUBLISH" != true ]]; then exit 0; fi
+          # mkdir without -p must fail if another writer created the directory.
+          ftp 'mkdir /kansai/kiyama'
+          # No remote deletions and no existing file overwrites; photo before the entry point.
+          ftp 'put ks-morning-wave/assets/writer/kiyama_reference_sheet.jpg -o /kansai/kiyama/reference.jpg'
+          ftp "get /kansai/kiyama/reference.jpg -o \"$stage/reference.jpg\""
+          cmp ks-morning-wave/assets/writer/kiyama_reference_sheet.jpg "$stage/reference.jpg"
+          curl -4 -fsSL --retry 2 --max-time 20 "$SITE/kiyama/reference.jpg?verify=$GITHUB_RUN_ID" -o "$stage/http-reference.jpg"
+          cmp "$stage/reference.jpg" "$stage/http-reference.jpg"
+          ftp 'put ks-morning-wave/profile/index.php -o /kansai/kiyama/index.php'
+          ftp "get /kansai/kiyama/index.php -o \"$stage/index.php\""
+          cmp ks-morning-wave/profile/index.php "$stage/index.php"
+          curl -4 -fsSL --retry 3 --max-time 25 "$SITE/kiyama/?verify=$GITHUB_RUN_ID" -o "$stage/profile.html"
+          grep -q 'MAKOTO KIYAMA' "$stage/profile.html"
+          grep -q 'www.facebook.com/mkkiyama' "$stage/profile.html"
+          grep -q '/blog/posts/.*-wave-today-' "$stage/profile.html"
+          grep -q '木山の最新記事' "$stage/profile.html"
+          echo 'KIYAMA_PROFILE_FIRST_RELEASE_VERIFIED'
